@@ -43,21 +43,25 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
 
   const playerComponent = useMemo(() => (
     <View style={{
-      ...styles.container,
-      backgroundColor: toAlphaColor(theme['c-content-background'], backgroundOpacity),
-      borderRadius: Math.max(borderRadius, 0),
-      marginHorizontal: `${Math.min(Math.max(marginHorizontal, 0), 20)}%`,
+      ...styles.wrapper,
+      paddingHorizontal: `${Math.min(Math.max(marginHorizontal, 0), 20)}%`,
     }}>
-      <Pic isHome={isHome} />
-      <View style={styles.center}>
-        <Title isHome={isHome} />
-        {/* <View style={{ ...styles.row, justifyContent: 'space-between' }}>
-          <PlayTime />
-        </View> */}
-        <PlayInfo isHome={isHome} />
-      </View>
-      <View style={styles.right}>
-        <ControlBtn />
+      <View style={{
+        ...styles.container,
+        backgroundColor: toAlphaColor(theme['c-content-background'], backgroundOpacity),
+        borderRadius: Math.max(borderRadius, 0),
+      }}>
+        <Pic isHome={isHome} />
+        <View style={styles.center}>
+          <Title isHome={isHome} />
+          {/* <View style={{ ...styles.row, justifyContent: 'space-between' }}>
+            <PlayTime />
+          </View> */}
+          <PlayInfo isHome={isHome} />
+        </View>
+        <View style={styles.right}>
+          <ControlBtn />
+        </View>
       </View>
     </View>
   ), [backgroundOpacity, borderRadius, isHome, marginHorizontal, theme])
@@ -69,6 +73,11 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
 
 
 const styles = createStyle({
+  wrapper: {
+    width: '100%',
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
   container: {
     // height: 100,
     // paddingTop: progressContentPadding,
@@ -81,7 +90,6 @@ const styles = createStyle({
     // backgroundColor: 'red',
     flexDirection: 'row',
     alignItems: 'center',
-    elevation: 10,
     overflow: 'hidden',
   },
   left: {
