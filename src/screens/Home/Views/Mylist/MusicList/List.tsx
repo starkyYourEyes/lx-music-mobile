@@ -1,5 +1,5 @@
 import { playList } from '@/core/player/player'
-import { useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react'
+import { useCallback, useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react'
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
 
 import listState from '@/store/list/state'
@@ -16,11 +16,13 @@ import { useActiveListId } from '@/store/list/hook'
 import { useSettingValue } from '@/store/setting/hook'
 
 type FlatListType = FlatListProps<LX.Music.MusicInfo>
+const SCROLL_TOP_VISIBLE_OFFSET = ITEM_HEIGHT * 6
 
 export interface ListProps {
   onShowMenu: (musicInfo: LX.Music.MusicInfo, index: number, position: Position) => void
   onMuiltSelectMode: () => void
   onSelectAll: (isAll: boolean) => void
+  onScrollTopButtonVisibleChange?: (visible: boolean) => void
 }
 export interface ListType {
   setIsMultiSelectMode: (isMultiSelectMode: boolean) => void
@@ -28,6 +30,7 @@ export interface ListType {
   selectAll: (isAll: boolean) => void
   getSelectedList: () => LX.List.ListMusics
   scrollToInfo: (info: LX.Music.MusicInfo) => void
+  scrollToCurrentMusic: () => void
   scrollToTop: () => void
 }
 
@@ -44,7 +47,7 @@ const usePlayIndex = () => {
 }
 
 
-const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, onSelectAll }, ref) => {
+const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, onSelectAll, onScrollTopButtonVisibleChange }, ref) => {
   // const t = useI18n()
   const flatListRef = useRef<FlatList>(null)
   const [currentList, setList] = useState<LX.List.ListMusics>([])
@@ -57,9 +60,31 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   const currentListIdRef = useRef('')
   const waitJumpListPositionRef = useRef(false)
   const rowInfo = useRef(getRowInfo())
+  const isScrollTopButtonVisibleRef = useRef(false)
   const isShowAlbumName = useSettingValue('list.isShowAlbumName')
   const isShowInterval = useSettingValue('list.isShowInterval')
   // console.log('render music list')
+
+  const updateScrollTopButtonVisible = useCallback((offsetY: number) => {
+    const visible = offsetY > SCROLL_TOP_VISIBLE_OFFSET
+    if (isScrollTopButtonVisibleRef.current == visible) return
+    isScrollTopButtonVisibleRef.current = visible
+    onScrollTopButtonVisibleChange?.(visible)
+  }, [onScrollTopButtonVisibleChange])
+
+  const scrollToPlayIndex = (animated: boolean) => {
+    if (playerState.playMusicInfo.listId != listState.activeListId || playerState.playInfo.playIndex < 0) return false
+    try {
+      flatListRef.current?.scrollToIndex({
+        index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)),
+        viewPosition: 0.3,
+        animated,
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
 
   useImperativeHandle(ref, () => ({
     setIsMultiSelectMode(isMultiSelectMode) {
@@ -92,6 +117,9 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
         flatListRef.current?.scrollToIndex({ index: Math.floor(index / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: true })
       })
     },
+    scrollToCurrentMusic() {
+      scrollToPlayIndex(true)
+    },
     scrollToTop() {
       flatListRef.current?.scrollToOffset({
         offset: 0,
@@ -106,6 +134,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       if (currentListIdRef.current == id) return
       isUpdateingList = true
       setList([])
+      updateScrollTopButtonVisible(0)
       currentListIdRef.current = id
       void Promise.all([getListMusics(id), getListPosition(id)]).then(([list, position]) => {
         requestAnimationFrame(() => {
@@ -119,12 +148,10 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
             if (waitJumpListPositionRef.current) {
               waitJumpListPositionRef.current = false
               if (playerState.playMusicInfo.listId == id && playerState.playInfo.playIndex > -1) {
-                try {
-                  flatListRef.current?.scrollToIndex({ index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: false })
-                  return
-                } catch {}
+                if (scrollToPlayIndex(false)) return
               }
             }
+            updateScrollTopButtonVisible(position)
             flatListRef.current?.scrollToOffset({ offset: position, animated: false })
           })
         })
@@ -151,9 +178,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
         } else if (playerState.playInfo.playIndex > -1) {
           if (isUpdateingList) waitJumpListPositionRef.current = true
           else {
-            try {
-              flatListRef.current?.scrollToIndex({ index: Math.floor(playerState.playInfo.playIndex / (rowInfo.current.rowNum ?? 1)), viewPosition: 0.3, animated: true })
-            } catch {}
+            scrollToPlayIndex(true)
           }
         }
       })
@@ -175,7 +200,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       global.app_event.off('myListMusicUpdate', handleChange)
       global.app_event.off('jumpListPosition', handleJumpPosition)
     }
-  }, [])
+  }, [updateScrollTopButtonVisible])
 
   const activeIndex = usePlayIndex()
   const handlePlay = (index: number) => {
@@ -241,6 +266,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
   }
 
   const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    updateScrollTopButtonVisible(nativeEvent.contentOffset.y)
     if (listFirstScrollRef.current) {
       listFirstScrollRef.current = false
       return

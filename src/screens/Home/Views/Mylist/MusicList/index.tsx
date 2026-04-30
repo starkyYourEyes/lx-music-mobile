@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import listState from '@/store/list/state'
 import ListMenu, { type ListMenuType, type Position, type SelectInfo } from './ListMenu'
@@ -7,7 +7,7 @@ import List, { type ListType } from './List'
 import ListMusicAdd, { type MusicAddModalType as ListMusicAddType } from '@/components/MusicAddModal'
 import ListMusicMultiAdd, { type MusicMultiAddModalType as ListAddMultiType } from '@/components/MusicMultiAddModal'
 import { createStyle } from '@/utils/tools'
-import { type LayoutChangeEvent, View } from 'react-native'
+import { TouchableOpacity, type LayoutChangeEvent, View } from 'react-native'
 import ActiveList, { type ActiveListType } from './ActiveList'
 import MultipleModeBar, { type SelectMode, type MultipleModeBarType } from './MultipleModeBar'
 import ListSearchBar, { type ListSearchBarType } from './ListSearchBar'
@@ -15,10 +15,20 @@ import ListMusicSearch, { type ListMusicSearchType } from './ListMusicSearch'
 import MusicPositionModal, { type MusicPositionModalType } from './MusicPositionModal'
 import MetadataEditModal, { type MetadataEditType, type MetadataEditProps } from '@/components/MetadataEditModal'
 import MusicToggleModal, { type MusicToggleModalType } from './MusicToggleModal'
+import { Icon } from '@/components/common/Icon'
+import { useTheme } from '@/store/theme/hook'
+import { useActiveListId } from '@/store/list/hook'
+import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
+import { BorderWidths } from '@/theme'
 
 
 export default ({ onBack }: { onBack?: () => void }) => {
   // const t = useI18n()
+  const theme = useTheme()
+  const activeListId = useActiveListId()
+  const playInfo = usePlayInfo()
+  const playMusicInfo = usePlayMusicInfo()
+  const [showScrollTopButton, setShowScrollTopButton] = useState(false)
   const activeListRef = useRef<ActiveListType>(null)
   const listMusicSearchRef = useRef<ListMusicSearchType>(null)
   const listRef = useRef<ListType>(null)
@@ -59,6 +69,12 @@ export default ({ onBack }: { onBack?: () => void }) => {
   }, [])
   const hancelScrollToTop = useCallback(() => {
     listRef.current?.scrollToTop()
+  }, [])
+  const handleScrollToPlaying = useCallback(() => {
+    listRef.current?.scrollToCurrentMusic()
+  }, [])
+  const handleScrollTopButtonVisibleChange = useCallback((visible: boolean) => {
+    setShowScrollTopButton(visible)
   }, [])
 
   const showMenu = useCallback((musicInfo: LX.Music.MusicInfo, index: number, position: Position) => {
@@ -118,6 +134,7 @@ export default ({ onBack }: { onBack?: () => void }) => {
     handleUpdateMusicInfo(selectedInfoRef.current.listId, selectedInfoRef.current.musicInfo, info)
   }, [])
 
+  const canScrollToPlaying = playMusicInfo.listId == activeListId && playInfo.playIndex > -1
 
   return (
     <View style={styles.container}>
@@ -141,11 +158,42 @@ export default ({ onBack }: { onBack?: () => void }) => {
           onShowMenu={showMenu}
           onMuiltSelectMode={hancelMultiSelect}
           onSelectAll={isAll => multipleModeBarRef.current?.setIsSelectAll(isAll)}
+          onScrollTopButtonVisibleChange={handleScrollTopButtonVisibleChange}
         />
         <ListMusicSearch
           ref={listMusicSearchRef}
           onScrollToInfo={handleScrollToInfo}
         />
+        {showScrollTopButton || canScrollToPlaying
+          ? (
+              <View pointerEvents="box-none" style={styles.floatActions}>
+                {showScrollTopButton
+                  ? (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        accessibilityLabel="返回顶部"
+                        style={{ ...styles.floatButton, backgroundColor: theme['c-content-background'], borderColor: theme['c-border-background'] }}
+                        onPress={hancelScrollToTop}
+                      >
+                        <Icon name="chevron-left" size={18} color={theme['c-primary-font']} style={styles.scrollTopIcon} />
+                      </TouchableOpacity>
+                    )
+                  : null}
+                {canScrollToPlaying
+                  ? (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        accessibilityLabel="定位当前播放歌曲"
+                        style={{ ...styles.floatButton, backgroundColor: theme['c-content-background'], borderColor: theme['c-border-background'] }}
+                        onPress={handleScrollToPlaying}
+                      >
+                        <Icon name="play-outline" size={18} color={theme['c-primary-font']} />
+                      </TouchableOpacity>
+                    )
+                  : null}
+              </View>
+            )
+          : null}
       </View>
       <ListMusicAdd ref={listMusicAddRef} onAdded={hancelExitSelect} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={hancelExitSelect} />
@@ -179,5 +227,25 @@ const styles = createStyle({
   container: {
     flex: 1,
     flexDirection: 'column',
+  },
+  floatActions: {
+    position: 'absolute',
+    right: 14,
+    bottom: 12,
+    zIndex: 4,
+    alignItems: 'center',
+  },
+  floatButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: BorderWidths.normal,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    elevation: 4,
+  },
+  scrollTopIcon: {
+    transform: [{ rotate: '90deg' }],
   },
 })

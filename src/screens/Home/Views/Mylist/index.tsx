@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import settingState from '@/store/setting/state'
 import MusicList from './MusicList'
 import MyList from './MyList'
@@ -6,7 +6,8 @@ import { useTheme } from '@/store/theme/hook'
 import DrawerLayoutFixed, { type DrawerLayoutFixedType } from '@/components/common/DrawerLayoutFixed'
 import { COMPONENT_IDS } from '@/config/constant'
 import { scaleSizeW } from '@/utils/pixelRatio'
-import type { InitState as CommonState } from '@/store/common/state'
+import commonState, { type InitState as CommonState } from '@/store/common/state'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
 
 const MAX_WIDTH = scaleSizeW(400)
 
@@ -15,6 +16,12 @@ export default () => {
   const theme = useTheme()
   const [showDetail, setShowDetail] = useState(false)
   // const [width, setWidth] = useState(0)
+
+  useBackHandler(useCallback(() => {
+    if (commonState.navActiveId != 'nav_love' || !showDetail) return false
+    setShowDetail(false)
+    return true
+  }, [showDetail]))
 
   useEffect(() => {
     const handleFixDrawer = (id: CommonState['navActiveId']) => {
