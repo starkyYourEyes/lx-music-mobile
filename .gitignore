@@ -66,3 +66,6 @@ buck-out/
 
 # testing
 /coverage
+
+# Local agent/worktree data
+.claude/

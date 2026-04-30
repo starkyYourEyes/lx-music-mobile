@@ -128,6 +128,22 @@ export const initSetting = async() => {
     }
   }
 
+  if (setting && compareVer(setting.version ?? '0', '2.3') < 0) {
+    setting = {
+      ...setting,
+      'playBar.marginHorizontal': 2,
+    }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.4') < 0) {
+    setting = {
+      ...setting,
+      'playBar.backgroundOpacity': 40,
+      'playBar.borderRadius': 8,
+      'playBar.marginHorizontal': 2,
+    }
+  }
+
   // console.log(setting)
   const updatedSetting = updateSetting(setting, true)
   void saveData(storageDataPrefix.setting, updatedSetting.setting)

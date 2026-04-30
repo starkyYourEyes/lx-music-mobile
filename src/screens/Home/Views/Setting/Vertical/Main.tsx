@@ -4,6 +4,7 @@ import { FlatList, type FlatListProps } from 'react-native'
 import Basic from '../settings/Basic'
 import Source from '../settings/Source'
 import Player from '../settings/Player'
+import PlayBar from '../settings/PlayBar'
 import LyricDesktop from '../settings/LyricDesktop'
 import Search from '../settings/Search'
 import List from '../settings/List'
@@ -34,6 +35,7 @@ const ListItem = memo(({
   switch (id) {
     case 'source': return <Source />
     case 'player': return <Player />
+    case 'play_bar': return <PlayBar />
     case 'lyric_desktop': return <LyricDesktop />
     case 'search': return <Search />
     case 'list': return <List />

@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.2',
+  version: '2.4',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -15,9 +15,9 @@ const defaultSetting: LX.AppSetting = {
   'common.useSystemFileSelector': true,
   'common.alwaysKeepStatusbarHeight': false,
 
-  'playBar.backgroundOpacity': 20,
-  'playBar.borderRadius': 28,
-  'playBar.marginHorizontal': 5,
+  'playBar.backgroundOpacity': 40,
+  'playBar.borderRadius': 8,
+  'playBar.marginHorizontal': 2,
 
   'player.startupAutoPlay': false,
   'player.startupPushPlayDetailScreen': false,

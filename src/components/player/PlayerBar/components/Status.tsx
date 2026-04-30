@@ -12,7 +12,7 @@ export default ({ autoUpdate }: { autoUpdate: boolean }) => {
 
   const status = isPlay ? text : statusText
 
-  return <Text numberOfLines={1} size={12}>{status}</Text>
+  return <Text color="#000" numberOfLines={1} size={12}>{status}</Text>
 }
 
 // const styles = createStyle({
