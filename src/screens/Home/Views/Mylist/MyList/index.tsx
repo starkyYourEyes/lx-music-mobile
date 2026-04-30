@@ -8,9 +8,14 @@ import { handleRemove, handleSync } from './listAction'
 import ListMusicSort, { type ListMusicSortType } from './ListMusicSort'
 import DuplicateMusic, { type DuplicateMusicType } from './DuplicateMusic'
 
+interface Props {
+  alwaysVisible?: boolean
+  variant?: 'drawer' | 'overview'
+  onSelectList?: (info: LX.List.MyListInfo) => void
+}
 
-export default () => {
-  const [visible, setVisible] = useState(false)
+export default ({ alwaysVisible = false, variant = 'drawer', onSelectList }: Props) => {
+  const [visible, setVisible] = useState(alwaysVisible)
   const listMenuRef = useRef<ListMenuType>(null)
   const listNameEditRef = useRef<ListNameEditType>(null)
   const listMusicSortRef = useRef<ListMusicSortType>(null)
@@ -37,7 +42,11 @@ export default () => {
   return (
     visible
       ? <>
-          <List onShowMenu={(info, position) => listMenuRef.current?.show(info, position)} />
+          <List
+            onShowMenu={(info, position) => listMenuRef.current?.show(info, position)}
+            variant={variant}
+            onSelectList={onSelectList}
+          />
           <ListNameEdit ref={listNameEditRef} />
           <ListMusicSort ref={listMusicSortRef} />
           <DuplicateMusic ref={duplicateMusicRef} />

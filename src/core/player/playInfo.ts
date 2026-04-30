@@ -5,6 +5,11 @@ import { getListMusicSync } from '@/utils/listManage'
 import { setProgress } from '@/core/player/progress'
 import { LIST_IDS } from '@/config/constant'
 
+const createMusicIdentity = (musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null) => {
+  if (!musicInfo) return ''
+  const targetMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  return `${targetMusicInfo.source}:${targetMusicInfo.id}`
+}
 
 export const setMusicInfo = (musicInfo: Partial<LX.Player.MusicInfo>) => {
   playerActions.setMusicInfo(musicInfo)
@@ -53,8 +58,8 @@ export const getPlayIndex = (listId: string | null, musicInfo: LX.Download.ListI
 
   const list = getListMusicSync(listId)
   if (list.length && musicInfo) {
-    const currentId = musicInfo.id
-    playIndex = list.findIndex(m => m.id == currentId)
+    const currentIdentity = createMusicIdentity(musicInfo)
+    playIndex = list.findIndex(m => createMusicIdentity(m) == currentIdentity)
     if (!isTempPlay) {
       if (playIndex < 0) {
         playerPlayIndex = playerPlayIndex < 1 ? (list.length - 1) : (playerPlayIndex - 1)

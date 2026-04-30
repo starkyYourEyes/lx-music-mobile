@@ -77,6 +77,21 @@ declare global {
       'common.alwaysKeepStatusbarHeight': boolean
 
       /**
+       * Play bar background opacity
+       */
+      'playBar.backgroundOpacity': number
+
+      /**
+       * Play bar border radius
+       */
+      'playBar.borderRadius': number
+
+      /**
+       * Play bar horizontal margin percentage
+       */
+      'playBar.marginHorizontal': number
+
+      /**
        * 主题id
        */
       'theme.id': string
@@ -105,6 +120,11 @@ declare global {
        * 字体阴影
        */
       'theme.fontShadow': boolean
+
+      /**
+       * 背景图片可见程度
+       */
+      'theme.backgroundOpacity': number
 
       /**
        * 启动时自动播放歌曲

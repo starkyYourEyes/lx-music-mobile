@@ -68,5 +68,6 @@ export {
 }
 
 export {
+  getClient,
   getStatus,
 } from './client'

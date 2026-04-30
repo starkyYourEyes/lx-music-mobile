@@ -16,6 +16,7 @@ import { getSelectedManagedFolder, saveFontSize, saveViewPrevState, setSelectedM
 import { showPactModal as handleShowPactModal } from '@/navigation'
 import { hideDesktopLyricView } from '@/utils/nativeModules/lyricDesktop'
 import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
+import { shutdownPartyRoom } from '@/core/party'
 
 
 const throttleSaveSetting = throttle(() => {
@@ -56,11 +57,13 @@ export const exitApp = (reason: string) => {
   isDestroying = true
   void Promise.all([
     hideDesktopLyric(),
-    destroyPlayer(),
     hideDesktopLyricView(),
+    shutdownPartyRoom(),
   ]).finally(() => {
-    isDestroying = false
-    utilExitApp()
+    void destroyPlayer().finally(() => {
+      isDestroying = false
+      utilExitApp()
+    })
   })
 }
 

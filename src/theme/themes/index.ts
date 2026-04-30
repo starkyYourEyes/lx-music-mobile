@@ -45,27 +45,25 @@ export type LocalTheme = typeof themes[number]
 type ColorsKey = keyof LX.Theme['config']['themeColors']
 type ExtInfoKey = keyof LX.Theme['config']['extInfo']
 const varColorRxp = /^var\((.+)\)$/
+const getCustomBgImagePath = (imageName: string) => {
+  if (!imageName || isUrl(imageName) || imageName.startsWith('file://')) return imageName
+  if (imageName.startsWith('/')) return `file://${imageName}`
+  return `file://${privateStorageDirectoryPath}/theme_images/${imageName}`
+}
 export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   let bgImg: ImageSourcePropType | undefined
+  const extInfo = { ...theme.config.extInfo }
   if (theme.isCustom) {
-    if (theme.config.extInfo['bg-image']) {
-      theme.config.extInfo['bg-image'] =
-        isUrl(theme.config.extInfo['bg-image'])
-          ? theme.config.extInfo['bg-image']
-          : `${privateStorageDirectoryPath}/theme_images/${theme.config.extInfo['bg-image']}`
-    }
+    const bgImage = getCustomBgImagePath(extInfo['bg-image'])
+    if (bgImage) bgImg = { uri: bgImage }
   } else {
-    const extInfo = (theme as LocalTheme).config.extInfo
-    if (extInfo['bg-image']) {
-      if (!theme.isDark || !settingState.setting['theme.hideBgDark']) bgImg = BG_IMAGES[extInfo['bg-image']]
-    }
+    const localExtInfo = (theme as LocalTheme).config.extInfo
+    if (localExtInfo['bg-image'] && (!theme.isDark || !settingState.setting['theme.hideBgDark'])) bgImg = BG_IMAGES[localExtInfo['bg-image']]
   }
 
-  theme.config.extInfo = { ...theme.config.extInfo }
-
-  for (const [k, v] of Object.entries(theme.config.extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
+  for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (!v.startsWith('var(')) continue
-    theme.config.extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
+    extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
   return {
@@ -73,7 +71,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     name: theme.name,
     isDark: theme.isDark,
     ...theme.config.themeColors,
-    ...theme.config.extInfo,
+    ...extInfo,
     'c-font': theme.config.themeColors['c-850'],
     'c-font-label': theme.config.themeColors['c-450'],
     'c-primary-font': theme.config.themeColors['c-primary'],

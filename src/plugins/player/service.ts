@@ -95,7 +95,6 @@ const registerPlaybackService = async() => {
         global.app_event.play()
         break
       case TPState.Buffering:
-        global.app_event.pause()
         global.app_event.playerWaiting()
         break
       case TPState.Connecting:

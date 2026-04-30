@@ -1,35 +1,65 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { View, TouchableOpacity, FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
+import Image from '@/components/common/Image'
 
 import { useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching, useMyList } from '@/store/list/hook'
 import { createStyle } from '@/utils/tools'
 import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
 import { getListPosition, saveListPosition } from '@/utils/data'
-import { setActiveList } from '@/core/list'
+import { getListMusics, setActiveList } from '@/core/list'
 import Text from '@/components/common/Text'
 import { type Position } from './ListMenu'
-import { scaleSizeH } from '@/utils/pixelRatio'
+import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 import Loading from '@/components/common/Loading'
+import { BorderRadius } from '@/theme'
 
 type FlatListType = FlatListProps<LX.List.MyListInfo>
+type ListVariant = 'drawer' | 'overview'
 
-const ITEM_HEIGHT = scaleSizeH(40)
+const DRAWER_ITEM_HEIGHT = scaleSizeH(40)
+const OVERVIEW_ITEM_HEIGHT = scaleSizeH(82)
+const COVER_SIZE = scaleSizeW(58)
 
-const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
+const ListItem = memo(({ item, index, activeId, variant, onPress, onShowMenu }: {
   onPress: (item: LX.List.MyListInfo) => void
   index: number
   activeId: string
   item: LX.List.MyListInfo
+  variant: ListVariant
   onShowMenu: (item: LX.List.MyListInfo, index: number, position: { x: number, y: number, w: number, h: number }) => void
 }) => {
   const theme = useTheme()
   const moreButtonRef = useRef<TouchableOpacity>(null)
   const fetching = useListFetching(item.id)
+  const [summary, setSummary] = useState({ count: 0, picUrl: null as string | null })
 
   const active = activeId == item.id
+
+  useEffect(() => {
+    let mounted = true
+    const updateSummary = () => {
+      void getListMusics(item.id).then((list) => {
+        if (!mounted) return
+        setSummary({
+          count: list.length,
+          picUrl: list[0]?.meta.picUrl ?? null,
+        })
+      })
+    }
+    const handleMusicUpdate = (ids: string[]) => {
+      if (ids.includes(item.id)) updateSummary()
+    }
+
+    updateSummary()
+    global.app_event.on('myListMusicUpdate', handleMusicUpdate)
+    return () => {
+      mounted = false
+      global.app_event.off('myListMusicUpdate', handleMusicUpdate)
+    }
+  }, [item.id])
 
   const handleShowMenu = () => {
     if (moreButtonRef.current?.measure) {
@@ -44,25 +74,46 @@ const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
     onPress(item)
   }
 
-  return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT }}>
-      {
-        active
-          ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['c-primary-font']} />
-          : null
-      }
-      { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.loading} /> : null }
-      <TouchableOpacity style={styles.listName} onPress={handlePress}>
-        <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.listMoreBtn}>
-        <Icon name="dots-vertical" color={theme['c-350']} size={12} />
-      </TouchableOpacity>
-    </View>
-  )
+  return variant == 'overview'
+    ? (
+        <View style={{ ...styles.overviewItem, height: OVERVIEW_ITEM_HEIGHT, backgroundColor: active ? theme['c-primary-background'] : 'transparent' }}>
+          <TouchableOpacity style={styles.overviewMain} onPress={handlePress}>
+            <Image style={styles.cover} url={summary.picUrl} />
+            <View style={styles.overviewInfo}>
+              <Text numberOfLines={1} size={16} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
+              <View style={styles.overviewMeta}>
+                { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.overviewLoading} /> : null }
+                <Text numberOfLines={1} size={12} color={theme['c-font-label']}>
+                  {global.i18n.t('nav_songlist')} - {summary.count}
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.overviewMoreBtn}>
+            <Icon name="dots-vertical" color={theme['c-350']} size={13} />
+          </TouchableOpacity>
+        </View>
+      )
+    : (
+        <View style={{ ...styles.listItem, height: DRAWER_ITEM_HEIGHT }}>
+          {
+            active
+              ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['c-primary-font']} />
+              : null
+          }
+          { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.loading} /> : null }
+          <TouchableOpacity style={styles.listName} onPress={handlePress}>
+            <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.listMoreBtn}>
+            <Icon name="dots-vertical" color={theme['c-350']} size={12} />
+          </TouchableOpacity>
+        </View>
+      )
 }, (prevProps, nextProps) => {
   return !!(prevProps.item === nextProps.item &&
     prevProps.index === nextProps.index &&
+    prevProps.variant === nextProps.variant &&
     prevProps.item.name == nextProps.item.name &&
     prevProps.activeId != nextProps.item.id &&
     nextProps.activeId != nextProps.item.id
@@ -70,18 +121,22 @@ const ListItem = memo(({ item, index, activeId, onPress, onShowMenu }: {
 })
 
 
-export default ({ onShowMenu }: {
+export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
   onShowMenu: (info: { listInfo: LX.List.MyListInfo, index: number }, position: Position) => void
+  variant?: ListVariant
+  onSelectList?: (info: LX.List.MyListInfo) => void
 }) => {
   const flatListRef = useRef<FlatList>(null)
   const allList = useMyList()
   const activeListId = useActiveListId()
+  const itemHeight = variant == 'overview' ? OVERVIEW_ITEM_HEIGHT : DRAWER_ITEM_HEIGHT
 
   const handleToggleList = (item: LX.List.MyListInfo) => {
     // setVisiblePanel(false)
     global.app_event.changeLoveListVisible(false)
     requestAnimationFrame(() => {
       setActiveList(item.id)
+      onSelectList?.(item)
     })
   }
 
@@ -106,20 +161,22 @@ export default ({ onShowMenu }: {
       item={item}
       index={index}
       activeId={activeListId}
+      variant={variant}
       onPress={handleToggleList}
       onShowMenu={showMenu}
     />
   )
   const getkey: FlatListType['keyExtractor'] = item => item.id
   const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+    return { length: itemHeight, offset: itemHeight * index, index }
   }
 
   return (
     <FlatList
       ref={flatListRef}
       onScroll={handleScroll}
-      style={styles.container}
+      style={variant == 'overview' ? styles.overviewContainer : styles.container}
+      contentContainerStyle={variant == 'overview' ? styles.overviewContent : undefined}
       data={allList}
       maxToRenderPerBatch={9}
       // updateCellsBatchingPeriod={80}
@@ -139,6 +196,13 @@ const styles = createStyle({
   container: {
     flexShrink: 1,
     flexGrow: 0,
+  },
+  overviewContainer: {
+    flex: 1,
+  },
+  overviewContent: {
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   // listContainer: {
   //   // borderBottomWidth: BorderWidths.normal2,
@@ -185,6 +249,45 @@ const styles = createStyle({
     justifyContent: 'center',
     alignItems: 'center',
     // backgroundColor: 'rgba(0,0,0,0.1)',
+  },
+  overviewItem: {
+    marginLeft: 8,
+    marginRight: 8,
+    paddingLeft: 8,
+    paddingRight: 2,
+    borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  overviewMain: {
+    flex: 1,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  cover: {
+    width: COVER_SIZE,
+    height: COVER_SIZE,
+    borderRadius: BorderRadius.normal,
+  },
+  overviewInfo: {
+    flex: 1,
+    paddingLeft: 12,
+    paddingRight: 8,
+  },
+  overviewMeta: {
+    paddingTop: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  overviewLoading: {
+    marginRight: 6,
+  },
+  overviewMoreBtn: {
+    height: '100%',
+    width: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 })
 

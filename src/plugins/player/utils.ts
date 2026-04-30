@@ -1,6 +1,6 @@
 import TrackPlayer, { Capability, Event, RepeatMode, State } from 'react-native-track-player'
 import BackgroundTimer from 'react-native-background-timer'
-import { playMusic as handlePlayMusic } from './playList'
+import { playMusic as handlePlayMusic, resetLoadedMusicIdentity } from './playList'
 import { existsFile, moveFile, privateStorageDirectoryPath, temporaryDirectoryPath } from '@/utils/fs'
 import { toast } from '@/utils/tools'
 // import { PlayerMusicInfo } from '@/store/modules/player/playInfo'
@@ -10,6 +10,10 @@ export { useBufferProgress } from './hook'
 
 const emptyIdRxp = /\/\/default$/
 const tempIdRxp = /\/\/default$|\/\/default\/\/restorePlay$/
+interface SetResourceOptions {
+  startTime?: number
+}
+
 export const isEmpty = (trackId = global.lx.playerTrackId) => {
   // console.log(trackId)
   return !trackId || emptyIdRxp.test(trackId)
@@ -150,14 +154,18 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
   handlePlayMusic(musicInfo, url, time)
 })
 
-export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, duration?: number) => {
-  playMusic(musicInfo, url, duration ?? 0)
+export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, options?: number | SetResourceOptions) => {
+  const normalizedOptions = typeof options === 'number'
+    ? { startTime: options }
+    : { startTime: options?.startTime ?? 0 }
+  playMusic(musicInfo, url, normalizedOptions.startTime ?? 0)
 }
 
 export const setPlay = async() => TrackPlayer.play()
 export const getPosition = async() => TrackPlayer.getPosition()
 export const getDuration = async() => TrackPlayer.getDuration()
 export const setStop = async() => {
+  resetLoadedMusicIdentity()
   await TrackPlayer.stop()
   if (!isEmpty()) await TrackPlayer.skipToNext()
 }
@@ -311,3 +319,4 @@ export const updateOptions = async(options = {
 // }
 
 export { updateMetaData } from './playList'
+export { getLoadedMusicIdentity } from './playList'

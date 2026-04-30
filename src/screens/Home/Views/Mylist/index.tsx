@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import settingState from '@/store/setting/state'
 import MusicList from './MusicList'
 import MyList from './MyList'
@@ -13,6 +13,7 @@ const MAX_WIDTH = scaleSizeW(400)
 export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
+  const [showDetail, setShowDetail] = useState(false)
   // const [width, setWidth] = useState(0)
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export default () => {
     }
   }, [])
 
-  const navigationView = () => <MyList />
+  const navigationView = () => <MyList onSelectList={() => { setShowDetail(true) }} />
   // console.log('render drawer content')
 
   return (
@@ -64,7 +65,15 @@ export default () => {
       drawerBackgroundColor={theme['c-content-background']}
       style={{ elevation: 1 }}
     >
-      <MusicList />
+      {
+        showDetail
+          ? <MusicList onBack={() => { setShowDetail(false) }} />
+          : <MyList
+              alwaysVisible
+              variant="overview"
+              onSelectList={() => { setShowDetail(true) }}
+            />
+      }
     </DrawerLayoutFixed>
   )
 }

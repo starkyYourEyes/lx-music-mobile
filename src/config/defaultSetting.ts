@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.0',
+  version: '2.2',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -11,15 +11,19 @@ const defaultSetting: LX.AppSetting = {
   'common.homePageScroll': true,
   'common.allowProgressBarSeek': true,
   'common.showBackBtn': false,
-  'common.showExitBtn': true,
+  'common.showExitBtn': false,
   'common.useSystemFileSelector': true,
   'common.alwaysKeepStatusbarHeight': false,
+
+  'playBar.backgroundOpacity': 20,
+  'playBar.borderRadius': 28,
+  'playBar.marginHorizontal': 5,
 
   'player.startupAutoPlay': false,
   'player.startupPushPlayDetailScreen': false,
   'player.togglePlayMethod': 'listLoop',
   'player.playQuality': '128k',
-  'player.isSavePlayTime': false,
+  'player.isSavePlayTime': true,
   'player.volume': 1,
   'player.playbackRate': 1,
   'player.cacheSize': '1024',
@@ -28,8 +32,8 @@ const defaultSetting: LX.AppSetting = {
   'player.isAutoCleanPlayedList': false,
   'player.isHandleAudioFocus': true,
   'player.isEnableAudioOffload': true,
-  'player.isShowLyricTranslation': false,
-  'player.isShowLyricRoma': false,
+  'player.isShowLyricTranslation': true,
+  'player.isShowLyricRoma': true,
   'player.isShowNotificationImage': true,
   'player.isS2t': false,
   'player.isShowBluetoothLyric': false,
@@ -57,12 +61,12 @@ const defaultSetting: LX.AppSetting = {
   'desktopLyric.style.lyricPlayedColor': 'rgba(7, 197, 86, 1)',
   'desktopLyric.style.lyricShadowColor': 'rgba(0, 0, 0, 0.6)',
 
-  'search.isShowHotSearch': false,
-  'search.isShowHistorySearch': false,
+  'search.isShowHotSearch': true,
+  'search.isShowHistorySearch': true,
 
-  'list.isClickPlayList': false,
+  'list.isClickPlayList': true,
   'list.isShowSource': true,
-  'list.isShowAlbumName': false,
+  'list.isShowAlbumName': true,
   'list.isShowInterval': true,
   'list.isSaveScrollLocation': true,
   'list.addMusicLocationType': 'top',
@@ -78,6 +82,7 @@ const defaultSetting: LX.AppSetting = {
   'theme.hideBgDark': false,
   'theme.dynamicBg': false,
   'theme.fontShadow': false,
+  'theme.backgroundOpacity': 24,
 }
 
 

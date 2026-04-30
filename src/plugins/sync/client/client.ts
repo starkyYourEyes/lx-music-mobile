@@ -27,6 +27,8 @@ export const sendSyncMessage = (message: string) => {
   setSyncStatus(status)
 }
 
+export const getClient = () => client
+
 const heartbeatTools = {
   failedNum: 0,
   maxTryNum: 100000,
@@ -196,6 +198,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
   client.remote = message2read.remote
   client.remoteQueueList = message2read.createQueueRemote('list')
   client.remoteQueueDislike = message2read.createQueueRemote('dislike')
+  client.remoteQueueParty = message2read.createQueueRemote('party')
 
   client.addEventListener('message', ({ data }) => {
     if (data == 'ping') return
@@ -232,6 +235,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
     client!.moduleReadys = {
       list: false,
       dislike: false,
+      party: false,
     }
     disconnected = false
     sendSyncStatus({

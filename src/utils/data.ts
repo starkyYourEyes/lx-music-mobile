@@ -453,14 +453,18 @@ export const setSyncAuthKey = async(serverId: string, info: LX.Sync.KeyInfo) => 
   await saveData(syncAuthKeyPrefix, keys)
 }
 
+const defaultSyncHost = 'http://47.120.45.106:23894'
+
 let syncHostInfo: string
 export const getSyncHost = async() => {
   if (syncHostInfo === undefined) {
     // eslint-disable-next-line require-atomic-updates
-    syncHostInfo = await getData(syncHostPrefix) ?? ''
+    const host = await getData<string>(syncHostPrefix) ?? defaultSyncHost
+    // eslint-disable-next-line require-atomic-updates
+    syncHostInfo = host || defaultSyncHost
 
     // 清空1.0.0之前版本的同步主机
-    if (typeof syncHostInfo == 'object') syncHostInfo = ''
+    if (typeof syncHostInfo == 'object') syncHostInfo = defaultSyncHost
   }
   return syncHostInfo
 }

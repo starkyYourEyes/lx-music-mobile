@@ -98,6 +98,10 @@ export class StateEvent extends Event {
     this.emit('syncStatusUpdated', status)
   }
 
+  partyRoomUpdated(room: LX.Party.RoomSnapshot | null) {
+    this.emit('partyRoomUpdated', room)
+  }
+
   versionInfoUpdated(info: VersionState['versionInfo']) {
     this.emit('versionInfoUpdated', info)
   }

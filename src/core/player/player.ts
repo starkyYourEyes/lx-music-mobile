@@ -28,6 +28,82 @@ import { checkIgnoringBatteryOptimization, checkNotificationPermission, debounce
 import { LIST_IDS } from '@/config/constant'
 import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
+import partyState from '@/store/party/state'
+
+interface SetMusicUrlOptions {
+  isRefresh?: boolean
+  startTime?: number
+}
+
+interface PlayMusicOptions extends SetMusicUrlOptions {
+  listId?: string | null
+  isTempPlay?: boolean
+  clearTempList?: boolean
+}
+
+const normalizeSetMusicUrlOptions = (options?: boolean | SetMusicUrlOptions): Required<SetMusicUrlOptions> => {
+  if (typeof options === 'boolean') {
+    return {
+      isRefresh: options,
+      startTime: playerState.progress.nowPlayTime,
+    }
+  }
+  return {
+    isRefresh: options?.isRefresh ?? false,
+    startTime: options?.startTime ?? playerState.progress.nowPlayTime,
+  }
+}
+
+const normalizePlayMusicOptions = (options?: PlayMusicOptions): Required<PlayMusicOptions> => {
+  return {
+    isRefresh: options?.isRefresh ?? false,
+    startTime: options?.startTime ?? 0,
+    listId: options?.listId ?? null,
+    isTempPlay: options?.isTempPlay ?? true,
+    clearTempList: options?.clearTempList ?? true,
+  }
+}
+
+const createMusicIdentity = (musicInfo: LX.Player.PlayMusic | LX.Music.MusicInfo | null) => {
+  if (!musicInfo) return ''
+  const targetMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  return `${targetMusicInfo.source}:${targetMusicInfo.id}`
+}
+
+const isSameMusicIdentity = (
+  left: LX.Player.PlayMusic | LX.Music.MusicInfo | LX.Download.ListItem | null | undefined,
+  right: LX.Player.PlayMusic | LX.Music.MusicInfo | LX.Download.ListItem | null | undefined,
+) => createMusicIdentity(left ?? null) === createMusicIdentity(right ?? null)
+
+const getPartyQueueCurrentIndex = () => {
+  const room = partyState.room
+  if (!room?.playback.queue.length) return -1
+  const currentIdentity = createMusicIdentity(playerState.playMusicInfo.musicInfo)
+  if (!currentIdentity) return room.playback.currentIndex
+  const currentIndex = room.playback.queue.findIndex(item => createMusicIdentity(item.musicInfo) === currentIdentity)
+  return currentIndex > -1 ? currentIndex : room.playback.currentIndex
+}
+
+const getPartyQueuePlayMusicInfo = (offset: number): LX.Player.PlayMusicInfo | null => {
+  const room = partyState.room
+  if (!room?.playback.queue.length) return null
+
+  const currentIndex = getPartyQueueCurrentIndex()
+  let nextIndex = currentIndex
+  if (currentIndex < 0) {
+    if (offset < 0) return null
+    nextIndex = 0
+  } else {
+    nextIndex += offset
+  }
+  if (nextIndex < 0 || nextIndex >= room.playback.queue.length) return null
+
+  return {
+    listId: null,
+    musicInfo: room.playback.queue[nextIndex].musicInfo,
+    isTempPlay: true,
+  } as unknown as LX.Player.PlayMusicInfo
+}
 
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
@@ -60,15 +136,16 @@ const { addDelayNextTimeout, clearDelayNextTimeout } = createDelayNextTimeout(50
 const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTimeout } = createDelayNextTimeout(100000)
 
 const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem) => {
-  const tInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo.meta.toggleMusicInfo : musicInfo.meta.toggleMusicInfo
-  return `${musicInfo.id}_${tInfo?.id ?? ''}`
+  const targetMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  const tInfo = targetMusicInfo.meta.toggleMusicInfo
+  return `${targetMusicInfo.source}:${targetMusicInfo.id}_${tInfo?.source ?? ''}:${tInfo?.id ?? ''}`
 }
 /**
  * 检查音乐信息是否已更改
  */
 const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.ListItem): boolean => {
   // return curMusicInfo !== playerState.playMusicInfo.musicInfo || playerState.isPlay
-  return createGettingUrlId(curMusicInfo) != global.lx.gettingUrlId || curMusicInfo.id != playerState.playMusicInfo.musicInfo?.id || playerState.isPlay
+  return createGettingUrlId(curMusicInfo) != global.lx.gettingUrlId || !isSameMusicIdentity(curMusicInfo, playerState.playMusicInfo.musicInfo) || playerState.isPlay
 }
 
 let cancelDelayRetry: (() => void) | null = null
@@ -132,14 +209,17 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   })
 }
 
-export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
+export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | SetMusicUrlOptions) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
+  const normalizedOptions = normalizeSetMusicUrlOptions(options)
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
-  void getMusicPlayUrl(musicInfo, isRefresh).then((url) => {
+  return getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh).then((url) => {
     if (!url) return
-    setResource(musicInfo, url, playerState.progress.nowPlayTime)
+    setResource(musicInfo, url, {
+      startTime: normalizedOptions.startTime,
+    })
   }).catch((err: any) => {
     console.log(err)
     setStatusText(err.message as string)
@@ -166,7 +246,7 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
 
   void getPicPath({ musicInfo, listId: playMusicInfo.listId }).then((url: string) => {
     if (
-      musicInfo.id != playMusicInfo.musicInfo?.id ||
+      !isSameMusicIdentity(musicInfo, playMusicInfo.musicInfo) ||
       playerState.musicInfo.pic == url ||
       playerState.loadErrorPicUrl == url
     ) return
@@ -175,7 +255,7 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
   })
 
   void getLyricInfo({ musicInfo }).then((lyricInfo) => {
-    if (musicInfo.id != playMusicInfo.musicInfo?.id) return
+    if (!isSameMusicIdentity(musicInfo, playMusicInfo.musicInfo)) return
     setMusicInfo({
       lrc: lyricInfo.lyric,
       tlrc: lyricInfo.tlyric,
@@ -186,7 +266,7 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
     global.app_event.lyricUpdated()
   }).catch((err) => {
     console.log(err)
-    if (musicInfo.id != playMusicInfo.musicInfo?.id) return
+    if (!isSameMusicIdentity(musicInfo, playMusicInfo.musicInfo)) return
     setStatusText(global.i18n.t('lyric__load_error'))
   })
 
@@ -194,12 +274,10 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
 }
 
 
-const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) => {
-  setMusicUrl(musicInfo)
-
-  void getPicPath({ musicInfo, listId: playerState.playMusicInfo.listId }).then((url: string) => {
+const loadMusicMeta = (musicInfo: LX.Player.PlayMusic, listId: string | null) => {
+  void getPicPath({ musicInfo, listId }).then((url: string) => {
     if (
-      musicInfo.id != playerState.playMusicInfo.musicInfo?.id ||
+      !isSameMusicIdentity(musicInfo, playerState.playMusicInfo.musicInfo) ||
       playerState.musicInfo.pic == url ||
       playerState.loadErrorPicUrl == url) return
     setMusicInfo({ pic: url })
@@ -207,7 +285,7 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
   })
 
   void getLyricInfo({ musicInfo }).then((lyricInfo) => {
-    if (musicInfo.id != playerState.playMusicInfo.musicInfo?.id) return
+    if (!isSameMusicIdentity(musicInfo, playerState.playMusicInfo.musicInfo)) return
     setMusicInfo({
       lrc: lyricInfo.lyric,
       tlrc: lyricInfo.tlyric,
@@ -218,13 +296,18 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
     global.app_event.lyricUpdated()
   }).catch((err) => {
     console.log(err)
-    if (musicInfo.id != playerState.playMusicInfo.musicInfo?.id) return
+    if (!isSameMusicIdentity(musicInfo, playerState.playMusicInfo.musicInfo)) return
     setStatusText(global.i18n.t('lyric__load_error'))
   })
+}
+
+const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic, listId: string | null, options?: boolean | SetMusicUrlOptions) => {
+  void setMusicUrl(musicInfo, options)
+  loadMusicMeta(musicInfo, listId)
 }, 200)
 
 // 处理音乐播放
-const handlePlay = async() => {
+const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
   if (!isInitialized()) {
     await checkNotificationPermission()
     void checkIgnoringBatteryOptimization()
@@ -260,7 +343,7 @@ const handlePlay = async() => {
 
   if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 
-  debouncePlay(musicInfo)
+  debouncePlay(musicInfo, playMusicInfo.listId, options)
 }
 
 /**
@@ -293,6 +376,19 @@ export const playList = async(listId: string, index: number) => {
   await handlePlay()
 }
 
+export const playMusicInfo = async(musicInfo: LX.Player.PlayMusic, options?: PlayMusicOptions) => {
+  const normalizedOptions = normalizePlayMusicOptions(options)
+  if (normalizedOptions.listId != null || !normalizedOptions.isTempPlay) {
+    setPlayListId(normalizedOptions.listId)
+  }
+  setPlayMusicInfo(normalizedOptions.listId, musicInfo, normalizedOptions.isTempPlay)
+  if (normalizedOptions.clearTempList) clearTempPlayeList()
+  await handlePlay({
+    isRefresh: normalizedOptions.isRefresh,
+    startTime: normalizedOptions.startTime,
+  })
+}
+
 const handleToggleStop = async() => {
   await stop()
   setTimeout(() => {
@@ -313,6 +409,9 @@ export const resetRandomNextMusicInfo = () => {
 }
 
 export const getNextPlayMusicInfo = async(): Promise<LX.Player.PlayMusicInfo | null> => {
+  const partyQueuePlayMusicInfo = getPartyQueuePlayMusicInfo(1)
+  if (partyQueuePlayMusicInfo) return partyQueuePlayMusicInfo
+
   if (playerState.tempPlayList.length) { // 如果稍后播放列表存在歌曲则直接播放改列表的歌曲
     const playMusicInfo = playerState.tempPlayList[0]
     return playMusicInfo
@@ -407,6 +506,12 @@ const handlePlayNext = async(playMusicInfo: LX.Player.PlayMusicInfo) => {
  * @returns
  */
 export const playNext = async(isAutoToggle = false): Promise<void> => {
+  const partyQueuePlayMusicInfo = getPartyQueuePlayMusicInfo(1)
+  if (partyQueuePlayMusicInfo) {
+    await handlePlayNext(partyQueuePlayMusicInfo)
+    return
+  }
+
   if (playerState.tempPlayList.length) { // 如果稍后播放列表存在歌曲则直接播放改列表的歌曲
     const playMusicInfo = playerState.tempPlayList[0]
     removeTempPlayList(0)
@@ -506,6 +611,12 @@ export const playNext = async(isAutoToggle = false): Promise<void> => {
  * 上一曲
  */
 export const playPrev = async(isAutoToggle = false): Promise<void> => {
+  const partyQueuePlayMusicInfo = getPartyQueuePlayMusicInfo(-1)
+  if (partyQueuePlayMusicInfo) {
+    await handlePlayNext(partyQueuePlayMusicInfo)
+    return
+  }
+
   const playMusicInfo = playerState.playMusicInfo
   if (playMusicInfo.musicInfo == null) return handleToggleStop()
   const playInfo = playerState.playInfo
@@ -595,7 +706,7 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
 export const play = () => {
   if (playerState.playMusicInfo.musicInfo == null) return
   if (isEmpty()) {
-    if (createGettingUrlId(playerState.playMusicInfo.musicInfo) != global.lx.gettingUrlId) setMusicUrl(playerState.playMusicInfo.musicInfo)
+    if (createGettingUrlId(playerState.playMusicInfo.musicInfo) != global.lx.gettingUrlId) void setMusicUrl(playerState.playMusicInfo.musicInfo)
     return
   }
   void setPlay()

@@ -3,12 +3,14 @@ import { View } from 'react-native'
 import PlayModeBtn from './PlayModeBtn'
 import MusicAddBtn from './MusicAddBtn'
 import TimeoutExitBtn from './TimeoutExitBtn'
+import PartyLauncher from '@/components/party/PartyLauncher'
 
 export default () => {
   return (
     <View style={styles.container}>
       <TimeoutExitBtn />
       <MusicAddBtn />
+      <PartyLauncher buttonSize={32} iconSize={22} />
       <PlayModeBtn />
     </View>
   )

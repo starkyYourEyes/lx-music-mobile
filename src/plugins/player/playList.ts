@@ -6,9 +6,15 @@ import settingState from '@/store/setting/state'
 
 
 const list: LX.Player.Track[] = []
+let loadedMusicIdentity = ''
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(https?:\/\/.+|\/.+)/
+
+const getMusicIdentity = (musicInfo: LX.Player.PlayMusic) => {
+  const targetMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+  return `${targetMusicInfo.source}:${targetMusicInfo.id}`
+}
 
 export const state = {
   isPlaying: false,
@@ -33,6 +39,7 @@ const formatMusicInfo = (musicInfo: LX.Player.PlayMusic) => {
 
 const buildTracks = (musicInfo: LX.Player.PlayMusic, url: LX.Player.Track['url'], duration?: LX.Player.Track['duration']): LX.Player.Track[] => {
   const mInfo = formatMusicInfo(musicInfo)
+  const musicIdentity = getMusicIdentity(musicInfo)
   const track = [] as LX.Player.Track[]
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   const album = mInfo.album || undefined
@@ -46,7 +53,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url: LX.Player.Track['url']
       album,
       artwork,
       userAgent: defaultUserAgent,
-      musicId: mInfo.id,
+      musicId: musicIdentity,
       // original: { ...musicInfo },
       duration,
     })
@@ -58,7 +65,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url: LX.Player.Track['url']
     artist: mInfo.singer || 'Unknow',
     album,
     artwork,
-    musicId: mInfo.id,
+    musicId: musicIdentity,
     // original: { ...musicInfo },
     duration: 0,
   })
@@ -108,6 +115,11 @@ export const getCurrentTrack = async() => {
   return list[currentTrackIndex]
 }
 
+export const getLoadedMusicIdentity = () => loadedMusicIdentity
+export const resetLoadedMusicIdentity = () => {
+  loadedMusicIdentity = ''
+}
+
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, lyric?: string, force = false) => {
   if (!force && isPlay == state.isPlaying) {
     const duration = await TrackPlayer.getDuration()
@@ -128,14 +140,16 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 }
 
 const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
-// console.log(tracks, time)
+  // console.log(tracks, time)
   const tracks = buildTracks(musicInfo, url)
   const track = tracks[0]
+  const musicIdentity = getMusicIdentity(musicInfo)
   // await updateMusicInfo(track)
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
   await TrackPlayer.add(tracks).then(() => list.push(...tracks))
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
   await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  loadedMusicIdentity = musicIdentity
 
   if (currentTrackIndex == null) {
     if (!isTempTrack(track.id as string)) {

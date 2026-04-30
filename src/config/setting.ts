@@ -5,6 +5,7 @@ import migrateSetting from './migrateSetting'
 import settingState from '@/store/setting/state'
 import { migrateMetaData, migrateListData } from './migrate'
 import { exitApp, tipDialog } from '@/utils/tools'
+import { compareVer } from '@/utils'
 
 // 业务相关工具方法
 
@@ -100,6 +101,30 @@ export const initSetting = async() => {
         throw err
       }
       await removeData(storageDataPrefixOld.setting)
+    }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.1') < 0) {
+    setting = {
+      ...setting,
+      'common.showExitBtn': false,
+      'player.isSavePlayTime': true,
+      'player.isShowLyricTranslation': true,
+      'player.isShowLyricRoma': true,
+      'search.isShowHotSearch': true,
+      'search.isShowHistorySearch': true,
+      'list.isClickPlayList': true,
+      'list.isShowAlbumName': true,
+      'theme.backgroundOpacity': 24,
+    }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.2') < 0) {
+    setting = {
+      ...setting,
+      'playBar.backgroundOpacity': 20,
+      'playBar.borderRadius': 28,
+      'playBar.marginHorizontal': 5,
     }
   }
 

@@ -3,5 +3,6 @@
 export {
   connectServer,
   disconnectServer,
+  getClient,
   getStatus,
 } from './client'

@@ -12,14 +12,42 @@ import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 
 
+const clampPercent = (value: number) => Math.min(Math.max(value, 0), 100)
+
+const toAlphaColor = (color: string, opacity: number) => {
+  const alpha = clampPercent(opacity) / 100
+  const rgbMatch = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(color)
+  if (rgbMatch) return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`
+
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)
+  if (!hexMatch) return color
+
+  const hex = hexMatch[1].length == 3
+    ? hexMatch[1].split('').map(s => s + s).join('')
+    : hexMatch[1]
+  const r = parseInt(hex.slice(0, 2), 16)
+  const g = parseInt(hex.slice(2, 4), 16)
+  const b = parseInt(hex.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+
 export default memo(({ isHome = false }: { isHome?: boolean }) => {
   // const { onLayout, ...layout } = useLayout()
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
   const autoHidePlayBar = useSettingValue('common.autoHidePlayBar')
+  const backgroundOpacity = useSettingValue('playBar.backgroundOpacity')
+  const borderRadius = useSettingValue('playBar.borderRadius')
+  const marginHorizontal = useSettingValue('playBar.marginHorizontal')
 
   const playerComponent = useMemo(() => (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
+    <View style={{
+      ...styles.container,
+      backgroundColor: toAlphaColor(theme['c-content-background'], backgroundOpacity),
+      borderRadius: Math.max(borderRadius, 0),
+      marginHorizontal: `${Math.min(Math.max(marginHorizontal, 0), 20)}%`,
+    }}>
       <Pic isHome={isHome} />
       <View style={styles.center}>
         <Title isHome={isHome} />
@@ -32,7 +60,7 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
         <ControlBtn />
       </View>
     </View>
-  ), [theme, isHome])
+  ), [backgroundOpacity, borderRadius, isHome, marginHorizontal, theme])
 
   // console.log('render pb')
 
@@ -42,7 +70,6 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
 
 const styles = createStyle({
   container: {
-    width: '100%',
     // height: 100,
     // paddingTop: progressContentPadding,
     // marginTop: -progressContentPadding,
@@ -52,11 +79,10 @@ const styles = createStyle({
     paddingLeft: 5,
     // backgroundColor: AppColors.primary,
     // backgroundColor: 'red',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
     flexDirection: 'row',
     alignItems: 'center',
     elevation: 10,
+    overflow: 'hidden',
   },
   left: {
     // borderRadius: 3,
