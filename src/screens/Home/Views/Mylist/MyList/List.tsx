@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { View, TouchableOpacity, FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type FlatListProps } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
@@ -7,7 +7,7 @@ import Image from '@/components/common/Image'
 import { useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching, useMyList } from '@/store/list/hook'
 import { createStyle } from '@/utils/tools'
-import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
+import { LIST_IDS, LIST_SCROLL_POSITION_KEY } from '@/config/constant'
 import { getListPosition, saveListPosition } from '@/utils/data'
 import { getListMusics, setActiveList } from '@/core/list'
 import Text from '@/components/common/Text'
@@ -128,6 +128,8 @@ export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
 }) => {
   const flatListRef = useRef<FlatList>(null)
   const allList = useMyList()
+  const visibleList = useMemo(() => allList.filter(item => item.id != LIST_IDS.DEFAULT), [allList])
+  const originalIndexById = useMemo(() => new Map(allList.map((item, index) => [item.id, index])), [allList])
   const activeListId = useActiveListId()
   const itemHeight = variant == 'overview' ? OVERVIEW_ITEM_HEIGHT : DRAWER_ITEM_HEIGHT
 
@@ -159,7 +161,7 @@ export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
     <ListItem
       key={item.id}
       item={item}
-      index={index}
+      index={originalIndexById.get(item.id) ?? index}
       activeId={activeListId}
       variant={variant}
       onPress={handleToggleList}
@@ -177,7 +179,7 @@ export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
       onScroll={handleScroll}
       style={variant == 'overview' ? styles.overviewContainer : styles.container}
       contentContainerStyle={variant == 'overview' ? styles.overviewContent : undefined}
-      data={allList}
+      data={visibleList}
       maxToRenderPerBatch={9}
       // updateCellsBatchingPeriod={80}
       windowSize={9}

@@ -22,6 +22,12 @@ declare namespace LX {
       // list: LX.Music.MusicInfo[]
     }
 
+    interface MyWebDAVListInfo {
+      id: 'webdav'
+      name: '我的云盘'
+      // list: LX.Music.MusicInfo[]
+    }
+
     interface MyTempListInfo {
       id: 'temp'
       name: '临时列表'
@@ -32,9 +38,10 @@ declare namespace LX {
       }
     }
 
-    type MyListInfo = MyDefaultListInfo | MyLoveListInfo | UserListInfo
+    type MyListInfo = MyWebDAVListInfo | MyDefaultListInfo | MyLoveListInfo | UserListInfo
 
     interface MyAllList {
+      webDAVList: MyWebDAVListInfo
       defaultList: MyDefaultListInfo
       loveList: MyLoveListInfo
       userList: UserListInfo[]
@@ -122,6 +129,9 @@ declare namespace LX {
       list: LX.Music.MusicInfo[]
     }
     interface MyLoveListInfoFull extends MyLoveListInfo {
+      list: LX.Music.MusicInfo[]
+    }
+    interface MyWebDAVListInfoFull extends MyWebDAVListInfo {
       list: LX.Music.MusicInfo[]
     }
     interface UserListInfoFull extends UserListInfo {

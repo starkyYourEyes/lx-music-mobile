@@ -7,8 +7,10 @@ import Player from '../settings/Player'
 import PlayBar from '../settings/PlayBar'
 import LyricDesktop from '../settings/LyricDesktop'
 import Search from '../settings/Search'
+import Recommend from '../settings/Recommend'
 import List from '../settings/List'
 import Sync from '../settings/Sync'
+import ListeningTime from '../settings/ListeningTime'
 import Backup from '../settings/Backup'
 import Other from '../settings/Other'
 import Version from '../settings/Version'
@@ -38,8 +40,10 @@ const ListItem = memo(({
     case 'play_bar': return <PlayBar />
     case 'lyric_desktop': return <LyricDesktop />
     case 'search': return <Search />
+    case 'recommend': return <Recommend />
     case 'list': return <List />
     case 'sync': return <Sync />
+    case 'listening_time': return <ListeningTime />
     case 'backup': return <Backup />
     case 'other': return <Other />
     case 'version': return <Version />

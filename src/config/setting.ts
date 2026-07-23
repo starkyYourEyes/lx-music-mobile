@@ -12,6 +12,7 @@ import { compareVer } from '@/utils'
 
 const primitiveType = ['string', 'boolean', 'number']
 const checkPrimitiveType = (val: any): boolean => val === null || primitiveType.includes(typeof val)
+const checkSettingValueType = (val: any): boolean => checkPrimitiveType(val) || Array.isArray(val)
 
 const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Partial<LX.AppSetting> | null): {
   setting: LX.AppSetting
@@ -30,7 +31,7 @@ const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Partial<LX.A
     if (originSettingKeys.length > targetSettingKeys.length) {
       for (const key of targetSettingKeys as Array<keyof LX.AppSetting>) {
         const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
+        const isPrimitive = checkSettingValueType(targetValue)
         // if (checkPrimitiveType(value)) {
         if (!isPrimitive || targetValue == originSettingCopy[key] || originSettingCopy[key] === undefined) continue
         updatedSettingKeys.push(key)
@@ -44,7 +45,7 @@ const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Partial<LX.A
     } else {
       for (const key of originSettingKeys as Array<keyof LX.AppSetting>) {
         const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
+        const isPrimitive = checkSettingValueType(targetValue)
         // if (checkPrimitiveType(value)) {
         if (!isPrimitive || targetValue == originSettingCopy[key]) continue
         updatedSettingKeys.push(key)
@@ -141,6 +142,26 @@ export const initSetting = async() => {
       'playBar.backgroundOpacity': 40,
       'playBar.borderRadius': 8,
       'playBar.marginHorizontal': 2,
+    }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.5') < 0) {
+    setting = {
+      ...setting,
+      'webdav.url': '',
+      'webdav.username': '',
+      'webdav.password': '',
+      'webdav.autoRefresh': true,
+    }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.6') < 0) {
+    setting = {
+      ...setting,
+      'recommend.homeSectionOrder': defaultSetting['recommend.homeSectionOrder'],
+      'recommend.dailySongCategoryTagKeys': null,
+      'list.myListSidebarScale': 100,
+      'list.playlistProfileScale': 100,
     }
   }
 

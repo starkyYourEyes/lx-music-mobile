@@ -1,7 +1,10 @@
 import { action, state } from '@/store/userApi'
-import { addUserApi, getUserApiScript, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore } from '@/utils/data'
+import { addUserApi, getUserApiScript, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore } from '@/utils/data'
 import { destroy, loadScript } from '@/utils/nativeModules/userApi'
 import { log as writeLog } from '@/utils/log'
+import settingState from '@/store/setting/state'
+import apiSourceInfo from '@/utils/musicSdk/api-source-info'
+import { resolveSyncedApiSource } from '@/core/userApiSync/helpers'
 
 
 export const setUserApi = async(apiId: string) => {
@@ -35,6 +38,24 @@ export const importUserApi = async(script: string) => {
 export const removeUserApi = async(ids: string[]) => {
   const list = await removeUserApiFromStore(ids)
   action.setUserApiList(list)
+}
+
+export const getUserApiSyncData = async() => {
+  return getUserApiSyncDataFromStore()
+}
+
+export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
+  const list = await overwriteDesktopUserApis(data)
+  action.setUserApiList(list)
+  const activeApiId = settingState.setting['common.apiSource']
+  const fallbackApiId = apiSourceInfo.find(api => !api.disabled)?.id ?? ''
+  const nextApiId = resolveSyncedApiSource(activeApiId, list, fallbackApiId)
+  if (!/^user_api/.test(nextApiId)) {
+    const { setApiSource } = await import('./apiSource')
+    setApiSource(nextApiId)
+    return
+  }
+  await setUserApi(nextApiId)
 }
 
 export const setUserApiAllowShowUpdateAlert = async(id: string, enable: boolean) => {

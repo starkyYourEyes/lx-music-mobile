@@ -27,6 +27,7 @@ export interface ListMenuProps {
   onExport: (listInfo: LX.List.MyListInfo, index: number) => void
   onSync: (listInfo: LX.List.UserListInfo) => void
   onSelectLocalFile: (listInfo: LX.List.MyListInfo, index: number) => void
+  onRefreshWebDAV: () => void
   onRemove: (listInfo: LX.List.UserListInfo) => void
 }
 export interface ListMenuType {
@@ -46,6 +47,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
   onExport,
   onSync,
   onSelectLocalFile,
+  onRefreshWebDAV,
   onRemove,
 }, ref) => {
   const t = useI18n()
@@ -69,12 +71,18 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
   }))
 
   const handleSetMenu = (listInfo: LX.List.MyListInfo) => {
+    const isWebDAVList = listInfo.id == LIST_IDS.WEBDAV
     let rename = false
     let sync = false
     let remove = false
     let local_file = !listState.fetchingListStatus[listInfo.id]
+    let webdav_refresh = false
     let userList: LX.List.UserListInfo
     switch (listInfo.id) {
+      case LIST_IDS.WEBDAV:
+        local_file = false
+        webdav_refresh = !listState.fetchingListStatus[listInfo.id]
+        break
       case LIST_IDS.DEFAULT:
       case LIST_IDS.LOVE:
         break
@@ -89,11 +97,12 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     setMenus([
       { action: 'new', label: t('list_create') },
       { action: 'rename', disabled: !rename, label: t('list_rename') },
-      { action: 'sort', label: t('list_sort') },
-      { action: 'duplicateMusic', label: t('lists__duplicate') },
+      { action: 'sort', disabled: isWebDAVList, label: t('list_sort') },
+      { action: 'duplicateMusic', disabled: isWebDAVList, label: t('lists__duplicate') },
       { action: 'local_file', disabled: !local_file, label: t('list_select_local_file') },
+      { action: 'webdav_refresh', disabled: !webdav_refresh, label: t('list_webdav_refresh') },
       { action: 'sync', disabled: !sync || !local_file, label: t('list_sync') },
-      { action: 'import', label: t('list_import') },
+      { action: 'import', disabled: isWebDAVList, label: t('list_import') },
       { action: 'export', label: t('list_export') },
       // { action: 'changePosition', label: t('change_position') },
       { action: 'remove', disabled: !remove, label: t('list_remove') },
@@ -129,6 +138,9 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
         //   break
       case 'local_file':
         onSelectLocalFile(selectInfo.listInfo, selectInfo.index)
+        break
+      case 'webdav_refresh':
+        onRefreshWebDAV()
         break
       case 'remove':
         onRemove(selectInfo.listInfo as LX.List.UserListInfo)

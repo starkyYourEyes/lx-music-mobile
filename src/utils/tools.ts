@@ -138,7 +138,7 @@ export const toast = (message: string, duration: 'long' | 'short' = 'short', pos
 export const openUrl = async(url: string): Promise<void> => Linking.canOpenURL(url).then(async() => Linking.openURL(url))
 
 export const assertApiSupport = (source: LX.Source): boolean => {
-  return source == 'local' || global.lx.qualityList[source] != null
+  return source == 'local' || source == 'webdav' || global.lx.qualityList[source] != null
 }
 
 // const handleRemoveDataMultiple = async keys => {
@@ -333,7 +333,7 @@ export const resetIgnoringBatteryOptimizationCheck = async() => {
 export const shareMusic = (shareType: LX.ShareType, downloadFileName: LX.AppSetting['download.fileName'], musicInfo: LX.Music.MusicInfo) => {
   const name = musicInfo.name
   const singer = musicInfo.singer
-  const detailUrl = musicInfo.source == 'local' ? '' : musicSdk[musicInfo.source]?.getMusicDetailPageUrl(toOldMusicInfo(musicInfo)) ?? ''
+  const detailUrl = musicInfo.source == 'local' || musicInfo.source == 'webdav' ? '' : musicSdk[musicInfo.source]?.getMusicDetailPageUrl(toOldMusicInfo(musicInfo)) ?? ''
   const musicTitle = downloadFileName.replace('歌名', name).replace('歌手', singer)
   switch (shareType) {
     case 'system':

@@ -30,6 +30,8 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
   const langId = useSettingValue('common.langId')
   const currentListName = useMemo(() => {
     switch (currentListId) {
+      case LIST_IDS.WEBDAV:
+        return global.i18n.t('list_name_webdav')
       case LIST_IDS.TEMP:
         return global.i18n.t('list_name_temp')
       case LIST_IDS.DEFAULT:

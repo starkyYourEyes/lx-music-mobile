@@ -14,6 +14,13 @@ interface SetResourceOptions {
   startTime?: number
 }
 
+export interface PlayerResource {
+  url: string
+  headers?: Record<string, string>
+}
+
+export type PlayerResourceInput = string | PlayerResource
+
 export const isEmpty = (trackId = global.lx.playerTrackId) => {
   // console.log(trackId)
   return !trackId || emptyIdRxp.test(trackId)
@@ -110,16 +117,16 @@ export const isTempId = (trackId = global.lx.playerTrackId) => !trackId || tempI
 //   },
 // }
 
-const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: number) => void, delay = 800) => {
+const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => void, delay = 800) => {
   let delayTimer: number | null = null
   let isDelayRun = false
   let timer: number | null = null
   let _musicInfo: LX.Player.PlayMusic | null = null
-  let _url = ''
+  let _resource: PlayerResourceInput = ''
   let _time = 0
-  return (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+  return (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
     _musicInfo = musicInfo
-    _url = url
+    _resource = resource
     _time = time
     if (timer) {
       BackgroundTimer.clearTimeout(timer)
@@ -133,32 +140,32 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
       timer = BackgroundTimer.setTimeout(() => {
         timer = null
         let musicInfo = _musicInfo
-        let url = _url
+        let resource = _resource
         let time = _time
         _musicInfo = null
-        _url = ''
+        _resource = ''
         _time = 0
         isDelayRun = false
-        fn(musicInfo!, url, time)
+        fn(musicInfo!, resource, time)
       }, delay)
     } else {
       isDelayRun = true
-      fn(musicInfo, url, time)
+      fn(musicInfo, resource, time)
       delayTimer = BackgroundTimer.setTimeout(() => {
         delayTimer = null
         isDelayRun = false
       }, 500)
     }
   }
-})((musicInfo, url, time) => {
-  handlePlayMusic(musicInfo, url, time)
+})((musicInfo, resource, time) => {
+  handlePlayMusic(musicInfo, resource, time)
 })
 
-export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, options?: number | SetResourceOptions) => {
+export const setResource = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, options?: number | SetResourceOptions) => {
   const normalizedOptions = typeof options === 'number'
     ? { startTime: options }
     : { startTime: options?.startTime ?? 0 }
-  playMusic(musicInfo, url, normalizedOptions.startTime ?? 0)
+  playMusic(musicInfo, resource, normalizedOptions.startTime ?? 0)
 }
 
 export const setPlay = async() => TrackPlayer.play()

@@ -19,6 +19,11 @@ export const setLoadErrorPicUrl = (url: string) => {
   playerActions.setLoadErrorPicUrl(url)
 }
 
+const getPlayerPic = (musicInfo: LX.Music.MusicInfo) => {
+  if (musicInfo.source == 'webdav' && musicInfo.meta.picUrl?.startsWith('webdav:')) return null
+  return musicInfo.meta.picUrl
+}
+
 export const setLastLyric = (lrc?: string) => {
   playerActions.setLastLyric(lrc)
 }
@@ -105,7 +110,7 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
       rawlrc: null,
     } : {
       id: musicInfo.id,
-      pic: musicInfo.meta.picUrl,
+      pic: getPlayerPic(musicInfo),
       name: musicInfo.name,
       singer: musicInfo.singer,
       album: musicInfo.meta.albumName ?? '',

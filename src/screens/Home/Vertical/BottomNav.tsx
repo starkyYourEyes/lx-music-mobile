@@ -11,6 +11,7 @@ import { BorderWidths } from '@/theme'
 import type { NAV_ID_Type } from '@/config/constant'
 
 const navItems: Array<{ id: NAV_ID_Type, icon: string }> = [
+  { id: 'nav_recommend', icon: 'music_time' },
   { id: 'nav_search', icon: 'search-2' },
   { id: 'nav_songlist', icon: 'album' },
   { id: 'nav_top', icon: 'leaderboard' },

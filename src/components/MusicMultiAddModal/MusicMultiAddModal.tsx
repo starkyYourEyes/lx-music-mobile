@@ -6,6 +6,7 @@ import List from './List'
 import { useI18n } from '@/lang'
 import { addListMusics, moveListMusics } from '@/core/list'
 import settingState from '@/store/setting/state'
+import { LIST_IDS } from '@/config/constant'
 
 export interface SelectInfo {
   selectedList: LX.Music.MusicInfo[]
@@ -49,6 +50,7 @@ export default forwardRef<MusicMultiAddModalType, MusicMultiAddModalProps>(({ on
   }
 
   const handleSelect = (listInfo: LX.List.MyListInfo) => {
+    if (listInfo.id == LIST_IDS.WEBDAV) return
     dialogRef.current?.setVisible(false)
     if (selectInfo.isMove) {
       void moveListMusics(selectInfo.listId, listInfo.id,

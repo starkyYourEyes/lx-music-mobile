@@ -207,6 +207,7 @@ export const getListMusicSync = (id: string | null) => {
  */
 export const getListMusics = async(listId: string): Promise<LX.Music.MusicInfo[]> => {
   if (!listId) return []
+  if (listId == LIST_IDS.WEBDAV && !allMusicList.has(listId)) return setMusicList(listId, [])
   if (allMusicList.has(listId)) return allMusicList.get(listId)!
   const list = await getListMusicsFromStore(listId)
   return setMusicList(listId, list)

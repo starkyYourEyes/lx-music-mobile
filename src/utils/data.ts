@@ -1,6 +1,8 @@
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
+import { buildUserApiOverwrite, buildUserApiSyncData } from '@/core/userApiSync/helpers'
+import { createLatestAsyncValue } from './latestAsyncValue'
 // import { gzip, ungzip } from '@/utils/nativeModules/gzip'
 // import { readFile, writeFile, temporaryDirectoryPath, unlink } from '@/utils/fs'
 // import { isNotificationsEnabled, openNotificationPermissionActivity, shareText } from '@/utils/nativeModules/utils'
@@ -29,12 +31,19 @@ const dislikeListPrefix = storageDataPrefix.dislikeList
 const userApiPrefix = storageDataPrefix.userApi
 const openStoragePathPrefix = storageDataPrefix.openStoragePath
 const selectedManagedFolderPrefix = storageDataPrefix.selectedManagedFolder
+const neteaseAccountKey = storageDataPrefix.neteaseAccount
+const recentPlayListKey = storageDataPrefix.recentPlayList
+const listeningTimeStatsKey = storageDataPrefix.listeningTimeStats
 
 // const defaultListKey = listPrefix + 'default'
 // const loveListKey = listPrefix + 'love'
 
 let listPosition: LX.List.ListPositionInfo
 let listPrevSelectId: string
+const listPrevSelectIdValue = createLatestAsyncValue(
+  async() => getData<string>(listPrevSelectIdKey),
+  id => id == LIST_IDS.WEBDAV ? LIST_IDS.DEFAULT : id ?? LIST_IDS.DEFAULT,
+)
 let listUpdateInfo: LX.List.ListUpdateInfo
 
 let searchSetting: typeof DEFAULT_SETTING['search']
@@ -101,17 +110,18 @@ export const overwriteListPosition = async(ids: string[]) => {
   saveListPositionThrottle()
 }
 
-const saveListPrevSelectIdThrottle = throttle(() => {
-  void saveData(listPrevSelectIdKey, listPrevSelectId)
+const saveListPrevSelectIdThrottle = throttle((id: string) => {
+  void saveData(listPrevSelectIdKey, id)
 }, 200)
 export const getListPrevSelectId = async() => {
-  // eslint-disable-next-line require-atomic-updates
-  listPrevSelectId ??= await getData(listPrevSelectIdKey) ?? LIST_IDS.DEFAULT
+  listPrevSelectId = await listPrevSelectIdValue.get()
   return listPrevSelectId || LIST_IDS.DEFAULT
 }
 export const saveListPrevSelectId = (id: string) => {
   listPrevSelectId = id
-  saveListPrevSelectIdThrottle()
+  listPrevSelectIdValue.set(id)
+  if (id == LIST_IDS.WEBDAV) return
+  saveListPrevSelectIdThrottle(id)
 }
 
 const saveListUpdateInfoThrottle = throttle(() => {
@@ -272,6 +282,34 @@ export const getViewPrevState = async() => {
 }
 export const saveViewPrevState = (state: { id: NAV_ID_Type }) => {
   saveViewPrevStateThrottle(state)
+}
+
+export const getNeteaseAccountData = async() => {
+  return await getData<LX.Netease.NeteaseAccountData | null>(neteaseAccountKey)
+}
+
+export const saveNeteaseAccountData = async(data: LX.Netease.NeteaseAccountData | null) => {
+  if (data == null) {
+    await removeData(neteaseAccountKey)
+  } else {
+    await saveData(neteaseAccountKey, data)
+  }
+}
+
+export const getRecentPlayList = async() => {
+  return await getData<LX.Music.MusicInfo[]>(recentPlayListKey) ?? []
+}
+
+export const saveRecentPlayList = async(list: LX.Music.MusicInfo[]) => {
+  await saveData(recentPlayListKey, list)
+}
+
+export const getListeningTimeStats = async() => {
+  return await getData<LX.Netease.ListeningTimeStats | null>(listeningTimeStatsKey)
+}
+
+export const saveListeningTimeStats = async(stats: LX.Netease.ListeningTimeStats) => {
+  await saveData(listeningTimeStatsKey, stats)
 }
 
 
@@ -518,6 +556,10 @@ export const getUserApiScript = async(id: string): Promise<string> => {
   const script = await getData<string>(`${userApiPrefix}${id}`) ?? ''
   return script
 }
+export const getUserApiSyncData = async(): Promise<LX.Sync.UserApi.Data> => {
+  const list = await getUserApiList()
+  return buildUserApiSyncData(list, getUserApiScript)
+}
 
 const INFO_NAMES = {
   name: 24,
@@ -566,14 +608,32 @@ export const addUserApi = async(script: string): Promise<LX.UserApi.UserApiInfo>
   ])
   return apiInfo
 }
+export const overwriteDesktopUserApis = async(data: LX.Sync.UserApi.Data): Promise<LX.UserApi.UserApiInfo[]> => {
+  await getUserApiList()
+  const result = buildUserApiOverwrite(userApis, data)
+  userApis = result.nextApis
+  const scriptDatas = result.scriptsToSave.map(([id, script]) => [`${userApiPrefix}${id}`, script] as [string, string])
+  await saveDataMultiple([
+    [userApiPrefix, userApis],
+    ...scriptDatas,
+  ])
+  if (result.removedScriptIds.length) {
+    const savedScriptIds = new Set(result.scriptsToSave.map(([id]) => id))
+    const removedScriptKeys = result.removedScriptIds
+      .filter(id => !savedScriptIds.has(id))
+      .map(id => `${userApiPrefix}${id}`)
+    if (removedScriptKeys.length) await removeDataMultiple(removedScriptKeys)
+  }
+  return [...userApis]
+}
 export const removeUserApi = async(ids: string[]) => {
   if (!userApis) return []
+  const idSet = new Set(ids)
   const _ids: string[] = []
   for (let index = userApis.length - 1; index > -1; index--) {
-    if (ids.includes(userApis[index].id)) {
+    if (idSet.has(userApis[index].id)) {
       _ids.push(`${userApiPrefix}${userApis[index].id}`)
       userApis.splice(index, 1)
-      ids.splice(index, 1)
     }
   }
   await saveData(userApiPrefix, userApis)

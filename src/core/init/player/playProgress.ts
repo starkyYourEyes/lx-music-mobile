@@ -9,6 +9,8 @@ import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { onScreenStateChange } from '@/utils/nativeModules/utils'
 import { AppState } from 'react-native'
+import { addCurrentListeningTime } from '@/store/listeningTime/action'
+import { createListeningTimeTracker } from './listeningTime'
 
 const delaySavePlayInfo = throttleBackgroundTimer(() => {
   void savePlayInfo({
@@ -25,12 +27,23 @@ export default () => {
   let updateTimeout: number | null = null
 
   let isScreenOn = true
+  const listeningTimeTracker = createListeningTimeTracker()
+
+  const addListeningTimeByPosition = (position: number) => {
+    if (!playerState.isPlay || !playerState.playMusicInfo.musicInfo) {
+      listeningTimeTracker.reset(position)
+      return
+    }
+    const seconds = listeningTimeTracker.update(position, settingState.setting['player.playbackRate'])
+    if (seconds) addCurrentListeningTime(seconds)
+  }
 
   const getCurrentTime = () => {
     let id = playerState.musicInfo.id
     void getPosition().then(position => {
       if (!position || id != playerState.musicInfo.id) return
       setNowPlayTime(position)
+      addListeningTimeByPosition(position)
       if (!playerState.isPlay) return
 
       if (settingState.setting['player.isSavePlayTime'] && !playerState.playMusicInfo.isTempPlay && isScreenOn) {
@@ -74,6 +87,7 @@ export default () => {
     if (!playerState.musicInfo.id) return
     // console.log('setProgress', time, maxTime)
     setNowPlayTime(time)
+    listeningTimeTracker.reset(time)
     void setCurrentTime(time)
 
     if (maxTime != null) setMaxplayTime(maxTime)
@@ -84,6 +98,7 @@ export default () => {
 
   const handlePlay = () => {
     void getMaxTime()
+    listeningTimeTracker.reset(playerState.progress.nowPlayTime)
     // prevProgressStatus = 'normal'
     // handleSetTaskBarState(playProgress.progress, prevProgressStatus)
     startUpdateTimeout()
@@ -97,6 +112,7 @@ export default () => {
 
   const handleStop = () => {
     clearUpdateTimeout()
+    listeningTimeTracker.reset()
     setNowPlayTime(0)
     setMaxplayTime(0)
     // prevProgressStatus = 'none'
@@ -156,7 +172,10 @@ export default () => {
     isScreenOn = state == 'ON'
     if (isScreenOn) {
       if (playerState.isPlay) startUpdateTimeout()
-    } else clearUpdateTimeout()
+    } else {
+      listeningTimeTracker.allowLongGap()
+      clearUpdateTimeout()
+    }
   }
 
   // 修复在某些设备上屏幕状态改变事件未触发导致的进度条未更新的问题

@@ -3,6 +3,7 @@ import type { InitState as CommonState } from '@/store/common/state'
 import type { InitState as ListState } from '@/store/list/state'
 import type { InitState as PlayerState } from '@/store/player/state'
 import type { InitState as VersionState } from '@/store/version/state'
+import type { InitState as PrivateFmState } from '@/store/privateFm/state'
 import { type I18n } from '@/lang'
 
 
@@ -76,10 +77,30 @@ export class StateEvent extends Event {
     this.emit('playTempPlayListChanged', tempPlayList)
   }
 
+  neteaseAccountStatusUpdated(status: LX.Netease.AccountStatus) {
+    this.emit('neteaseAccountStatusUpdated', status)
+  }
+
+  recommendHomeUpdated(homeRecommendation: LX.Netease.HomeRecommendation | null) {
+    this.emit('recommendHomeUpdated', homeRecommendation)
+  }
+
+  privateFmUpdated(privateFmState: PrivateFmState) {
+    this.emit('privateFmUpdated', privateFmState)
+  }
+
+  recentPlayListUpdated(list: LX.Music.MusicInfo[]) {
+    this.emit('recentPlayListUpdated', list)
+  }
+
+  listeningTimeStatsUpdated(stats: LX.Netease.ListeningTimeStats) {
+    this.emit('listeningTimeStatsUpdated', stats)
+  }
+
   /**
    * 我的列表更新
    */
-  mylistUpdated(lists: Array<LX.List.MyDefaultListInfo | LX.List.MyLoveListInfo | LX.List.UserListInfo>) {
+  mylistUpdated(lists: LX.List.MyListInfo[]) {
     this.emit('mylistUpdated', lists)
   }
 

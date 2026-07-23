@@ -1,13 +1,16 @@
 // import { getPlayInfo } from '@/utils/data'
 // import { log } from '@/utils/log'
 import { init as musicSdkInit } from '@/utils/musicSdk'
-import { getUserLists, setUserList } from '@/core/list'
+import { getUserLists, refreshWebDAVList, setUserList } from '@/core/list'
 import { setNavActiveId } from '../common'
 import { getViewPrevState } from '@/utils/data'
 import { bootLog } from '@/utils/bootLog'
 import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
 import { unlink } from '@/utils/fs'
 import { TEMP_FILE_PATH } from '@/utils/tools'
+import { initNeteaseAccount } from '@/store/netease/action'
+import { initRecentPlayList } from '@/store/recentPlay/action'
+import { initListeningTimeStats } from '@/store/listeningTime/action'
 // import { play, playList } from '../player/player'
 
 // const initPrevPlayInfo = async(appSetting: LX.AppSetting) => {
@@ -31,6 +34,19 @@ export default async(appSetting: LX.AppSetting) => {
   setUserList(await getUserLists()) // 获取用户列表
   setDislikeInfo(await getDislikeInfo()) // 获取不喜欢列表
   bootLog('User list inited.')
+  if (appSetting['webdav.autoRefresh']) {
+    const hasWebDAVConfig = appSetting['webdav.url'] && appSetting['webdav.username'] && appSetting['webdav.password']
+    if (hasWebDAVConfig) {
+      void refreshWebDAVList().catch(err => {
+        console.log(err)
+      })
+    }
+  }
+  void initNeteaseAccount().catch(err => { console.log(err) })
+  await Promise.all([
+    initRecentPlayList().catch(err => { console.log(err) }),
+    initListeningTimeStats().catch(err => { console.log(err) }),
+  ])
   setNavActiveId((await getViewPrevState()).id)
   void unlink(TEMP_FILE_PATH)
   // await initPrevPlayInfo(appSetting).catch(err => log.error(err)) // 初始化上次的歌曲播放信息

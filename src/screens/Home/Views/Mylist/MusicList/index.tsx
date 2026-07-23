@@ -20,6 +20,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useActiveListId } from '@/store/list/hook'
 import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import { BorderWidths } from '@/theme'
+import { LIST_IDS } from '@/config/constant'
 
 
 export default ({ onBack }: { onBack?: () => void }) => {
@@ -118,6 +119,7 @@ export default ({ onBack }: { onBack?: () => void }) => {
     }
   }, [])
   const handleMoveMusic = useCallback((info: SelectInfo) => {
+    if (info.listId == LIST_IDS.WEBDAV) return
     if (info.selectedList.length) {
       listMusicMultiAddRef.current?.show({ selectedList: info.selectedList, listId: info.listId, isMove: true })
     } else {
@@ -198,12 +200,19 @@ export default ({ onBack }: { onBack?: () => void }) => {
       <ListMusicAdd ref={listMusicAddRef} onAdded={hancelExitSelect} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={hancelExitSelect} />
       <MusicPositionModal ref={musicPositionModalRef}
-        onUpdatePosition={(info, postion) => { handleUpdateMusicPosition(postion, info.listId, info.musicInfo, info.selectedList, hancelExitSelect) }} />
+        onUpdatePosition={(info, postion) => {
+          if (info.listId == LIST_IDS.WEBDAV) return
+          handleUpdateMusicPosition(postion, info.listId, info.musicInfo, info.selectedList, hancelExitSelect)
+        }} />
       <ListMenu
         ref={listMenuRef}
         onPlay={info => { handlePlay(info.listId, info.index) }}
         onPlayLater={info => { hancelExitSelect(); handlePlayLater(info.listId, info.musicInfo, info.selectedList, hancelExitSelect) }}
-        onRemove={info => { hancelExitSelect(); handleRemove(info.listId, info.musicInfo, info.selectedList, hancelExitSelect) }}
+        onRemove={info => {
+          if (info.listId == LIST_IDS.WEBDAV) return
+          hancelExitSelect()
+          handleRemove(info.listId, info.musicInfo, info.selectedList, hancelExitSelect)
+        }}
         onDislikeMusic={info => { void handleDislikeMusic(info.musicInfo) }}
         onCopyName={info => { handleShare(info.musicInfo) }}
         onMusicSourceDetail={info => { void handleShowMusicSourceDetail(info.musicInfo) }}
@@ -211,7 +220,10 @@ export default ({ onBack }: { onBack?: () => void }) => {
         onMove={handleMoveMusic}
         onEditMetadata={handleEditMetadata}
         onChangePosition={info => musicPositionModalRef.current?.show(info)}
-        onToggleSource={info => musicToggleModalRef.current?.show(info)}
+        onToggleSource={info => {
+          if (info.listId == LIST_IDS.WEBDAV || info.musicInfo.source == 'webdav') return
+          musicToggleModalRef.current?.show(info)
+        }}
       />
       <MetadataEditModal
         ref={metadataEditTypeRef}

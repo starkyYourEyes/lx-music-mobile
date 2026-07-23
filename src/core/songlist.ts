@@ -2,6 +2,8 @@ import songlistState, { type TagInfo, type ListDetailInfo, type ListInfo } from 
 import songlistActions from '@/store/songlist/action'
 import { deduplicationList, toNewMusicInfo } from '@/utils'
 import musicSdk from '@/utils/musicSdk'
+import { getPlaylistDetail } from '@/core/netease'
+import { getVirtualDailyPlaylistDetail } from '@/store/dailyRecommend/action'
 
 
 interface DetailPageCache { data: ListDetailInfo, sourcePage: number }
@@ -10,6 +12,15 @@ type CacheValue = LimitDetailCache | ListInfo
 
 const cache = new Map<string, CacheValue>()
 const LIST_LOAD_LIMIT = 30
+
+const normalizeNeteaseListDetail = (result: LX.Netease.PlaylistDetailInfo): ListDetailInfo => ({
+  ...result,
+  maxPage: Math.max(1, Math.ceil(result.total / Math.max(1, result.limit))),
+  info: {
+    ...result.info,
+    desc: result.info.desc ?? undefined,
+  },
+})
 
 
 /**
@@ -97,9 +108,20 @@ const getListDetailLimit = async(source: LX.OnlineSource, id: string, page: numb
   const listKey = `sdetail__${source}__${id}`
   const prevPageKey = `sdetail__${source}__${id}__${page - 1}`
   const tempListKey = `sdetail__${source}__${id}__temp`
+  const pageKey = `sdetail__${source}__${id}__${page}`
 
   let listCache = cache.get(listKey) as LimitDetailCache
   if (!listCache) cache.set(listKey, listCache = new Map())
+
+  if (source == 'wy') {
+    const detail = normalizeNeteaseListDetail((await getVirtualDailyPlaylistDetail(id, page)) ?? await getPlaylistDetail(id, page))
+    listCache.set(pageKey, {
+      data: detail,
+      sourcePage: page,
+    })
+    return detail
+  }
+
   let sourcePage = 0
   {
     const prevPageData = listCache.get(prevPageKey) as DetailPageCache
@@ -193,6 +215,22 @@ export const getListDetail = async(id: string, source: LX.OnlineSource, page: nu
  * @returns
  */
 export const getListDetailAll = async(source: LX.OnlineSource, id: string, isRefresh = false): Promise<LX.Music.MusicInfoOnline[]> => {
+  if (source == 'wy') {
+    const virtualDetail = await getVirtualDailyPlaylistDetail(id, 1)
+    if (virtualDetail) return deduplicationList(virtualDetail.list)
+
+    const list: LX.Music.MusicInfoOnline[] = []
+    let page = 1
+    let detail = await getPlaylistDetail(id, page, 1000)
+    list.push(...detail.list)
+    const maxPage = Math.ceil(detail.total / Math.max(1, detail.limit))
+    while (page < maxPage) {
+      detail = await getPlaylistDetail(id, ++page, 1000)
+      list.push(...detail.list)
+    }
+    return deduplicationList(list)
+  }
+
   // console.log(tabId)
   const listKey = `sdetail__${source}__${id}`
   let listCache = cache.get(listKey) as LimitDetailCache

@@ -3,13 +3,14 @@ import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
+import type { PlayerResourceInput } from './utils'
 
 
 const list: LX.Player.Track[] = []
 let loadedMusicIdentity = ''
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
-const httpRxp = /^(https?:\/\/.+|\/.+)/
+const httpRxp = /^(data:image\/|https?:\/\/.+|\/.+)/
 
 const getMusicIdentity = (musicInfo: LX.Player.PlayMusic) => {
   const targetMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
@@ -30,20 +31,25 @@ const formatMusicInfo = (musicInfo: LX.Player.PlayMusic) => {
     album: musicInfo.metadata.musicInfo.meta.albumName,
   } : {
     id: musicInfo.id,
-    pic: musicInfo.meta.picUrl,
+    pic: musicInfo.source == 'webdav' && musicInfo.meta.picUrl?.startsWith('webdav:') ? null : musicInfo.meta.picUrl,
     name: musicInfo.name,
     singer: musicInfo.singer,
     album: musicInfo.meta.albumName,
   }
 }
 
-const buildTracks = (musicInfo: LX.Player.PlayMusic, url: LX.Player.Track['url'], duration?: LX.Player.Track['duration']): LX.Player.Track[] => {
+const normalizeResource = (resource: PlayerResourceInput) => typeof resource == 'string'
+  ? { url: resource, headers: undefined }
+  : resource
+
+const buildTracks = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, duration?: LX.Player.Track['duration']): LX.Player.Track[] => {
   const mInfo = formatMusicInfo(musicInfo)
   const musicIdentity = getMusicIdentity(musicInfo)
   const track = [] as LX.Player.Track[]
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   const album = mInfo.album || undefined
   const artwork = isShowNotificationImage && mInfo.pic && httpRxp.test(mInfo.pic) ? mInfo.pic : undefined
+  const { url, headers } = normalizeResource(resource)
   if (url) {
     track.push({
       id: `${mInfo.id}__//${Math.random()}__//${url}`,
@@ -53,6 +59,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, url: LX.Player.Track['url']
       album,
       artwork,
       userAgent: defaultUserAgent,
+      headers,
       musicId: musicIdentity,
       // original: { ...musicInfo },
       duration,
@@ -139,9 +146,9 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
   }
 }
 
-const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
   // console.log(tracks, time)
-  const tracks = buildTracks(musicInfo, url)
+  const tracks = buildTracks(musicInfo, resource)
   const track = tracks[0]
   const musicIdentity = getMusicIdentity(musicInfo)
   // await updateMusicInfo(track)
@@ -179,11 +186,11 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
 }
 let playPromise = Promise.resolve()
 let actionId = Math.random()
-export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+export const playMusic = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
   const id = actionId = Math.random()
   void playPromise.finally(() => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time)
+    playPromise = handlePlayMusic(musicInfo, resource, time)
   })
 }
 

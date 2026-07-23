@@ -3,6 +3,7 @@ import { useI18n } from '@/lang'
 import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
 import { hasDislike } from '@/core/dislikeList'
 import { existsFile } from '@/utils/fs'
+import { LIST_IDS } from '@/config/constant'
 
 export interface SelectInfo {
   musicInfo: LX.Music.MusicInfo
@@ -61,19 +62,20 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
 
   const handleSetMenu = (musicInfo: LX.Music.MusicInfo) => {
     let edit_metadata = false
+    const isWebDAVList = selectInfoRef.current.listId == LIST_IDS.WEBDAV
     const menu = [
       { action: 'play', label: t('play') },
       { action: 'playLater', label: t('play_later') },
       // { action: 'download', label: '下载' },
       { action: 'add', label: t('add_to') },
-      { action: 'move', label: t('move_to') },
-      { action: 'changePosition', label: t('change_position') },
-      { action: 'toggleSource', label: t('toggle_source') },
+      { action: 'move', disabled: isWebDAVList, label: t('move_to') },
+      { action: 'changePosition', disabled: isWebDAVList, label: t('change_position') },
+      { action: 'toggleSource', disabled: isWebDAVList || musicInfo.source == 'webdav', label: t('toggle_source') },
       { action: 'copyName', label: t('copy_name') },
-      { action: 'musicSourceDetail', disabled: musicInfo.source == 'local', label: t('music_source_detail') },
+      { action: 'musicSourceDetail', disabled: musicInfo.source == 'local' || musicInfo.source == 'webdav', label: t('music_source_detail') },
       // { action: 'musicSearch', label: t('music_search') },
       { action: 'dislike', disabled: hasDislike(musicInfo), label: t('dislike') },
-      { action: 'remove', label: t('delete') },
+      { action: 'remove', disabled: isWebDAVList, label: t('delete') },
     ]
     if (musicInfo.source == 'local') menu.splice(5, 0, { action: 'editMetadata', disabled: !edit_metadata, label: t('edit_metadata') })
     setMenus(menu)
@@ -86,7 +88,9 @@ export default forwardRef<ListMenuType, ListMenuProps>((props, ref) => {
       }
 
       if (isUpdated) {
-        menu[menu.findIndex(m => m.action == 'editMetadata')].disabled = !edit_metadata
+        const index = menu.findIndex(m => m.action == 'editMetadata')
+        if (index < 0) return
+        menu[index].disabled = !edit_metadata
         setMenus([...menu])
       }
     })

@@ -1,5 +1,7 @@
+import { RECOMMEND_HOME_SECTION_IDS } from './constant'
+
 const defaultSetting: LX.AppSetting = {
-  version: '2.4',
+  version: '2.6',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -64,16 +66,26 @@ const defaultSetting: LX.AppSetting = {
   'search.isShowHotSearch': true,
   'search.isShowHistorySearch': true,
 
+  'recommend.homeSectionOrder': [...RECOMMEND_HOME_SECTION_IDS],
+  'recommend.dailySongCategoryTagKeys': null,
+
   'list.isClickPlayList': true,
   'list.isShowSource': true,
   'list.isShowAlbumName': true,
   'list.isShowInterval': true,
   'list.isSaveScrollLocation': true,
   'list.addMusicLocationType': 'top',
+  'list.myListSidebarScale': 100,
+  'list.playlistProfileScale': 100,
 
   'download.fileName': '歌名 - 歌手',
 
   'sync.enable': false,
+
+  'webdav.url': '',
+  'webdav.username': '',
+  'webdav.password': '',
+  'webdav.autoRefresh': true,
 
   // 'theme.id': 'blue_plus',
   'theme.id': 'green',

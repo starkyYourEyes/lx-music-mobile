@@ -22,6 +22,8 @@ declare namespace LX {
       author: string
       homepage: string
       version: string
+      remoteId?: string
+      remoteSource?: 'desktop'
       sources?: UserApiSources
     }
 

@@ -69,3 +69,4 @@ buck-out/
 
 # Local agent/worktree data
 .claude/
+.codegraph/

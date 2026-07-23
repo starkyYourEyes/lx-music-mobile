@@ -3,13 +3,14 @@ import { LIST_IDS } from '@/config/constant'
 
 export interface InitState {
   allMusicList: Map<string, LX.Music.MusicInfo[]>
+  webDAVList: LX.List.MyWebDAVListInfo
   defaultList: LX.List.MyDefaultListInfo
   loveList: LX.List.MyLoveListInfo
   tempList: LX.List.MyTempListInfo
   userList: LX.List.UserListInfo[]
   activeListId: string
 
-  allList: Array<LX.List.MyDefaultListInfo | LX.List.MyLoveListInfo | LX.List.UserListInfo>
+  allList: Array<LX.List.MyWebDAVListInfo | LX.List.MyDefaultListInfo | LX.List.MyLoveListInfo | LX.List.UserListInfo>
 
   tempListMeta: {
     id: string
@@ -20,6 +21,10 @@ export interface InitState {
 
 const state: InitState = {
   allMusicList: new Map(),
+  webDAVList: {
+    id: LIST_IDS.WEBDAV,
+    name: '我的云盘',
+  },
   defaultList: {
     id: LIST_IDS.DEFAULT,
     name: '试听列表',
@@ -42,7 +47,7 @@ const state: InitState = {
   fetchingListStatus: {},
 }
 
-state.allList = [state.defaultList, state.loveList]
+state.allList = [state.webDAVList, state.defaultList, state.loveList]
 
 
 export default state

@@ -3,6 +3,7 @@ import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@/core/player/pl
 import { checkUrl } from '@/utils/request'
 import playerState from '@/store/player/state'
 import { isCached } from '@/plugins/player/utils'
+import { runWithLoadingState } from '@/core/player/helpers'
 
 
 const preloadMusicInfo = {
@@ -16,23 +17,26 @@ const resetPreloadInfo = () => {
   preloadMusicInfo.isLoading = false
 }
 const preloadNextMusicUrl = async(curTime: number) => {
-  if (preloadMusicInfo.isLoading || curTime - preloadMusicInfo.preProgress < 3) return
-  preloadMusicInfo.isLoading = true
-  console.log('preload next music url')
-  const info = await getNextPlayMusicInfo()
-  if (info) {
+  if (curTime - preloadMusicInfo.preProgress < 3) return
+  return runWithLoadingState(preloadMusicInfo, async() => {
+    console.log('preload next music url')
+    const info = await getNextPlayMusicInfo()
+    if (!info) return
     preloadMusicInfo.info = info
-    const url = await getMusicUrl({ musicInfo: info.musicInfo }).catch(() => '')
-    if (url) {
-      console.log('preload url', url)
-      const [cached, available] = await Promise.all([isCached(url), checkUrl(url).then(() => true).catch(() => false)])
-      if (!cached && !available) {
-        const url = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
-        console.log('preload url refresh', url)
-      }
-    }
-  }
-  preloadMusicInfo.isLoading = false
+    const resource = await getMusicUrl({ musicInfo: info.musicInfo }).catch(() => '')
+    const url = typeof resource == 'string' ? resource : resource.url
+    if (!url) return
+    console.log('preload url', url)
+    const checkOptions = typeof resource == 'string' ? undefined : { headers: resource.headers }
+    const [cached, available] = await Promise.all([
+      isCached(url),
+      checkUrl(url, checkOptions).then(() => true).catch(() => false),
+    ])
+    if (cached || available) return
+    const refreshedResource = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
+    const refreshedUrl = typeof refreshedResource == 'string' ? refreshedResource : refreshedResource.url
+    console.log('preload url refresh', refreshedUrl)
+  })
 }
 
 export default () => {

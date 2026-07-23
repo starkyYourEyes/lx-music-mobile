@@ -20,6 +20,7 @@ import {
 import { LIST_IDS } from '@/config/constant'
 import { setActiveList, setUserList } from '@/core/list'
 import listState from '@/store/list/state'
+import { likeMusic } from '@/core/netease'
 
 const updateUserList = async(userLists: LX.List.UserListInfo[]) => {
   await saveUserList(userLists)
@@ -34,7 +35,10 @@ const checkListExist = (changedIds: string[]) => {
 
 export const checkUpdateList = async(changedIds: string[]) => {
   if (!changedIds.length) return
-  await saveListMusics(changedIds.map(id => ({ id, musics: allMusicList.get(id) as LX.List.ListMusics })))
+  const saveIds = changedIds.filter(id => id != LIST_IDS.WEBDAV)
+  if (saveIds.length) {
+    await saveListMusics(saveIds.map(id => ({ id, musics: allMusicList.get(id) as LX.List.ListMusics })))
+  }
   global.app_event.myListMusicUpdate(changedIds)
 }
 
@@ -169,6 +173,12 @@ export class ListEvent extends Event {
   async list_music_add(listId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
     const changedIds = await listMusicAdd(listId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
+    if (!isRemote && listId == LIST_IDS.LOVE) {
+      for (const musicInfo of musicInfos) {
+        if (musicInfo.source != 'wy') continue
+        void likeMusic(musicInfo).catch(err => { console.log(err) })
+      }
+    }
     this.emit('list_music_add', listId, musicInfos, addMusicLocationType, isRemote)
   }
 

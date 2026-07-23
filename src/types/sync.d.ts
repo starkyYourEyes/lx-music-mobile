@@ -22,6 +22,7 @@ declare global {
           list: boolean
           dislike: boolean
           party: boolean
+          userApi: boolean
         }
 
         onClose: (handler: (err: Error) => (void | Promise<void>)) => () => void
@@ -30,6 +31,7 @@ declare global {
         remoteQueueList: LX.Sync.ServerSyncListActions
         remoteQueueDislike: LX.Sync.ServerSyncDislikeActions
         remoteQueueParty: LX.Sync.ServerSyncPartyActions
+        remoteQueueUserApi: LX.Sync.ServerSyncUserApiActions
       }
 
 
@@ -53,14 +55,16 @@ declare global {
       interface DislikeConfig {
         skipSnapshot: boolean
       }
-      interface PartyConfig {
-        [key: string]: never
+      interface UserApiConfig {
+        skipSnapshot: true
       }
+      type PartyConfig = Record<string, never>
       type ServerType = 'desktop-app' | 'server'
       interface EnabledFeatures {
         list?: false | ListConfig
         dislike?: false | DislikeConfig
         party?: false | PartyConfig
+        userApi?: false | UserApiConfig
       }
       type SupportedFeatures = Partial<{ [k in keyof EnabledFeatures]: number }>
     }

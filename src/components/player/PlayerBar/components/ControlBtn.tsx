@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { useIsPlay } from '@/store/player/hook'
@@ -5,6 +6,7 @@ import { useTheme } from '@/store/theme/hook'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
 import { createStyle } from '@/utils/tools'
 import { useHorizontalMode } from '@/utils/hooks'
+import PlayQueueModal from '../../PlayQueueModal'
 
 const BTN_SIZE = 24
 const handlePlayPrev = () => {
@@ -45,6 +47,20 @@ const TogglePlayBtn = () => {
   )
 }
 
+const QueueBtn = () => {
+  const theme = useTheme()
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <>
+      <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={() => { setVisible(true) }}>
+        <Icon name='list-order' color={theme['c-button-font']} size={BTN_SIZE} />
+      </TouchableOpacity>
+      <PlayQueueModal visible={visible} onClose={() => { setVisible(false) }} />
+    </>
+  )
+}
+
 export default () => {
   const isHorizontalMode = useHorizontalMode()
   return (
@@ -59,6 +75,7 @@ export default () => {
       { isHorizontalMode ? <PlayPrevBtn /> : null }
       <TogglePlayBtn />
       <PlayNextBtn />
+      <QueueBtn />
     </>
   )
 }

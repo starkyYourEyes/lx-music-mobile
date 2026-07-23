@@ -1,4 +1,4 @@
-import { addListMusics, getListMusics, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
+import { addListMusics, getListMusics, refreshWebDAVList, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
 import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
 import syncSourceList from '@/core/syncSourceList'
 import { log } from '@/utils/log'
@@ -89,6 +89,15 @@ export const handleSync = (listInfo: LX.List.UserListInfo) => {
     }).catch(() => {
       toast(global.i18n.t('list_update_error', { name: listInfo.name }))
     })
+  })
+}
+
+export const handleRefreshWebDAV = () => {
+  void refreshWebDAVList().then(() => {
+    toast(global.i18n.t('list_webdav_refresh_success'))
+  }).catch((err: any) => {
+    log.error(err)
+    toast(`${global.i18n.t('list_webdav_refresh_failed')}: ${err.message as string}`)
   })
 }
 

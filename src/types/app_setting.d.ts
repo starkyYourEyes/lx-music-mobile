@@ -3,6 +3,7 @@ import type { I18n } from '@/lang/i18n'
 declare global {
   namespace LX {
     type AddMusicLocationType = 'top' | 'bottom'
+    type RecommendHomeSectionId = 'radarPlaylists' | 'styleSongs' | 'dailySongCategories' | 'similarSongs' | 'recommendPlaylists' | 'charts'
 
     interface AppSetting {
       version: string
@@ -332,6 +333,16 @@ declare global {
       'search.isShowHistorySearch': boolean
 
       /**
+       * Recommend home section order
+       */
+      'recommend.homeSectionOrder': RecommendHomeSectionId[]
+
+      /**
+       * Enabled daily song category tag keys
+       */
+      'recommend.dailySongCategoryTagKeys': string[] | null
+
+      /**
        * 是否启用双击列表里的歌曲时自动切换到当前列表播放（仅对歌单、排行榜有效）
        */
       'list.isClickPlayList': boolean
@@ -362,6 +373,16 @@ declare global {
       'list.addMusicLocationType': AddMusicLocationType
 
       /**
+       * My list sidebar scale percentage
+       */
+      'list.myListSidebarScale': number
+
+      /**
+       * Playlist detail header scale percentage
+       */
+      'list.playlistProfileScale': number
+
+      /**
        * 文件命名方式
        */
       'download.fileName': '歌名 - 歌手' | '歌手 - 歌名' | '歌名'
@@ -370,6 +391,26 @@ declare global {
        * 是否启用同步
        */
       'sync.enable': boolean
+
+      /**
+       * WebDAV 音乐地址
+       */
+      'webdav.url': string
+
+      /**
+       * WebDAV 用户名
+       */
+      'webdav.username': string
+
+      /**
+       * WebDAV 密码
+       */
+      'webdav.password': string
+
+      /**
+       * 启动时自动刷新 WebDAV 云盘列表
+       */
+      'webdav.autoRefresh': boolean
     }
   }
 }

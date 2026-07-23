@@ -5,11 +5,13 @@ import { isActive } from '@/utils/tools'
 import BackgroundTimer from 'react-native-background-timer'
 import playerState from '@/store/player/state'
 import { setNowPlayTime } from '@/core/player/progress'
+import { addRecentPlayMusic } from '@/store/recentPlay/action'
 
 
 export default () => {
   let retryNum = 0
   let prevTimeoutId: string | null = null
+  let recentMusicIdentity = ''
 
   let loadingTimeout: number | null = null
   let delayNextTimeout: number | null = null
@@ -29,7 +31,7 @@ export default () => {
         void playNext(true)
       } else {
         prevTimeoutId = playerState.musicInfo.id
-        if (playerState.playMusicInfo.musicInfo) setMusicUrl(playerState.playMusicInfo.musicInfo, true)
+        if (playerState.playMusicInfo.musicInfo) void setMusicUrl(playerState.playMusicInfo.musicInfo, true)
       }
     }, 25000)
   }
@@ -75,6 +77,13 @@ export default () => {
   const handlePlaying = () => {
     setStatusText('')
     clearLoadingTimeout()
+    const musicInfo = playerState.playMusicInfo.musicInfo
+    if (!musicInfo) return
+    const sourceMusicInfo = 'progress' in musicInfo ? musicInfo.metadata.musicInfo : musicInfo
+    const identity = `${sourceMusicInfo.source}:${sourceMusicInfo.id}`
+    if (identity == recentMusicIdentity) return
+    recentMusicIdentity = identity
+    addRecentPlayMusic(sourceMusicInfo)
   }
 
   const handleEmpied = () => {
@@ -98,7 +107,7 @@ export default () => {
         // console.log(this.retryNum)
         if (playerState.playMusicInfo.musicInfo !== musicInfo) return
         retryNum++
-        setMusicUrl(playerState.playMusicInfo.musicInfo, true)
+        void setMusicUrl(playerState.playMusicInfo.musicInfo, true)
         setStatusText(global.i18n.t('player__refresh_url'))
       })
       return
@@ -117,6 +126,7 @@ export default () => {
   const handleSetPlayInfo = () => {
     retryNum = 0
     prevTimeoutId = null
+    recentMusicIdentity = ''
     clearDelayNextTimeout()
     clearLoadingTimeout()
   }

@@ -1,9 +1,12 @@
 import { LIST_IDS } from '@/config/constant'
+import { listWebDAVMusics } from '@/core/webdav'
 import listAction from '@/store/list/action'
 import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
 import { fixNewMusicInfoQuality } from '@/utils'
 import { saveListPrevSelectId } from '@/utils/data'
+
+let webDAVRefreshRequestId = 0
 
 /**
  * 覆盖全部列表数据
@@ -83,6 +86,22 @@ export const updateListMusicPosition = async(listId: string, position: number, i
  */
 export const overwriteListMusics = async(listId: string, musicInfos: LX.Music.MusicInfo[]) => {
   await global.list_event.list_music_overwrite(listId, musicInfos)
+}
+
+/**
+ * 刷新 WebDAV 云盘列表
+ */
+export const refreshWebDAVList = async() => {
+  const requestId = ++webDAVRefreshRequestId
+  setFetchingListStatus(LIST_IDS.WEBDAV, true)
+  try {
+    const musicInfos = await listWebDAVMusics()
+    if (requestId != webDAVRefreshRequestId) return musicInfos
+    await overwriteListMusics(LIST_IDS.WEBDAV, musicInfos)
+    return musicInfos
+  } finally {
+    if (requestId == webDAVRefreshRequestId) setFetchingListStatus(LIST_IDS.WEBDAV, false)
+  }
 }
 
 /**
@@ -166,7 +185,7 @@ export const setUserList = (lists: LX.List.UserListInfo[]) => {
  * @param id
  * @param list
  */
-export const setTempList = async(id: string, list: LX.Music.MusicInfoOnline[]) => {
+export const setTempList = async(id: string, list: LX.Music.MusicInfo[]) => {
   await overwriteListMusics(LIST_IDS.TEMP, list)
   listAction.setTempListMeta({ id })
 }

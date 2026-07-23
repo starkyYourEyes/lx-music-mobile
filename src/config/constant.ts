@@ -8,6 +8,7 @@ export const SPLIT_CHAR = {
 } as const
 
 export const LIST_IDS = {
+  WEBDAV: 'webdav',
   DEFAULT: 'default',
   LOVE: 'love',
   TEMP: 'temp',
@@ -78,6 +79,9 @@ export const storageDataPrefix = {
   dislikeList: '@dislike_list',
 
   userApi: '@user_api__',
+  neteaseAccount: '@netease_account',
+  recentPlayList: '@recent_play_list',
+  listeningTimeStats: '@listening_time_stats',
 } as const
 
 // v0.x.x 版本的 data keys
@@ -99,6 +103,7 @@ export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
 
 
 export const NAV_MENUS = [
+  { id: 'nav_recommend', icon: 'music_time' },
   { id: 'nav_search', icon: 'search-2' },
   { id: 'nav_songlist', icon: 'album' },
   { id: 'nav_top', icon: 'leaderboard' },
@@ -108,6 +113,15 @@ export const NAV_MENUS = [
 ] as const
 
 export type NAV_ID_Type = typeof NAV_MENUS[number]['id']
+
+export const RECOMMEND_HOME_SECTION_IDS = [
+  'radarPlaylists',
+  'styleSongs',
+  'dailySongCategories',
+  'similarSongs',
+  'recommendPlaylists',
+  'charts',
+] as const
 
 export const LXM_FILE_EXT_RXP = ['json', 'lxmc', 'bin']
 export const USER_API_SOURCE_FILE_EXT_RXP = ['js']
@@ -148,7 +162,7 @@ export const DEFAULT_SETTING = {
   },
 
   viewPrevState: {
-    id: 'nav_search' as NAV_ID_Type,
+    id: 'nav_recommend' as NAV_ID_Type,
     // query: {},
   },
 }
