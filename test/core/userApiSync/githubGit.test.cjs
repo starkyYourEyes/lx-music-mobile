@@ -141,7 +141,9 @@ test('metadata and fallback failures never reach the real update catalog mutatio
   const userApi = loadTs('src/core/userApi.ts', {
     '@/store/userApi': { action: {}, state: { list: [] } },
     '@/utils/data': { userApiRepository: { mutate: async() => { writes++ } } },
-    '@/utils/nativeModules/userApi': {}, '@/utils/log': {},
+      '@/core/sourceRuntime': { invalidateSourceRuntimes: async() => {}, loadPrimarySource: async() => ({ apis: {}, qualitys: {} }) },
+      '@/core/music/playbackSession': { playbackCoordinator: { invalidate() {} } },
+      '@/utils/nativeModules/userApi': {}, '@/utils/log': {},
     '@/store/setting/state': {}, '@/utils/musicSdk/api-source-info': [],
     '@/core/userApiSync/helpers': {},
     '@/core/userApiSync/githubClient': { createGitHubClient: () => createGitHubClient(request), buildGitHubReplacement },

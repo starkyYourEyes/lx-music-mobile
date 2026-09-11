@@ -10,7 +10,7 @@ import java.util.List;
 
 public class PlatformPackage implements ReactPackage {
   @Override public List<NativeModule> createNativeModules(ReactApplicationContext context) {
-    return Arrays.asList(new PlatformCredentials(context), new PlatformLogin(context));
+    return Arrays.asList(new PlatformCredentials(context), new PlatformLogin(context), new UserData(context), new MediaProbe(context));
   }
   @Override public List<ViewManager> createViewManagers(ReactApplicationContext context) {
     return Collections.emptyList();

@@ -53,7 +53,7 @@ public class PlatformCredentials extends ReactContextBaseJavaModule {
     return (SecretKey) store.getKey(ALIAS, null);
   }
   private void validate(String name) {
-    if (!name.matches("(qq_music|kugou|device)")) throw new IllegalArgumentException();
+    if (!name.matches("(qq_music|kugou|device|netease|webdav|sync)")) throw new IllegalArgumentException();
   }
   // Android 5 supports Keystore RSA, but Keystore AES begins at Android 6.
   // Wrap a fresh content-encryption key with the device RSA key on API 21/22.

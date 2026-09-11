@@ -1,3 +1,5 @@
+import { getCurrentListeningSessionId } from '@/store/listeningTime/action'
+import { playbackCoordinator } from '@/core/music/playbackSession'
 import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop } from '@/plugins/player'
 import {
   setStatusText,
@@ -179,7 +181,7 @@ const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, i
   })
 }
 
-const getProjectSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh: boolean) => {
+const getProjectSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh: boolean, signal?: AbortSignal) => {
   const targetMusicInfo = getTargetMusicInfo(musicInfo)
   const result = await resolveProjectSourceResource({
     cachedMusicInfo: targetMusicInfo.meta.toggleMusicInfo,
@@ -192,12 +194,12 @@ const getProjectSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Downlo
     }),
     normalizeMusicInfo: oldMusicInfo => toNewMusicInfo(oldMusicInfo) as LX.Music.MusicInfoOnline,
     canUse: candidate => candidate.source != 'wy' &&
-      !!global.lx.qualityList[candidate.source] &&
       !!musicSdk[candidate.source]?.getMusicUrl,
     getResource: async candidate => getMusicUrl({
       musicInfo: candidate,
       isRefresh,
       allowToggleSource: false,
+      signal,
     }),
   })
   if (!result) throw new Error(global.i18n.t('toggle_source_failed'))
@@ -206,7 +208,7 @@ const getProjectSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Downlo
   return result.resource
 }
 
-const getNormalSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh: boolean) => {
+const getNormalSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh: boolean, signal?: AbortSignal) => {
   const toggleMusicInfo = getTargetMusicInfo(musicInfo).meta.toggleMusicInfo
   if (toggleMusicInfo) {
     try {
@@ -214,12 +216,14 @@ const getNormalSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Downloa
         musicInfo: toggleMusicInfo,
         isRefresh,
         allowToggleSource: false,
+        signal,
       })
     } catch {}
   }
   return getMusicUrl({
     musicInfo,
     isRefresh,
+    signal,
     onToggleSource() {
       if (diffCurrentMusicInfo(musicInfo)) return
       setStatusText(global.i18n.t('toggle_source_try'))
@@ -227,7 +231,7 @@ const getNormalSourceResource = async(musicInfo: LX.Music.MusicInfo | LX.Downloa
   })
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false): Promise<PlayerResourceInput | null> => {
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, signal?: AbortSignal): Promise<PlayerResourceInput | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setStatusText(global.i18n.t('player__getting_url'))
   addLoadTimeout()
@@ -235,22 +239,22 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   // const type = getPlayType(settingState.setting['player.isPlayHighQuality'], musicInfo)
   const targetMusicInfo = getTargetMusicInfo(musicInfo)
   const resourcePromise = shouldUseProjectSourceOnly(targetMusicInfo)
-    ? getProjectSourceResource(musicInfo, isRefresh)
-    : getNormalSourceResource(musicInfo, isRefresh)
+    ? getProjectSourceResource(musicInfo, isRefresh, signal)
+    : getNormalSourceResource(musicInfo, isRefresh, signal)
 
   return resourcePromise.then(url => {
-    if (global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
+    if (signal?.aborted === true || global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
 
     return url
   }).catch(async err => {
     // console.log('err', err.message)
-    if (global.lx.isPlayedStop ||
+    if (signal?.aborted === true || global.lx.isPlayedStop ||
       diffCurrentMusicInfo(musicInfo) ||
       err.message == requestMsg.cancelRequest) return null
 
     if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
 
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true)
+    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true, signal)
 
     throw err
   })
@@ -262,12 +266,16 @@ export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.Lis
   const normalizedOptions = normalizeSetMusicUrlOptions(options)
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
-  return getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh).then((url) => {
-    if (!url) return
-    setResource(musicInfo, url, {
+  const signal = playbackCoordinator.begin('play')
+  return getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, false, signal).then((url) => {
+    if (!url || signal.aborted) return
+    const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
+    setMusicInfo({ quality: resource.quality ?? null, qualityVerified: false })
+    setResource(musicInfo, resource, {
       startTime: normalizedOptions.startTime,
     })
   }).catch((err: any) => {
+    if (signal.aborted) return
     console.log(err)
     setStatusText(err.message as string)
     global.app_event.error()

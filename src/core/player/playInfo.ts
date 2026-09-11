@@ -1,3 +1,5 @@
+import { beginCurrentListeningSession } from '@/store/listeningTime/action'
+import { playbackCoordinator } from '@/core/music/playbackSession'
 import playerActions from '@/store/player/action'
 import playerState from '@/store/player/state'
 
@@ -82,6 +84,8 @@ export const getPlayIndex = (listId: string | null, musicInfo: LX.Download.ListI
 
 export const resetPlayerMusicInfo = () => {
   setMusicInfo({
+    quality: null,
+    qualityVerified: false,
     id: null,
     pic: null,
     lrc: null,
@@ -98,6 +102,8 @@ export const resetPlayerMusicInfo = () => {
 const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem | null) => {
   if (musicInfo) {
     setMusicInfo('progress' in musicInfo ? {
+      quality: null,
+      qualityVerified: false,
       id: musicInfo.id,
       pic: musicInfo.metadata.musicInfo.meta.picUrl,
       name: musicInfo.metadata.musicInfo.name,
@@ -109,6 +115,8 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
       lxlrc: null,
       rawlrc: null,
     } : {
+      quality: null,
+      qualityVerified: false,
       id: musicInfo.id,
       pic: getPlayerPic(musicInfo),
       name: musicInfo.name,
@@ -130,6 +138,9 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
  * @param isTempPlay 是否临时播放
  */
 export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null, isTempPlay: boolean = false) => {
+  playbackCoordinator.cancel('play')
+  playbackCoordinator.cancel('preload')
+  beginCurrentListeningSession(musicInfo, !!global.lx.restorePlayInfo)
   playerActions.setPlayMusicInfo(listId, musicInfo, isTempPlay)
   setPlayerMusicInfo(musicInfo)
 

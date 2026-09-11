@@ -241,6 +241,11 @@ const getLocalDateKey = (date = new Date()) => {
 }
 
 const createDefaultListeningTimeStats = () => ({
+  schemaVersion: 2,
+  countStartedAt: Date.now(),
+  totalPlayCount: 0,
+  dailyPlayCount: {},
+  activeSession: null,
   totalSeconds: 0,
   daily: {},
   songs: {},
@@ -250,6 +255,14 @@ const createDefaultListeningTimeStats = () => ({
 const normalizeListeningTimeStats = stats => {
   const nextStats = createDefaultListeningTimeStats()
   if (!stats || typeof stats != 'object') return nextStats
+  nextStats.countStartedAt = Number(stats.countStartedAt) || Date.now()
+  nextStats.totalPlayCount = Math.max(0, Math.floor(Number(stats.totalPlayCount) || 0))
+  if (stats.dailyPlayCount && typeof stats.dailyPlayCount == 'object') {
+    for (const [day, count] of Object.entries(stats.dailyPlayCount)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) nextStats.dailyPlayCount[day] = Math.max(0, Math.floor(Number(count) || 0))
+    }
+  }
+  if (typeof stats.activeSession?.id == 'string' && typeof stats.activeSession?.identity == 'string') nextStats.activeSession = { ...stats.activeSession, accepted: !!stats.activeSession.accepted }
   nextStats.totalSeconds = Math.max(0, Math.floor(Number(stats.totalSeconds) || 0))
   if (stats.daily && typeof stats.daily == 'object' && !Array.isArray(stats.daily)) {
     for (const [date, seconds] of Object.entries(stats.daily)) {
@@ -262,7 +275,8 @@ const normalizeListeningTimeStats = stats => {
     for (const song of Object.values(stats.songs)) {
       if (!song || typeof song != 'object' || typeof song.id != 'string' || !song.id) continue
       const seconds = Math.max(0, Math.floor(Number(song.seconds) || 0))
-      if (!seconds) continue
+      const playCount = Math.max(0, Math.floor(Number(song.playCount) || 0))
+      if (!seconds && !playCount) continue
       const source = typeof song.source == 'string' ? song.source : 'unknown'
       nextStats.songs[`${source}:${song.id}`] = {
         id: song.id,
@@ -270,6 +284,7 @@ const normalizeListeningTimeStats = stats => {
         name: typeof song.name == 'string' ? song.name : '',
         singer: typeof song.singer == 'string' ? song.singer : '',
         seconds,
+        playCount,
       }
     }
   }
@@ -292,6 +307,7 @@ const addListeningTime = (stats, seconds, song, date = new Date()) => {
       singer: song.singer,
       source: song.source,
       seconds: 0,
+      playCount: 0,
     }
     songStat.name = song.name
     songStat.singer = song.singer
@@ -300,6 +316,29 @@ const addListeningTime = (stats, seconds, song, date = new Date()) => {
     stats.songs[songKey] = songStat
   }
   return stats
+}
+
+const beginListeningSession = (stats, song, restore = false, id = `${Date.now()}:${Math.random()}`) => {
+  const target = song && ('progress' in song ? song.metadata.musicInfo : song)
+  const identity = target ? `${target.source}:${target.id}` : ''
+  if (restore && stats.activeSession?.identity == identity) return stats.activeSession
+  stats.activeSession = identity ? { id, identity, accepted: false } : null
+  return stats.activeSession
+}
+
+const acceptListeningSession = (stats, song, sessionId, date = new Date()) => {
+  const target = song && ('progress' in song ? song.metadata.musicInfo : song)
+  const session = stats.activeSession
+  if (!target || !session || session.id != sessionId || session.accepted || session.identity != `${target.source}:${target.id}`) return false
+  session.accepted = true
+  stats.totalPlayCount++
+  const day = getLocalDateKey(date)
+  stats.dailyPlayCount[day] = (stats.dailyPlayCount[day] ?? 0) + 1
+  const entry = stats.songs[session.identity] ?? { id: target.id, source: target.source, name: target.name, singer: target.singer, seconds: 0, playCount: 0 }
+  entry.playCount = (entry.playCount ?? 0) + 1
+  stats.songs[session.identity] = entry
+  stats.updatedAt = date.getTime()
+  return true
 }
 
 const createNeteaseEapiHeader = rawOptions => {
@@ -609,6 +648,8 @@ module.exports = {
   createRecentPlayList,
   normalizeRecentPlayList,
   getLocalDateKey,
+  beginListeningSession,
+  acceptListeningSession,
   createDefaultListeningTimeStats,
   normalizeListeningTimeStats,
   addListeningTime,

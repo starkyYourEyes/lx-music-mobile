@@ -177,7 +177,7 @@ test('recent play and listening stats discard malformed persisted values', () =>
   assert.equal(stats.totalSeconds, 12)
   assert.deepEqual(stats.daily, { '2026-07-21': 5 })
   assert.deepEqual(stats.songs, {
-    'kw:1': { id: '1', source: 'kw', name: 'Song', singer: 'Singer', seconds: 7 },
+    'kw:1': { id: '1', source: 'kw', name: 'Song', singer: 'Singer', seconds: 7, playCount: 0 },
   })
 })
 

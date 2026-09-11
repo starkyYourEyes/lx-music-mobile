@@ -1,3 +1,6 @@
+import { acceptCurrentListeningSession, getCurrentListeningSessionId } from '@/store/listeningTime/action'
+import { getLoadedPlaybackSessionId } from '@/plugins/player/playList'
+import { setMusicInfo } from '@/core/player/playInfo'
 import { playNext, setMusicUrl } from '@/core/player/player'
 import { setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop } from '@/plugins/player'
@@ -75,6 +78,9 @@ export default () => {
   // }
 
   const handlePlaying = () => {
+    if (getLoadedPlaybackSessionId() != getCurrentListeningSessionId()) return
+    acceptCurrentListeningSession(getLoadedPlaybackSessionId())
+    setMusicInfo({ qualityVerified: true })
     setStatusText('')
     clearLoadingTimeout()
     const musicInfo = playerState.playMusicInfo.musicInfo
@@ -96,6 +102,7 @@ export default () => {
   }
 
   const handleError = () => {
+    setMusicInfo({ quality: null, qualityVerified: false })
     if (!playerState.musicInfo.id) return
     clearLoadingTimeout()
     if (global.lx.isPlayedStop) return

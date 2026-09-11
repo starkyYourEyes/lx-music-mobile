@@ -1,8 +1,7 @@
 import { getMusicUrl } from '@/core/music'
 import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@/core/player/player'
-import { checkUrl } from '@/utils/request'
+import { playbackCoordinator } from '@/core/music/playbackSession'
 import playerState from '@/store/player/state'
-import { isCached } from '@/plugins/player/utils'
 import { runWithLoadingState } from '@/core/player/helpers'
 
 
@@ -12,6 +11,7 @@ const preloadMusicInfo = {
   info: null as LX.Player.PlayMusicInfo | null,
 }
 const resetPreloadInfo = () => {
+  playbackCoordinator.cancel('preload')
   preloadMusicInfo.preProgress = 0
   preloadMusicInfo.info = null
   preloadMusicInfo.isLoading = false
@@ -23,19 +23,8 @@ const preloadNextMusicUrl = async(curTime: number) => {
     const info = await getNextPlayMusicInfo()
     if (!info) return
     preloadMusicInfo.info = info
-    const resource = await getMusicUrl({ musicInfo: info.musicInfo }).catch(() => '')
-    const url = typeof resource == 'string' ? resource : resource.url
-    if (!url) return
-    console.log('preload url', url)
-    const checkOptions = typeof resource == 'string' ? undefined : { headers: resource.headers }
-    const [cached, available] = await Promise.all([
-      isCached(url),
-      checkUrl(url, checkOptions).then(() => true).catch(() => false),
-    ])
-    if (cached || available) return
-    const refreshedResource = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true }).catch(() => '')
-    const refreshedUrl = typeof refreshedResource == 'string' ? refreshedResource : refreshedResource.url
-    console.log('preload url refresh', refreshedUrl)
+    const signal = playbackCoordinator.begin('preload')
+    await getMusicUrl({ musicInfo: info.musicInfo, signal }).catch(() => null)
   })
 }
 

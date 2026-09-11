@@ -221,17 +221,20 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
       events.request.call(globalThis.lx, { source: data.source, action: data.action, info: data.info }).then(response => {
         let result
         switch (data.action) {
-          case 'musicUrl':
-            if (typeof response != 'string' || response.length > 2048 || !/^https?:/.test(response)) throw new Error('failed')
+          case 'musicUrl': {
+            const url = typeof response == 'string' ? response : response?.url
+            if (typeof url != 'string' || url.length > 8192 || !/^https?:/.test(url)) throw new Error('failed')
             result = {
               source: data.source,
               action: data.action,
               data: {
-                type: data.info.type,
-                url: response,
+                requestedQuality: data.info.type,
+                quality: typeof response == 'object' ? (response.quality ?? response.type ?? null) : null,
+                url,
               },
             }
             break
+          }
           case 'lyric':
             result = {
               source: data.source,
@@ -240,7 +243,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
             }
             break
           case 'pic':
-            if (typeof response != 'string' || response.length > 2048 || !/^https?:/.test(response)) throw new Error('failed')
+            if (typeof response != 'string' || response.length > 8192 || !/^https?:/.test(response)) throw new Error('failed')
             result = {
               source: data.source,
               action: data.action,

@@ -1,89 +1,59 @@
 package cn.kuwo.player.userApi;
 
 import android.os.Bundle;
-import android.os.Handler;
 import android.os.Message;
-import android.util.Log;
-import com.facebook.react.bridge.Arguments;
-import com.facebook.react.bridge.ReactApplicationContext;
-import com.facebook.react.bridge.ReactContextBaseJavaModule;
-import com.facebook.react.bridge.ReactMethod;
-import com.facebook.react.bridge.ReadableMap;
-import java.lang.Thread;
+import com.facebook.react.bridge.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+/** Each runtime has its own QuickJS thread, context, timer queue and event generation. */
 public class UserApiModule extends ReactContextBaseJavaModule {
-  private JavaScriptThread javaScriptThread;
-  private final ReactApplicationContext reactContext;
-  private UtilsEvent utilsEvent;
-
-  private int listenerCount = 0;
-
-  UserApiModule(ReactApplicationContext reactContext) {
-    super(reactContext);
-    this.javaScriptThread = null;
-    this.utilsEvent = null;
-    this.reactContext = reactContext;
-  }
-
-  @Override
-  public String getName() {
-    return "UserApiModule";
-  }
-
-  @ReactMethod
-  public void addListener(String eventName) {
-    if (listenerCount == 0) {
-      // Set up any upstream listeners or background tasks as necessary
+  private final Map<String, JavaScriptThread> runtimes = new LinkedHashMap<>();
+  private final Map<String, JsHandler> events = new LinkedHashMap<>();
+  private final ReactApplicationContext context;
+  public UserApiModule(ReactApplicationContext context) { super(context); this.context=context; }
+  @Override public String getName() { return "UserApiModule"; }
+  @ReactMethod public void addListener(String name) {}
+  @ReactMethod public void removeListeners(Integer count) {}
+  @ReactMethod public synchronized void loadScript(ReadableMap data, Promise promise) {
+    String id=data.getString("runtimeId");
+    if(runtimes.containsKey(id) || runtimes.size()>=3 || data.getString("script").length()>2000000) {
+      promise.reject("RUNTIME_LIMIT", "Source runtime capacity or script size exceeded"); return;
     }
-
-    listenerCount += 1;
-  }
-
-  @ReactMethod
-  public void removeListeners(Integer count) {
-    listenerCount -= count;
-    if (listenerCount == 0) {
-      // Remove upstream listeners, stop unnecessary background tasks
-    }
-  }
-
-  @ReactMethod
-  public void loadScript(ReadableMap data) {
-    if (this.utilsEvent == null) this.utilsEvent = new UtilsEvent(this.reactContext);
-    if (this.javaScriptThread != null) destroy();
-    Bundle info = Arguments.toBundle(data);
-    this.javaScriptThread = new JavaScriptThread(this.reactContext, info);
-    this.javaScriptThread.prepareHandler(new JsHandler(this.reactContext.getMainLooper(), this.utilsEvent));
-    this.javaScriptThread.getHandler().sendEmptyMessage(HandlerWhat.INIT);
-    this.javaScriptThread.setUncaughtExceptionHandler((thread, ex) -> {
-      Handler jsHandler = javaScriptThread.getHandler();
-      Message message = jsHandler.obtainMessage();
-      message.what = HandlerWhat.LOG;
-      message.obj = new Object[]{"error", "Uncaught exception in JavaScriptThread: " + ex.getMessage()};
-      jsHandler.sendMessage(message);
-      Log.e("JavaScriptThread", "Uncaught exception in JavaScriptThread: " + ex.getMessage());
+    Bundle info=Arguments.toBundle(data);
+    JavaScriptThread thread=new JavaScriptThread(context,info);
+    JsHandler handler=new JsHandler(context.getMainLooper(),new UtilsEvent(context),id);
+    runtimes.put(id,thread); events.put(id,handler);
+    thread.setUncaughtExceptionHandler((failed, error) -> {
+      handler.sendMessage(handler.obtainMessage(HandlerWhat.INIT_FAILED,"Source runtime terminated"));
     });
-    Log.d("UserApi", "Module Thread id: " + Thread.currentThread().getId());
+    thread.prepareHandler(handler);
+    thread.getHandler().sendEmptyMessage(HandlerWhat.INIT);
+    promise.resolve(true);
   }
-
-  @ReactMethod
-  public boolean sendAction(String action, String info) {
-    JavaScriptThread javaScriptThread = this.javaScriptThread;
-    if (javaScriptThread == null) return false;
-    Handler jsHandler = javaScriptThread.getHandler();
-    Message message = jsHandler.obtainMessage();
-    message.what = HandlerWhat.ACTION;
-    message.obj = new Object[]{action, info};
-    jsHandler.sendMessage(message);
-    return true;
+  @ReactMethod public synchronized void sendAction(String id, String action, String info) {
+    JavaScriptThread thread=runtimes.get(id);
+    if(thread==null) return;
+    Message message=thread.getHandler().obtainMessage(HandlerWhat.ACTION,new Object[]{action,info});
+    thread.getHandler().sendMessage(message);
   }
-
-  @ReactMethod
-  public void destroy() {
-    JavaScriptThread javaScriptThread = this.javaScriptThread;
-    if (javaScriptThread == null) return;
-    javaScriptThread.getHandler().sendEmptyMessage(HandlerWhat.DESTROY);
-    javaScriptThread.stopThread();
-    this.javaScriptThread = null;
+  @ReactMethod public synchronized void destroy(String id, Promise promise) {
+    JavaScriptThread thread=runtimes.get(id);
+    if(thread==null) { promise.resolve(true); return; }
+    JsHandler handler=events.remove(id); if(handler!=null) handler.close();
+    thread.getHandler().removeCallbacksAndMessages(null);
+    thread.getHandler().sendMessage(thread.getHandler().obtainMessage(HandlerWhat.DESTROY,(Runnable)() -> {
+      synchronized(UserApiModule.this) { runtimes.remove(id); }
+      promise.resolve(true);
+    }));
+  }
+  @ReactMethod public synchronized void runtimeCount(Promise promise) { promise.resolve(runtimes.size()); }
+  @Override public synchronized void invalidate() {
+    for(Map.Entry<String,JavaScriptThread> item:runtimes.entrySet()) {
+      JsHandler handler=events.get(item.getKey()); if(handler!=null) handler.close();
+      item.getValue().getHandler().removeCallbacksAndMessages(null);
+      item.getValue().getHandler().sendEmptyMessage(HandlerWhat.DESTROY);
+    }
+    events.clear(); runtimes.clear(); super.invalidate();
   }
 }

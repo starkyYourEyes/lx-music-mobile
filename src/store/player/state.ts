@@ -50,6 +50,8 @@ const state: InitState = {
     isTempPlay: false,
   },
   musicInfo: {
+    quality: null,
+    qualityVerified: false,
     id: null,
     pic: null,
     lrc: null,

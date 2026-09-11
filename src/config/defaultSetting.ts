@@ -85,6 +85,8 @@ const defaultSetting: LX.AppSetting = {
   'webdav.url': '',
   'webdav.username': '',
   'webdav.password': '',
+  'player.fallbackSources': [] as string[],
+  'player.disabledFallbackSources': [] as string[],
   'webdav.autoRefresh': true,
 
   // 'theme.id': 'blue_plus',

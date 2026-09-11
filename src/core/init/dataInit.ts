@@ -1,3 +1,5 @@
+import { getData } from '@/plugins/storage'
+import { Alert } from 'react-native'
 // import { getPlayInfo } from '@/utils/data'
 // import { log } from '@/utils/log'
 import { init as musicSdkInit } from '@/utils/musicSdk'
@@ -42,7 +44,8 @@ export default async(appSetting: LX.AppSetting) => {
       })
     }
   }
-  void initNeteaseAccount().catch(err => { console.log(err) })
+  await getData('@sync_auth_key').catch(() => { Alert.alert('同步需要重新认证', '同步密钥无法从设备安全存储读取，请重新连接并认证。') })
+  void initNeteaseAccount().catch(() => { Alert.alert('网易云需要重新登录', '账号凭据无法从设备安全存储读取，请重新登录。') })
   await Promise.all([
     initRecentPlayList().catch(err => { console.log(err) }),
     initListeningTimeStats().catch(err => { console.log(err) }),

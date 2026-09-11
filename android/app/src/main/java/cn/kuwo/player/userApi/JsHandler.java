@@ -11,14 +11,19 @@ import java.util.Objects;
 
 public class JsHandler extends Handler {
   private final UtilsEvent utilsEvent;
+  private final String runtimeId;
+  private volatile boolean closed;
+  public void close() { closed=true; removeCallbacksAndMessages(null); }
 
-  JsHandler(Looper looper, UtilsEvent utilsEvent) {
+  JsHandler(Looper looper, UtilsEvent utilsEvent, String runtimeId) {
     super(looper);
     this.utilsEvent = utilsEvent;
+    this.runtimeId = runtimeId;
   }
 
   private void sendInitFailedEvent(String errorMessage) {
     WritableMap params = Arguments.createMap();
+    params.putString("runtimeId", runtimeId);
     params.putString("action", "init");
     params.putString("errorMessage", errorMessage);
     params.putString("data", "{ \"info\": null, \"status\": false, \"errorMessage\": \"Create JavaScript Env Failed\" }");
@@ -28,6 +33,7 @@ public class JsHandler extends Handler {
 
   private void sendLogEvent(Object[] data) {
     WritableMap params = Arguments.createMap();
+    params.putString("runtimeId", runtimeId);
     params.putString("action", "log");
     params.putString("type", (String) data[0]);
     params.putString("log", (String) data[1]);
@@ -36,6 +42,7 @@ public class JsHandler extends Handler {
 
   private void sendActionEvent(String action, String data) {
     WritableMap params = Arguments.createMap();
+    params.putString("runtimeId", runtimeId);
     params.putString("action", action);
     params.putString("data", data);
     this.utilsEvent.sendEvent(utilsEvent.API_ACTION, params);
@@ -43,6 +50,7 @@ public class JsHandler extends Handler {
 
   @Override
   public void handleMessage(Message msg) {
+    if (closed) return;
     switch (msg.what) {
       case HandlerWhat.INIT_SUCCESS: break;
       case HandlerWhat.INIT_FAILED:

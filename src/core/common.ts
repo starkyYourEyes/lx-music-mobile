@@ -1,3 +1,6 @@
+import { invalidateSourceRuntimes } from '@/core/sourceRuntime'
+import { playbackCoordinator } from '@/core/music/playbackSession'
+import { saveListeningTimeStatsNow } from '@/store/listeningTime/action'
 import { hideDesktopLyric } from './desktopLyric'
 import { exitApp as utilExitApp } from '@/utils/nativeModules/utils'
 import { destroy as destroyPlayer } from '@/plugins/player/utils'
@@ -55,10 +58,13 @@ export const exitApp = (reason: string) => {
   console.log('Handle Exit App, Reason: ' + reason)
   if (isDestroying) return
   isDestroying = true
+  playbackCoordinator.invalidate()
   void Promise.all([
     hideDesktopLyric(),
     hideDesktopLyricView(),
     shutdownPartyRoom(),
+    invalidateSourceRuntimes(),
+    saveListeningTimeStatsNow(),
   ]).finally(() => {
     void destroyPlayer().finally(() => {
       isDestroying = false

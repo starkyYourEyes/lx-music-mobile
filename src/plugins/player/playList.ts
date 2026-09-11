@@ -8,6 +8,8 @@ import type { PlayerResourceInput } from './utils'
 
 const list: LX.Player.Track[] = []
 let loadedMusicIdentity = ''
+let loadedPlaybackSessionId: string | undefined
+export const getLoadedPlaybackSessionId = () => loadedPlaybackSessionId
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(data:image\/|https?:\/\/.+|\/.+)/
@@ -52,7 +54,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInp
   const { url, headers } = normalizeResource(resource)
   if (url) {
     track.push({
-      id: `${mInfo.id}__//${Math.random()}__//${url}`,
+      id: `${mInfo.id}__//${Math.random()}__//audio`,
       url,
       title: mInfo.name || 'Unknow',
       artist: mInfo.singer || 'Unknow',
@@ -86,7 +88,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInp
 //   const artwork = isShowNotificationImage && mInfo.pic && httpRxp.test(mInfo.pic) ? mInfo.pic : undefined
 //   return url
 //     ? {
-//         id: `${mInfo.id}__//${Math.random()}__//${url}`,
+//         id: `${mInfo.id}__//${Math.random()}__//audio`,
 //         url,
 //         title: mInfo.name || 'Unknow',
 //         artist: mInfo.singer || 'Unknow',
@@ -114,17 +116,17 @@ export const isTempTrack = (trackId: string) => /\/\/default$/.test(trackId)
 
 
 export const getCurrentTrackId = async() => {
-  const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  return list[currentTrackIndex]?.id
+  return (await getCurrentTrack())?.id
 }
 export const getCurrentTrack = async() => {
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  return list[currentTrackIndex]
+  return currentTrackIndex == null ? undefined : await TrackPlayer.getTrack(currentTrackIndex) as LX.Player.Track
 }
 
 export const getLoadedMusicIdentity = () => loadedMusicIdentity
 export const resetLoadedMusicIdentity = () => {
   loadedMusicIdentity = ''
+  loadedPlaybackSessionId = undefined
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, lyric?: string, force = false) => {
@@ -147,50 +149,75 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 }
 
 const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
-  // console.log(tracks, time)
+  const current = () => typeof resource == 'string' || !resource.signal?.aborted
+  if (!current()) return
   const tracks = buildTracks(musicInfo, resource)
   const track = tracks[0]
   const musicIdentity = getMusicIdentity(musicInfo)
   // await updateMusicInfo(track)
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
+  if (!current()) return
   await TrackPlayer.add(tracks).then(() => list.push(...tracks))
-  const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
-  loadedMusicIdentity = musicIdentity
+  try {
+    const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+    if (!current()) return
+    // A skip can retain the previous playing state; pause before changing tracks.
+    await TrackPlayer.pause()
+    if (!current()) return
+    await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+    if (!current()) return
+    loadedMusicIdentity = musicIdentity
+    loadedPlaybackSessionId = typeof resource == 'string' ? undefined : resource.sessionId
 
-  if (currentTrackIndex == null) {
-    if (!isTempTrack(track.id as string)) {
-      if (time) await TrackPlayer.seekTo(time)
-      if (global.lx.restorePlayInfo) {
-        await TrackPlayer.pause()
-        // let startupAutoPlay = settingState.setting['player.startupAutoPlay']
-        global.lx.restorePlayInfo = null
+    if (currentTrackIndex == null) {
+      if (!isTempTrack(track.id as string)) {
+        if (time) await TrackPlayer.seekTo(time)
+        if (global.lx.restorePlayInfo) {
+          await TrackPlayer.pause()
+          // let startupAutoPlay = settingState.setting['player.startupAutoPlay']
+          global.lx.restorePlayInfo = null
 
-      // TODO startupAutoPlay
-      // if (startupAutoPlay) store.dispatch(playerAction.playMusic())
-      } else {
+          // TODO startupAutoPlay
+          // if (startupAutoPlay) store.dispatch(playerAction.playMusic())
+        } else {
+          if (!current()) return
+          await TrackPlayer.play()
+        }
+      }
+    } else {
+      await TrackPlayer.pause()
+      if (!isTempTrack(track.id as string)) {
+        await TrackPlayer.seekTo(time)
+        if (!current()) return
         await TrackPlayer.play()
       }
     }
-  } else {
-    await TrackPlayer.pause()
-    if (!isTempTrack(track.id as string)) {
-      await TrackPlayer.seekTo(time)
-      await TrackPlayer.play()
-    }
-  }
 
-  if (queue.length > 2) {
-    void TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i)).then(() => list.splice(0, list.length - 2))
+    if (queue.length > 2) {
+      await TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i))
+      list.splice(0, list.length - 2)
+    }
+  } finally {
+    if (!current()) {
+      const ids = new Set(tracks.map(item => item.id))
+      if (ids.has((await getCurrentTrack())?.id ?? '')) await TrackPlayer.pause()
+      const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+      const indices = queue.flatMap((item, index) => ids.has(item.id) ? [index] : [])
+      if (indices.length) await TrackPlayer.remove(indices)
+      for (let index = list.length - 1; index >= 0; index--) if (ids.has(list[index].id)) list.splice(index, 1)
+      if (loadedMusicIdentity == musicIdentity) resetLoadedMusicIdentity()
+    }
   }
 }
 let playPromise = Promise.resolve()
 let actionId = Math.random()
 export const playMusic = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
   const id = actionId = Math.random()
-  void playPromise.finally(() => {
+  playPromise = playPromise.catch(() => {}).then(async() => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, resource, time)
+    await handlePlayMusic(musicInfo, resource, time)
+  }).catch(() => {
+    if (id == actionId && (typeof resource == 'string' || !resource.signal?.aborted)) global.app_event.playerError()
   })
 }
 

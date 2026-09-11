@@ -1,25 +1,38 @@
 import { action, state } from '@/store/userApi'
-import { addUserApi, getUserApiScript, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiRepository } from '@/utils/data'
-import { destroy, loadScript } from '@/utils/nativeModules/userApi'
+import { addUserApi, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiRepository } from '@/utils/data'
+import { invalidateSourceRuntimes, loadPrimarySource } from '@/core/sourceRuntime'
 import { log as writeLog } from '@/utils/log'
 import settingState from '@/store/setting/state'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 import { resolveSyncedApiSource } from '@/core/userApiSync/helpers'
 import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
+import { playbackCoordinator } from '@/core/music/playbackSession'
 
 
 export const setUserApi = async(apiId: string) => {
   global.lx.qualityList = {}
+  global.lx.apis = {}
   setUserApiStatus(false, 'initing')
 
   const target = state.list.find(api => api.id === apiId)
   if (!target) throw new Error('api not found')
-  const script = await getUserApiScript(target.id)
-  loadScript({ ...target, script })
+  const result = await loadPrimarySource(target).catch(error => {
+    if (settingState.setting['common.apiSource'] == apiId) {
+      setUserApiStatus(false, '音源初始化失败')
+      if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](false)
+    }
+    throw error
+  })
+  if (settingState.setting['common.apiSource'] != apiId) return
+  global.lx.apis = result.apis
+  global.lx.qualityList = result.qualitys
+  setUserApiStatus(true, '')
+  if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](true)
+  global.state_event.apiSourceUpdated(apiId)
 }
 
 export const destroyUserApi = () => {
-  destroy()
+  void invalidateSourceRuntimes()
 }
 
 
@@ -37,6 +50,8 @@ export const importUserApi = async(script: string) => {
 }
 
 export const removeUserApi = async(ids: string[]) => {
+  playbackCoordinator.invalidate()
+  await invalidateSourceRuntimes(ids)
   const list = await removeUserApiFromStore(ids)
   action.setUserApiList(list)
 }
@@ -51,6 +66,8 @@ export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
 }
 
 const applyUpdatedUserApiList = async(list: LX.UserApi.UserApiInfo[]) => {
+  playbackCoordinator.invalidate()
+  await invalidateSourceRuntimes()
   action.setUserApiList(list)
   const activeApiId = settingState.setting['common.apiSource']
   const fallbackApiId = apiSourceInfo.find(api => !api.disabled)?.id ?? ''

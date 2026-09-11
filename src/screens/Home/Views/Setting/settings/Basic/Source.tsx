@@ -1,3 +1,4 @@
+import { updateSetting } from '@/core/common'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 
 import { Alert, View } from 'react-native'
@@ -72,6 +73,21 @@ export default memo(() => {
   const userApiListRaw = useUserApiList()
   const apiStatus = useStatus()
   const apiSourceSetting = useSettingValue('common.apiSource')
+  const fallbackIds = useSettingValue('player.fallbackSources')
+  const disabledFallbackIds = useSettingValue('player.disabledFallbackSources')
+  const orderedFallbacks = [...fallbackIds, ...userApiListRaw.map(item => item.id).filter(id => !fallbackIds.includes(id))].filter(id => id != apiSourceSetting && userApiListRaw.some(item => item.id == id))
+  const toggleFallback = (id: string) => {
+    if (!fallbackIds.includes(id)) updateSetting({ 'player.fallbackSources': [...fallbackIds, id], 'player.disabledFallbackSources': disabledFallbackIds.filter(item => item != id) })
+    else updateSetting({ 'player.disabledFallbackSources': disabledFallbackIds.includes(id) ? disabledFallbackIds.filter(item => item != id) : [...disabledFallbackIds, id] })
+  }
+  const moveFallback = (id: string, offset: number) => {
+    const next = [...orderedFallbacks]
+    const index = next.indexOf(id)
+    const target = index + offset
+    if (target < 0 || target >= next.length) return
+    ;[next[index], next[target]] = [next[target], next[index]]
+    updateSetting({ 'player.fallbackSources': next, 'player.disabledFallbackSources': [...new Set([...disabledFallbackIds, ...next.filter(item => !fallbackIds.includes(item))])] })
+  }
   const userApiList = useMemo(() => {
     const getApiStatus = () => {
       let status
@@ -184,6 +200,17 @@ export default memo(() => {
           ))
         }
       </View>
+      <Text size={14} style={{ paddingTop: 12 }}>备用音源（按顺序尝试）</Text>
+      <Text size={12} color={theme['c-500']}>主音源失败或返回无法播放的音频时，按下面顺序尝试已启用的音源。</Text>
+      {orderedFallbacks.map((id, index) => (
+        <View key={id} style={{ paddingVertical: 4 }}>
+          <CheckBox check={fallbackIds.includes(id) && !disabledFallbackIds.includes(id)} label={`${index + 1}. ${userApiListRaw.find(item => item.id == id)?.name ?? id}`} onChange={() => { toggleFallback(id) }} />
+          <View style={styles.btn}>
+            <Button disabled={index == 0} onPress={() => { moveFallback(id, -1) }}>上移</Button>
+            <Button disabled={index == orderedFallbacks.length - 1} onPress={() => { moveFallback(id, 1) }}>下移</Button>
+          </View>
+        </View>
+      ))}
       <View style={styles.btn}>
         <Button onPress={handleShow}>{t('setting_basic_source_user_api_btn')}</Button>
         <Button disabled={githubRunning || syncing} onPress={() => { void updateGitHub() }}>{t(githubRunning ? 'phase1_github_working' : 'phase1_github_update')}</Button>

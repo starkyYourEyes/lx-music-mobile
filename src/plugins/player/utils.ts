@@ -15,6 +15,10 @@ interface SetResourceOptions {
 }
 
 export interface PlayerResource {
+  quality?: LX.Quality | null
+  validated?: boolean
+  signal?: AbortSignal
+  sessionId?: string
   url: string
   headers?: Record<string, string>
 }

@@ -1,4 +1,5 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
+import Button from '../components/Button'
 import { View } from 'react-native'
 import Text from '@/components/common/Text'
 import Section from '../components/Section'
@@ -25,6 +26,7 @@ export default memo(() => {
   const t = useI18n()
   const theme = useTheme()
   const stats = useListeningTimeStats()
+  const [rankByCount, setRankByCount] = useState(true)
   const today = stats.daily[getLocalDateKey()] ?? 0
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = getDateByOffset(index - 6)
@@ -37,7 +39,7 @@ export default memo(() => {
   })
   const week = days.reduce((total, day) => total + day.seconds, 0)
   const maxDaySeconds = Math.max(1, ...days.map(day => day.seconds))
-  const topSongs = Object.values(stats.songs).sort((a, b) => b.seconds - a.seconds).slice(0, 8)
+  const topSongs = Object.values(stats.songs).filter(song => !rankByCount || song.playCount > 0).sort((a, b) => rankByCount ? b.playCount - a.playCount || b.seconds - a.seconds : b.seconds - a.seconds).slice(0, 100)
   const songCount = Object.keys(stats.songs).length
 
   return (
@@ -78,12 +80,14 @@ export default memo(() => {
         ))}
       </View>
       <View style={styles.songs}>
+        <Text size={12}>播放次数：{stats.totalPlayCount} · 从 {new Date(stats.countStartedAt).toLocaleDateString()} 开始记录</Text>
+        <Button onPress={() => { setRankByCount(!rankByCount) }}>{rankByCount ? '按次数 · 前 100 首（点击切换时长）' : '按时长 · 前 100 首（点击切换次数）'}</Button>
         <Text size={13} color={theme['c-font-label']} style={styles.songsTitle}>{t('listening_time_top_songs')}</Text>
         {topSongs.length
           ? topSongs.map(song => (
               <View key={`${song.source}:${song.id}`} style={styles.songRow}>
                 <Text style={styles.songName} numberOfLines={1}>{song.name}</Text>
-                <Text size={12} color={theme['c-font-label']}>{formatDuration(song.seconds)}</Text>
+                <Text size={12} color={theme['c-font-label']}>{rankByCount ? `${song.playCount} 次` : formatDuration(song.seconds)}</Text>
               </View>
           ))
           : <Text size={12} color={theme['c-font-label']} style={styles.empty}>{t('listening_time_empty')}</Text>}

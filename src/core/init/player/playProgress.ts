@@ -75,7 +75,6 @@ export default () => {
     updateTimeout = null
   }
   const startUpdateTimeout = () => {
-    if (!isScreenOn) return
     clearUpdateTimeout()
     updateTimeout = BackgroundTimer.setInterval(() => {
       getCurrentTime()
@@ -174,7 +173,7 @@ export default () => {
       if (playerState.isPlay) startUpdateTimeout()
     } else {
       listeningTimeTracker.allowLongGap()
-      clearUpdateTimeout()
+      if (playerState.isPlay) startUpdateTimeout()
     }
   }
 

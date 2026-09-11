@@ -54,7 +54,7 @@ public class PlatformCredentialTest extends Instrumentation {
       rejected.set(false);
       credentials.remove("qq_music", callback);
       check(!rejected.get() && !prefs.contains("qq_music"), "logout removes ciphertext");
-      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n");
+      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n" + Phase3Checks.run(getTargetContext()));
       finish(Activity.RESULT_OK, result);
     } catch (Throwable error) {
       result.putString("error", error.getClass().getSimpleName() + ": " + error.getMessage());

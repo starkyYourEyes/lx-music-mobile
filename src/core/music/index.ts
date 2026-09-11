@@ -22,7 +22,7 @@ import {
   getPicUrl as getWebDAVPicUrl,
   getLyricInfo as getWebDAVLyricInfo,
 } from './webdav'
-import type { WebDAVResource } from '@/core/webdav'
+import type { PlayerResourceInput } from '@/plugins/player/utils'
 
 
 export const getMusicUrl = async({
@@ -31,21 +31,23 @@ export const getMusicUrl = async({
   isRefresh = false,
   onToggleSource,
   allowToggleSource,
+  signal,
 }: {
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   isRefresh?: boolean
   quality?: LX.Quality
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
-}): Promise<string | WebDAVResource> => {
+  signal?: AbortSignal
+}): Promise<PlayerResourceInput> => {
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
   } else if (musicInfo.source == 'local') {
-    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource })
+    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
   } else if (musicInfo.source == 'webdav') {
     return getWebDAVMusicUrl({ musicInfo, isRefresh })
   } else {
-    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource })
+    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource, signal })
   }
 }
 

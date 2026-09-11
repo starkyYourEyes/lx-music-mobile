@@ -85,17 +85,21 @@ export const fetchData = (url, { timeout = 13_000, ...options }) => {
       return global.fetch(url, {
         ...options,
         signal: controller.signal,
-      }).then(resp => (options.binary ? resp.blob() : resp.text()).then(text => {
-        // console.log(options, headers, text)
-        return {
-          headers: resp.headers.map,
-          body: text,
-          statusCode: resp.status,
-          statusMessage: resp.statusText,
-          url: resp.url,
-          ok: resp.ok,
-        }
-      })).then(resp => {
+      }).then(resp => {
+        if (Number(resp.headers.get('content-length')) > 8 * 1024 * 1024) throw new Error('Source response exceeds 8 MiB')
+        return (options.binary ? resp.blob() : resp.text()).then(text => {
+          if ((typeof text == 'string' ? text.length : text.size) > 8 * 1024 * 1024) throw new Error('Source response exceeds 8 MiB')
+          // console.log(options, headers, text)
+          return {
+            headers: resp.headers.map,
+            body: text,
+            statusCode: resp.status,
+            statusMessage: resp.statusText,
+            url: resp.url,
+            ok: resp.ok,
+          }
+        })
+      }).then(resp => {
         if (options.binary) {
           return blobToBuffer(resp.body).then(buffer => {
             resp.body = buffer

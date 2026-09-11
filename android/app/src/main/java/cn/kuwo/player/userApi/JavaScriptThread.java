@@ -28,6 +28,15 @@ public class JavaScriptThread extends HandlerThread {
     this.handler = new Handler(getLooper()) {
       @Override
       public void handleMessage(@NonNull Message message) {
+        if (message.what == HandlerWhat.DESTROY) {
+          try { if (javaScriptExecutor != null) javaScriptExecutor.destroy(); }
+          finally {
+            javaScriptExecutor = null;
+            if (message.obj instanceof Runnable) ((Runnable) message.obj).run();
+            quitSafely();
+          }
+          return;
+        }
         if (javaScriptExecutor == null) {
           javaScriptExecutor = new QuickJS(reactContext, mainHandler);
           Log.d("UserApi [thread]", "javaScript executor created");

@@ -63,7 +63,9 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
         // }
       } else {
         void selectFile({
-          extTypes: options.filter,
+          // Android has no MIME mapping for LX backups. Keep the filename check
+          // below, but allow the system picker to expose these documents.
+          extTypes: options.filter?.some(ext => ext == 'slxmc' || ext == 'lxmc') ? undefined : options.filter,
           toPath: TEMP_FILE_PATH,
         }).then((file) => {
           // console.log(file)

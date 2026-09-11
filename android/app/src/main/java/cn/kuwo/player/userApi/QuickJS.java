@@ -26,6 +26,7 @@ public class QuickJS {
   private QuickJSContext jsContext = null;
   final Handler timeoutHandler = new Handler();
   private boolean inited = false;
+  private int pendingTimers = 0;
 
   public QuickJS(ReactApplicationContext context, Handler eventHandler) {
     this.reactContext = context;
@@ -123,9 +124,12 @@ public class QuickJS {
       }
     });
     jsContext.getGlobalObject().setProperty("__lx_native_call__set_timeout", args -> {
+      if (this.jsContext == null || this.pendingTimers >= 256) return null;
+      this.pendingTimers++;
       this.timeoutHandler.postDelayed(() -> {
-        callJS("__set_timeout__", args[0]);
-      }, (int) args[1]);
+        this.pendingTimers--;
+        if (this.jsContext != null) callJS("__set_timeout__", args[0]);
+      }, Math.max(0, Math.min(60000, (int) args[1])));
       return null;
     });
   }
@@ -135,6 +139,8 @@ public class QuickJS {
     QuickJSContext quickJSContext = this.jsContext;
     if (quickJSContext != null) quickJSContext.destroy();
     this.jsContext = QuickJSContext.create();
+    this.jsContext.setMemoryLimit(24 * 1024 * 1024);
+    this.jsContext.setMaxStackSize(512 * 1024);
     this.jsContext.setConsole(new Console(this.eventHandler));
     String preloadScript = getPreloadScript();
     if (preloadScript == null) return false;
@@ -152,7 +158,7 @@ public class QuickJS {
       inited = true;
     }
     message.obj = new Object[]{action, data};
-    Log.d("UserApi [script call]", "script call action: " + action + " data: " + data);
+    // Script responses and request URLs may contain secrets; never log them.
     this.eventHandler.sendMessage(message);
   }
 
@@ -214,7 +220,10 @@ public class QuickJS {
   }
 
   public void destroy () {
-    this.jsContext.destroy();
+    this.timeoutHandler.removeCallbacksAndMessages(null);
+    this.pendingTimers = 0;
+    if (this.jsContext != null) this.jsContext.destroy();
     this.jsContext = null;
+    this.inited = false;
   }
 }

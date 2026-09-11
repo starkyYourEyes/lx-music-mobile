@@ -1,11 +1,12 @@
+import { playbackCoordinator } from '@/core/music/playbackSession'
 import { NativeModules } from 'react-native'
 import { type CredentialStorage } from './session'
 import { randomHex, md5 } from './crypto'
 
 export const credentialStorage: CredentialStorage = {
   read: async provider => NativeModules.PlatformCredentials.read(provider),
-  write: async(provider, value) => NativeModules.PlatformCredentials.write(provider, value),
-  remove: async provider => NativeModules.PlatformCredentials.remove(provider),
+  write: async(provider, value) => { playbackCoordinator.invalidate(); await NativeModules.PlatformCredentials.write(provider, value) },
+  remove: async provider => { playbackCoordinator.invalidate(); await NativeModules.PlatformCredentials.remove(provider) },
 }
 
 let devicePromise: Promise<Record<string, string>> | null = null

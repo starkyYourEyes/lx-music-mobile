@@ -13,6 +13,8 @@ import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
 import { bootLog } from '@/utils/bootLog'
 import { cheatTip } from '@/utils/tools'
+import { initListeningTimeStats } from '@/store/listeningTime/action'
+import { initRecentPlayList } from '@/store/recentPlay/action'
 
 let isFirstPush = true
 const handlePushedHomeScreen = async() => {
@@ -49,6 +51,9 @@ export default async() => {
   setApiSource(setting['common.apiSource'])
   bootLog('Api inited.')
 
+  // Restoring the player can create a session; load its durable counters first.
+  await initListeningTimeStats()
+  await initRecentPlayList()
   registerPlaybackService()
   bootLog('Playback Service Registered.')
   await initPlayer(setting)

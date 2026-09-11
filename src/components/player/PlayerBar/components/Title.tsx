@@ -38,7 +38,8 @@ export default ({ isHome }: { isHome: boolean }) => {
   // console.log(playMusicInfo)
   return (
     <TouchableOpacity style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Text color="#000" numberOfLines={1}>{title}</Text>
+      <Text color="#000" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
+      {musicInfo.qualityVerified && musicInfo.quality ? <Text size={11} style={{ marginLeft: 4, flexShrink: 0 }}>{musicInfo.quality}</Text> : null}
     </TouchableOpacity>
   )
 }
@@ -65,6 +66,8 @@ export default ({ isHome }: { isHome: boolean }) => {
 
 const styles = createStyle({
   container: {
+    flexDirection: 'row',
+    alignItems: 'center',
     width: '100%',
     paddingHorizontal: 2,
     // paddingBottom: 4,

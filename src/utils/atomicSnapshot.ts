@@ -1,32 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
-import { getData, removeData, saveData } from '@/plugins/storage'
+import { getData, saveData } from '@/plugins/storage'
 
-// Write an unused generation first. A failed write never removes the committed snapshot.
+// SQLite commits the complete value atomically; the legacy generation pointer is
+// resolved by the one-time database migration before any reader is enabled.
 export const createAtomicSnapshot = <T>(key: string) => {
   let tail: Promise<unknown> = Promise.resolve()
   return {
-    async read(): Promise<T | null> {
-      const generation = await AsyncStorage.getItem(key)
-      if (!generation) return null
-      const value = await getData<T>(generation)
-      if (value == null) throw new Error(`Missing committed snapshot: ${key}`)
-      return value
-    },
+    async read(): Promise<T | null> { await tail; return getData<T>(key) },
     async write(value: T) {
-      const serialized = JSON.stringify(value)
-      const operation = tail.catch(() => {}).then(async() => {
-        const previous = await AsyncStorage.getItem(key)
-        const generation = `${key}:${Date.now()}:${Math.random().toString(36).slice(2)}`
-        try {
-          await saveData(generation, JSON.parse(serialized))
-          await AsyncStorage.setItem(key, generation)
-        } catch (error) {
-          await removeData(generation).catch(() => {})
-          throw error
-        }
-        if (previous) await removeData(previous).catch(() => {})
-      })
-      tail = operation
+      const copy: T = JSON.parse(JSON.stringify(value))
+      const operation = tail.catch(() => {}).then(async() => saveData(key, copy))
+      tail = operation.catch(() => {})
       await operation
     },
   }

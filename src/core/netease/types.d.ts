@@ -135,6 +135,7 @@ declare namespace LX {
     }
 
     interface ListeningTimeSongStat {
+      playCount: number
       id: string
       source: LX.Source
       name: string
@@ -143,6 +144,11 @@ declare namespace LX {
     }
 
     interface ListeningTimeStats {
+      schemaVersion: number
+      countStartedAt: number
+      totalPlayCount: number
+      dailyPlayCount: Record<string, number>
+      activeSession: { id: string, identity: string, accepted: boolean } | null
       totalSeconds: number
       daily: Record<string, number>
       songs: Record<string, ListeningTimeSongStat>
