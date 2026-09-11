@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
+import { PlatformPlaylistsEntry } from '../Recommend/components/PlatformHub'
 import settingState from '@/store/setting/state'
 import MusicList from './MusicList'
 import MyList from './MyList'
@@ -75,11 +77,11 @@ export default () => {
       {
         showDetail
           ? <MusicList onBack={() => { setShowDetail(false) }} />
-          : <MyList
+          : <View style={{ flex: 1 }}><PlatformPlaylistsEntry /><MyList
               alwaysVisible
               variant="overview"
               onSelectList={() => { setShowDetail(true) }}
-            />
+            /></View>
       }
     </DrawerLayoutFixed>
   )

@@ -109,8 +109,10 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "cn.kuwo.player"
+    testBuildType "release"
     defaultConfig {
         applicationId "cn.kuwo.player"
+        testInstrumentationRunner "cn.kuwo.player.platform.PlatformCredentialTest"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode

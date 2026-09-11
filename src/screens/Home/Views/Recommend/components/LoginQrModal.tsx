@@ -5,7 +5,7 @@ import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
-import { checkLoginQr, createLoginQr } from '@/core/netease'
+import { cancelLoginQr, checkLoginQr, createLoginQr } from '@/core/netease'
 import { setNeteaseAccountStatus } from '@/store/netease/action'
 import { createLoginQrRenderSpec, shouldContinueLoginQrPolling } from '@/core/netease/helpers'
 
@@ -22,7 +22,7 @@ const getErrorMessage = (err: unknown) => {
   return err instanceof Error ? err.message : String(err)
 }
 
-const QrCodeMatrix = memo(({ value }: { value: string }) => {
+export const QrCodeMatrix = memo(({ value }: { value: string }) => {
   const spec = useMemo(() => {
     try {
       return createLoginQrRenderSpec(value, { maxSize: qrSize, margin: 4 })
@@ -63,6 +63,9 @@ export default memo(({ visible, onClose }: Props) => {
   const [qr, setQr] = useState<LX.Netease.LoginQr | null>(null)
   const [message, setMessage] = useState('')
   const [qrImageError, setQrImageError] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
 
   useEffect(() => {
     if (visible) return
@@ -92,7 +95,7 @@ export default memo(({ visible, onClose }: Props) => {
               isLoggedIn: result.isLoggedIn,
               profile: result.profile,
             })
-            onClose()
+            closeRef.current()
             return
           }
           if (shouldContinueLoginQrPolling(result.code)) schedulePoll(key)
@@ -123,8 +126,9 @@ export default memo(({ visible, onClose }: Props) => {
     return () => {
       canceled = true
       clearTimer()
+      cancelLoginQr()
     }
-  }, [onClose, t, visible])
+  }, [t, visible, refreshKey])
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -140,6 +144,9 @@ export default memo(({ visible, onClose }: Props) => {
               </View>
 
               <Text size={12} color={theme['c-font-label']} style={styles.message}>{message}</Text>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => { setRefreshKey(value => value + 1) }}>
+                <Text size={13}>刷新二维码</Text>
+              </TouchableOpacity>
               <TouchableOpacity style={{ ...styles.closeBtn, borderColor: theme['c-border-background'] }} onPress={onClose}>
                 <Text size={13}>{t('close')}</Text>
               </TouchableOpacity>

@@ -21,8 +21,8 @@ export const initNeteaseAccount = async(force = false) => {
 }
 
 export const logoutNeteaseAccount = async() => {
-  await logout()
   setNeteaseAccountStatus({ ...emptyStatus })
+  await logout()
 }
 
 export default {

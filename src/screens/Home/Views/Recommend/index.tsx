@@ -17,6 +17,8 @@ import PlaylistRail from './components/PlaylistRail'
 import SongSection from './components/SongSection'
 import ChartRail from './components/ChartRail'
 import RecentPlay from '@/screens/RecentPlay'
+import { PlatformHub, PlatformSwitcher } from './components/PlatformHub'
+import { type Provider } from '@/core/platform'
 
 const SectionLoading = memo(({ title }: { title: string }) => {
   const theme = useTheme()
@@ -29,7 +31,7 @@ const SectionLoading = memo(({ title }: { title: string }) => {
   )
 })
 
-export default memo(() => {
+const NeteaseHome = memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const scrollRef = useRef<ScrollView>(null)
@@ -101,6 +103,11 @@ export default memo(() => {
         : <View style={styles.empty}><Text size={13} color={theme['c-font-label']}>{t('recommend_loading')}</Text></View>}
     </ScrollView>
   )
+})
+
+export default memo(() => {
+  const [provider, setProvider] = useState<Provider>('netease')
+  return <View style={{ flex: 1 }}><PlatformSwitcher value={provider} onChange={setProvider} />{provider == 'netease' ? <NeteaseHome /> : <PlatformHub key={provider} provider={provider} />}</View>
 })
 
 const styles = createStyle({

@@ -90,6 +90,7 @@ declare namespace LX {
     }
 
     interface MusicInfoMeta_tx extends MusicInfoMeta_online {
+      songType?: number
       strMediaMid: string // 歌曲strMediaMid
       id?: number // 歌曲songId
       albumMid?: string // 歌曲albumMid

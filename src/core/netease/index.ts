@@ -3,13 +3,14 @@ import { eapi, weapi } from '@/utils/musicSdk/wy/utils/crypto'
 import { getNeteaseAccountData, saveNeteaseAccountData } from '@/utils/data'
 import { formatPlayCount } from '@/utils'
 import settingState from '@/store/setting/state'
+import { getDeviceProfile } from '@/core/platform/credentials'
+import { sha256Hex } from '@/core/platform/crypto'
 import {
   NETEASE_PC_EAPI_USER_AGENT,
   createLoginQrCheckPayload,
   createLoginQrImage,
   createLoginQrKeyPayload,
   createLoginQrUrl,
-  createNeteasePcDeviceId,
   createNeteaseEapiCookie,
   createNeteaseEapiHeader,
   DAILY_RECOMMEND_CARD_ID,
@@ -30,9 +31,13 @@ type AnyObject = Record<string, any>
 type ResponseWithCookie<T> = T & { cookie?: string }
 
 const successCode = 200
+let accountGeneration = 0
+let accountWriteTail: Promise<unknown> = Promise.resolve()
+const loginQrGenerations = new Map<string, number>()
+export const getNeteaseAccountGeneration = () => accountGeneration
+export const cancelLoginQr = () => { accountGeneration++; loginQrGenerations.clear() }
 const playlistDetailLimit = 1000
 const playlistDetailPageLimit = 30
-const neteaseDeviceId = createNeteasePcDeviceId()
 const HOMEPAGE_BATCH_API = '/api/homepage/block/page'
 const PC_CUSTOMIZE_BATCH_API = '/api/pc/customize/block/page'
 const HOME_BLOCK_CODES = {
@@ -111,11 +116,23 @@ const createEmptyAccount = (): LX.Netease.NeteaseAccountData => ({
 })
 
 export const getAccountData = async() => {
+  await accountWriteTail
   return await getNeteaseAccountData() ?? createEmptyAccount()
 }
 
-export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null) => {
-  await saveNeteaseAccountData(data)
+export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null, expected = accountGeneration) => {
+  const task = accountWriteTail.then(async() => {
+    if (expected != accountGeneration) throw new Error('账号请求已取消')
+    const previous = await getNeteaseAccountData()
+    if (expected != accountGeneration) throw new Error('账号请求已取消')
+    await saveNeteaseAccountData(data)
+    if (expected != accountGeneration) {
+      await saveNeteaseAccountData(previous)
+      throw new Error('账号请求已取消')
+    }
+  })
+  accountWriteTail = task.catch(() => {})
+  await task
 }
 
 const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
@@ -159,8 +176,9 @@ const requestApi = async<T = AnyObject>(url: string, data: AnyObject = {}, cooki
 
 const requestEapi = async<T = AnyObject>(url: string, createData: (header: AnyObject) => AnyObject, cookie = ''): Promise<ResponseWithCookie<T>> => {
   const apiPath = url.startsWith('/api/') ? url : `/api/${url.replace(/^\/+/, '')}`
+  const device = await getDeviceProfile()
   const header = createNeteaseEapiHeader({
-    deviceId: neteaseDeviceId,
+    deviceId: sha256Hex(`${device.KUGOU_API_GUID}:netease`).slice(0, 52).toUpperCase(),
     cookie: cookieToObject(cookie),
   })
   const data = createData(header)
@@ -183,7 +201,7 @@ const assertOk = (body: AnyObject, message: string) => {
   if (body?.code != null && Number(body.code) != successCode) throw new Error(getResponseMessage(body, message))
 }
 
-export const refreshLoginStatus = async(cookie: string): Promise<LX.Netease.AccountStatus> => {
+export const refreshLoginStatus = async(cookie: string, expected = accountGeneration): Promise<LX.Netease.AccountStatus> => {
   if (!cookie) return { isLoggedIn: false, profile: null }
 
   const body = await requestWeapi<AnyObject>('/weapi/w/nuser/account/get', {}, cookie)
@@ -197,25 +215,34 @@ export const refreshLoginStatus = async(cookie: string): Promise<LX.Netease.Acco
     cookie: nextCookie,
     status,
     updatedAt: Date.now(),
-  })
+  }, expected)
   return status
 }
 
 export const getAccountStatus = async(): Promise<LX.Netease.AccountStatus> => {
+  const expected = accountGeneration
   const account = await getAccountData()
+  if (expected != accountGeneration) throw new Error('账号已改变')
   if (!account.cookie) return { isLoggedIn: false, profile: null }
 
   if (account.status.isLoggedIn && account.status.profile && Date.now() - account.updatedAt < 5 * 60 * 1000) {
     return account.status
   }
 
-  return refreshLoginStatus(account.cookie).catch(() => account.status)
+  return refreshLoginStatus(account.cookie, expected).catch(error => {
+    if (expected != accountGeneration) throw error
+    return account.status
+  })
 }
 
 export const createLoginQr = async(): Promise<LX.Netease.LoginQr> => {
+  cancelLoginQr()
+  const expected = accountGeneration
   const keyBody = await requestEapi<AnyObject>('/api/login/qrcode/unikey', createLoginQrKeyPayload)
+  if (expected != accountGeneration) throw new Error('登录已取消')
   const key = keyBody.data?.unikey ?? keyBody.unikey
   if (!key) throw new Error(getResponseMessage(keyBody, 'Failed to create login QR key'))
+  loginQrGenerations.set(String(key), expected)
   const qrurl = createLoginQrUrl(key)
 
   return {
@@ -226,7 +253,10 @@ export const createLoginQr = async(): Promise<LX.Netease.LoginQr> => {
 }
 
 export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck> => {
+  const expected = loginQrGenerations.get(key)
+  if (expected == null || expected != accountGeneration) throw new Error('登录已取消')
   const body = await requestEapi<AnyObject>('/api/login/qrcode/client/login', header => createLoginQrCheckPayload(key, header))
+  if (expected != accountGeneration) throw new Error('登录已取消')
   const code = Number(body.code ?? 0)
   const message = body.message ?? ''
   if (code != 803) {
@@ -239,7 +269,7 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
   }
 
   const cookie = normalizeCookie(body.cookie)
-  const status = await refreshLoginStatus(cookie)
+  const status = await refreshLoginStatus(cookie, expected)
   return {
     code,
     message,
@@ -249,11 +279,42 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
 }
 
 export const logout = async() => {
-  const account = await getAccountData()
-  if (account.cookie) {
+  cancelLoginQr()
+  const previous = getNeteaseAccountData()
+  // Queue clearing synchronously. A login started after logout must commit after this erase.
+  const clear = accountWriteTail.then(async() => { await saveNeteaseAccountData(createEmptyAccount()) })
+  accountWriteTail = clear.catch(() => {})
+  await clear
+  const account = await previous
+  if (account?.cookie) {
     await requestWeapi('/weapi/logout', {}, account.cookie).catch(() => null)
   }
-  await saveAccountData(createEmptyAccount())
+}
+
+export const getUserPlaylists = async(kinds: readonly LX.PlatformPlaylistKind[] = ['created', 'collected']): Promise<LX.PlatformPlaylistSummary[]> => {
+  const expected = accountGeneration
+  const account = await getAccountData()
+  const accountKey = String(account.status.profile?.userId ?? '')
+  if (!account.cookie || !accountKey) throw new Error('请先登录网易云音乐')
+  const result = new Map<string, LX.PlatformPlaylistSummary>()
+  const seen = new Set<string>()
+  for (let offset = 0; offset < 100000; offset += 100) {
+    const body = await requestWeapi('/weapi/user/playlist', { uid: accountKey, limit: 100, offset, includeVideo: true }, account.cookie)
+    if (expected != accountGeneration) throw new Error('账号已改变')
+    assertOk(body, '网易云歌单读取失败')
+    if (!Array.isArray(body.playlist)) throw new Error('网易云歌单响应无效')
+    const before = seen.size
+    for (const row of body.playlist) {
+      const id = String(row.id ?? '')
+      if (!id) throw new Error('网易云歌单缺少标识')
+      seen.add(id)
+      const kind = String(row.creator?.userId) == accountKey ? 'created' : 'collected'
+      if (kinds.includes(kind)) result.set(`${kind}:${id}`, { provider: 'netease', accountKey, kind, id, sourceListId: id, name: String(row.name ?? ''), coverUrl: String(row.coverImgUrl ?? '') })
+    }
+    if (!body.more) return [...result.values()]
+    if (before == seen.size) throw new Error('网易云歌单分页未完整返回，已保留上次内容')
+  }
+  throw new Error('网易云歌单分页超过上限')
 }
 
 const getCookie = async(required = false) => {
