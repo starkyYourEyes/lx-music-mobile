@@ -9,12 +9,14 @@ import { LIST_IDS } from '@/config/constant'
 import { addListMusics, setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
 import settingState from '@/store/setting/state'
+import { useI18n } from '@/lang'
 
 interface Props {
   id: string
   title: string
   list: LX.Music.MusicInfo[]
   onRefresh?: () => void
+  onViewAll?: () => void
 }
 
 const SongItem = memo(({ item, index, listId, list }: {
@@ -48,9 +50,10 @@ const SongItem = memo(({ item, index, listId, list }: {
   )
 })
 
-export default memo(({ id, title, list, onRefresh }: Props) => {
+export default memo(({ id, title, list, onRefresh, onViewAll }: Props) => {
   const theme = useTheme()
-  if (!list.length) return null
+  const t = useI18n()
+  if (!list.length && !onViewAll) return null
   const listId = `recommend_${id}`
   const playAll = async() => {
     await setTempList(listId, list)
@@ -62,6 +65,7 @@ export default memo(({ id, title, list, onRefresh }: Props) => {
       <View style={styles.header}>
         <Text size={16} style={styles.title}>{title}</Text>
         <View style={styles.actions}>
+          {onViewAll ? <TouchableOpacity onPress={onViewAll} style={{ minHeight: 44, justifyContent: 'center' }}><Text size={12} color={theme['c-font-label']}>{t('phase1_view_all')}</Text></TouchableOpacity> : null}
           {onRefresh
             ? <TouchableOpacity style={styles.headerBtn} onPress={onRefresh}>
                 <Icon name="available_updates" size={15} color={theme['c-font-label']} />

@@ -1,4 +1,5 @@
 const DESKTOP_REMOTE_SOURCE = 'desktop'
+const { canonicalizeRemote } = require('./remote')
 const MAX_USER_API_SCRIPT_LENGTH = 10 * 1024 * 1024
 
 const sanitizeIdPart = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -28,6 +29,7 @@ const normalizeSyncApiInfo = (api, existingApi, usedIds = new Set()) => {
     allowShowUpdateAlert: api.allowShowUpdateAlert ?? true,
     remoteId: api.id,
     remoteSource: DESKTOP_REMOTE_SOURCE,
+    ...(api.remote == null && existingApi?.remote == null ? {} : { remote: canonicalizeRemote(api.remote ?? existingApi?.remote) }),
   }
 }
 
@@ -39,6 +41,7 @@ const normalizeApiInfoForSync = (api, script) => ({
   homepage: api.homepage ?? '',
   version: api.version ?? '',
   allowShowUpdateAlert: api.allowShowUpdateAlert ?? true,
+  ...(api.remote == null ? {} : { remote: canonicalizeRemote(api.remote) }),
   scriptEncoding: 'plain',
   script,
 })
@@ -50,6 +53,7 @@ const validateUserApiSyncData = data => {
   const apiIds = new Set()
   for (const api of data.apis) {
     if (!api || typeof api != 'object') throw new Error('Invalid userApi sync data')
+    try { canonicalizeRemote(api.remote) } catch (error) { throw new Error(`${api.id}: ${error.message}`) }
     if (api.scriptEncoding != 'plain') throw new Error('Only plain userApi sync scripts are supported')
     if (typeof api.id != 'string' || !api.id) throw new Error('Invalid userApi id')
     if (apiIds.has(api.id)) throw new Error('Duplicate userApi id')
@@ -132,6 +136,7 @@ const getUserApiSyncComparableData = data => {
       homepage: api.homepage ?? '',
       version: api.version ?? '',
       allowShowUpdateAlert: api.allowShowUpdateAlert,
+      ...(api.remote == null ? {} : { remote: canonicalizeRemote(api.remote) }),
       scriptEncoding: api.scriptEncoding,
       script: api.script,
     })),

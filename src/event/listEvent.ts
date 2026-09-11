@@ -21,6 +21,7 @@ import { LIST_IDS } from '@/config/constant'
 import { setActiveList, setUserList } from '@/core/list'
 import listState from '@/store/list/state'
 import { likeMusic } from '@/core/netease'
+import { removeListProfiles } from '@/core/listProfile'
 
 const updateUserList = async(userLists: LX.List.UserListInfo[]) => {
   await saveUserList(userLists)
@@ -90,6 +91,7 @@ export class ListEvent extends Event {
     const allListIds = [LIST_IDS.DEFAULT, LIST_IDS.LOVE, ...userLists.map(l => l.id)]
     if (changedIds.includes(LIST_IDS.TEMP)) allListIds.push(LIST_IDS.TEMP)
     await saveListMusics([...allListIds.map(id => ({ id, musics: allMusicList.get(id) as LX.List.ListMusics }))])
+    await removeListProfiles(oldIds.filter(id => !userLists.some(list => list.id == id)), isRemote)
 
     global.app_event.myListMusicUpdate(changedIds)
     this.emit('list_data_overwrite', listData, isRemote)
@@ -122,6 +124,7 @@ export class ListEvent extends Event {
     const changedIds = userListsRemove(ids)
     await updateUserList(userLists)
     await removeListMusics(ids)
+    await removeListProfiles(ids, isRemote)
     this.emit('list_remove', ids, isRemote)
     global.app_event.myListMusicUpdate(changedIds)
 

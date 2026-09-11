@@ -200,6 +200,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
   client.remoteQueueDislike = message2read.createQueueRemote('dislike')
   client.remoteQueueParty = message2read.createQueueRemote('party')
   client.remoteQueueUserApi = message2read.createQueueRemote('userApi')
+  client.remoteQueueListProfile = message2read.createQueueRemote('listProfile')
 
   client.addEventListener('message', ({ data }) => {
     if (data == 'ping') return
@@ -238,6 +239,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
       dislike: false,
       party: false,
       userApi: false,
+      listProfile: false,
     }
     disconnected = false
     sendSyncStatus({

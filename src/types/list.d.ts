@@ -1,5 +1,12 @@
 declare namespace LX {
   namespace List {
+    type UserListGroup = 'mine' | 'external'
+    interface UserListProfile {
+      description?: string
+      coverUrl?: string
+      createdAt?: number
+      group?: UserListGroup
+    }
     interface UserListInfo {
       id: string
       name: string
@@ -136,6 +143,7 @@ declare namespace LX {
     }
     interface UserListInfoFull extends UserListInfo {
       list: LX.Music.MusicInfo[]
+      profile?: UserListProfile
     }
     interface MyTempListInfoFull extends MyTempListInfo {
       list: LX.Music.MusicInfo[]

@@ -17,6 +17,10 @@ import { type I18n } from '@/lang'
 // }
 
 export class StateEvent extends Event {
+  playQueueUpdated() {
+    this.emit('playQueueUpdated')
+  }
+
   configUpdated(keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) {
     this.emit('configUpdated', keys, setting)
   }

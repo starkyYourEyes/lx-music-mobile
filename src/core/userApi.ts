@@ -1,10 +1,11 @@
 import { action, state } from '@/store/userApi'
-import { addUserApi, getUserApiScript, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore } from '@/utils/data'
+import { addUserApi, getUserApiScript, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiRepository } from '@/utils/data'
 import { destroy, loadScript } from '@/utils/nativeModules/userApi'
 import { log as writeLog } from '@/utils/log'
 import settingState from '@/store/setting/state'
 import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 import { resolveSyncedApiSource } from '@/core/userApiSync/helpers'
+import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
 
 
 export const setUserApi = async(apiId: string) => {
@@ -46,6 +47,10 @@ export const getUserApiSyncData = async() => {
 
 export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
   const list = await overwriteDesktopUserApis(data)
+  await applyUpdatedUserApiList(list)
+}
+
+const applyUpdatedUserApiList = async(list: LX.UserApi.UserApiInfo[]) => {
   action.setUserApiList(list)
   const activeApiId = settingState.setting['common.apiSource']
   const fallbackApiId = apiSourceInfo.find(api => !api.disabled)?.id ?? ''
@@ -56,6 +61,24 @@ export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
     return
   }
   await setUserApi(nextApiId)
+}
+
+let githubUpdate: Promise<{ count: number, skipped: string[], version: string }> | null = null
+export const updateGitHubUserApis = async() => {
+  githubUpdate ??= (async() => {
+    const client = createGitHubClient()
+    const snapshot = await client.getSnapshot()
+    const items = await client.downloadSnapshot(snapshot)
+    let skipped: string[] = []
+    const list = await userApiRepository.mutate(existing => {
+      const result = buildGitHubReplacement(existing, items)
+      skipped = result.skipped
+      return result
+    })
+    await applyUpdatedUserApiList(list)
+    return { count: items.length - skipped.length, skipped, version: snapshot.version }
+  })().finally(() => { githubUpdate = null })
+  return githubUpdate
 }
 
 export const setUserApiAllowShowUpdateAlert = async(id: string, enable: boolean) => {

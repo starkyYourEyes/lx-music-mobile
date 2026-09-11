@@ -7,6 +7,7 @@ import ListImportExport, { type ListImportExportType } from './ListImportExport'
 import { handleRefreshWebDAV, handleRemove, handleSync } from './listAction'
 import ListMusicSort, { type ListMusicSortType } from './ListMusicSort'
 import DuplicateMusic, { type DuplicateMusicType } from './DuplicateMusic'
+import ListProfileEdit, { type ListProfileEditType } from './ListProfileEdit'
 
 interface Props {
   alwaysVisible?: boolean
@@ -21,6 +22,7 @@ export default ({ alwaysVisible = false, variant = 'drawer', onSelectList }: Pro
   const listMusicSortRef = useRef<ListMusicSortType>(null)
   const duplicateMusicRef = useRef<DuplicateMusicType>(null)
   const listImportExportRef = useRef<ListImportExportType>(null)
+  const profileRef = useRef<ListProfileEditType>(null)
 
   useEffect(() => {
     let isInited = false
@@ -48,6 +50,7 @@ export default ({ alwaysVisible = false, variant = 'drawer', onSelectList }: Pro
             onSelectList={onSelectList}
           />
           <ListNameEdit ref={listNameEditRef} />
+          <ListProfileEdit ref={profileRef} />
           <ListMusicSort ref={listMusicSortRef} />
           <DuplicateMusic ref={duplicateMusicRef} />
           <ListImportExport ref={listImportExportRef} />
@@ -55,6 +58,7 @@ export default ({ alwaysVisible = false, variant = 'drawer', onSelectList }: Pro
             ref={listMenuRef}
             onNew={index => listNameEditRef.current?.showCreate(index)}
             onRename={info => listNameEditRef.current?.show(info)}
+            onProfile={info => profileRef.current?.show(info)}
             onSort={info => listMusicSortRef.current?.show(info)}
             onDuplicateMusic={info => duplicateMusicRef.current?.show(info)}
             onImport={(info, position) => listImportExportRef.current?.import(info, position)}

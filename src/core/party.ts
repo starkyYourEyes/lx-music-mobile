@@ -83,6 +83,7 @@ const getQueueCurrentIndex = (
 ) => {
   const identity = createMusicIdentity(musicInfo)
   if (!room || !identity || !room.playback.queue.length) return -1
+  if (createMusicIdentity(room.playback.queue[room.playback.currentIndex]?.musicInfo) == identity) return room.playback.currentIndex
   return room.playback.queue.findIndex(item => createMusicIdentity(item.musicInfo) === identity)
 }
 
@@ -346,6 +347,27 @@ export const leavePartyRoom = async() => {
 }
 
 export const getPartyQueue = (room = partyState.room) => room?.playback.queue ?? []
+
+export const playPartyQueueItem = async(roomId: string, entryId: string) => {
+  const room = partyState.room
+  const remote = getRemote()
+  if (!room || room.roomId != roomId || !remote) throw new Error(global.i18n.t('phase1_queue_changed'))
+  if (!canControlPartyPlayback(room)) throw new Error(global.i18n.t('phase1_queue_no_control'))
+  const currentIndex = room.playback.queue.findIndex(entry => entry.id == entryId)
+  if (currentIndex < 0) throw new Error(global.i18n.t('phase1_queue_changed'))
+  const updated = await remote.party_playback_update({
+    currentMusic: room.playback.queue[currentIndex].musicInfo,
+    currentIndex,
+    playing: true,
+    progress: 0,
+    progressAt: Date.now(),
+    duration: null,
+    rate: settingState.setting['player.playbackRate'],
+  })
+  if (partyState.room?.roomId != roomId) return
+  updateRoom(updated)
+  await applyRemotePlayback(updated)
+}
 
 export const appendPartyQueue = async(queue: LX.Party.QueueItemInput[]) => {
   const remote = getRemote()

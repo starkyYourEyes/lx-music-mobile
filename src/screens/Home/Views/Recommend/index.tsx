@@ -16,6 +16,7 @@ import SpecialCards from './components/SpecialCards'
 import PlaylistRail from './components/PlaylistRail'
 import SongSection from './components/SongSection'
 import ChartRail from './components/ChartRail'
+import RecentPlay from '@/screens/RecentPlay'
 
 const SectionLoading = memo(({ title }: { title: string }) => {
   const theme = useTheme()
@@ -36,6 +37,7 @@ export default memo(() => {
   const recentPlayList = useRecentPlayList()
   const home = recommendState.homeRecommendation
   const [specialRefreshKey, setSpecialRefreshKey] = useState(0)
+  const [recentVisible, setRecentVisible] = useState(false)
   const sectionOrder = useSettingValue('recommend.homeSectionOrder')
   const normalizedOrder = useMemo(() => normalizeRecommendHomeSectionOrder(sectionOrder) as LX.RecommendHomeSectionId[], [sectionOrder])
 
@@ -92,7 +94,8 @@ export default memo(() => {
     >
       <AccountHeader />
       <SpecialCards recommendPlaylists={home?.recommendPlaylists ?? []} refreshKey={specialRefreshKey} />
-      <SongSection id="recent_play" title={t('recent_play')} list={recentPlayList} />
+      <SongSection id="recent_play" title={t('recent_play')} list={recentPlayList} onViewAll={() => { setRecentVisible(true) }} />
+      {recentVisible ? <RecentPlay visible={recentVisible} onClose={() => { setRecentVisible(false) }} /> : null}
       {home
         ? normalizedOrder.map(renderSection)
         : <View style={styles.empty}><Text size={13} color={theme['c-font-label']}>{t('recommend_loading')}</Text></View>}

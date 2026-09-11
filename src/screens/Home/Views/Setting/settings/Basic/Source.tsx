@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 
-import { View } from 'react-native'
+import { Alert, View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
 import CheckBox from '@/components/common/CheckBox'
@@ -15,6 +15,7 @@ import UserApiEditModal, { type UserApiEditModalType } from './UserApiEditModal'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import { pullUserApiFromServer, pushUserApiToServer } from '@/core/userApiSync'
+import { updateGitHubUserApis } from '@/core/userApi'
 // import { importUserApi, removeUserApi } from '@/core/userApi'
 
 const apiSourceList = apiSourceInfo.map(api => ({
@@ -59,6 +60,7 @@ export default memo(() => {
   const theme = useTheme()
   const [syncMode, setSyncMode] = useState<LX.Sync.UserApi.SyncMode>('merge')
   const [syncing, setSyncing] = useState(false)
+  const [githubRunning, setGithubRunning] = useState(false)
   const list = useMemo(() => apiSourceList.map(s => ({
     // @ts-expect-error
     name: t(`setting_basic_source_${s.id}`) || s.name,
@@ -83,6 +85,7 @@ export default memo(() => {
       const statusLabel = api.id == apiSourceSetting ? `[${getApiStatus()}]` : ''
       return {
         id: api.id,
+        group: api.remote ? `${api.remote.version} / ${api.remote.group}` : t('phase1_github_local'),
         name: api.name,
         label: `${api.name}${statusLabel}`,
         desc: [/^\d/.test(api.version) ? `v${api.version}` : api.version].filter(Boolean).join(', '),
@@ -93,6 +96,23 @@ export default memo(() => {
       }
     })
   }, [userApiListRaw, apiStatus, apiSourceSetting, t])
+
+  const sourceGroups = useMemo(() => {
+    const groups = new Map<string, typeof userApiList>()
+    for (const api of userApiList) {
+      if (!groups.has(api.group)) groups.set(api.group, [])
+      groups.get(api.group)!.push(api)
+    }
+    return [...groups]
+  }, [userApiList])
+  const updateGitHub = async() => {
+    if (githubRunning) return
+    setGithubRunning(true)
+    try {
+      const result = await updateGitHubUserApis()
+      Alert.alert(result.version, [t('phase1_github_success', { count: result.count, skipped: result.skipped.length }), ...result.skipped].join('\n'))
+    } catch (error: any) { Alert.alert(t('phase1_github_update'), String(error.message ?? error)) } finally { setGithubRunning(false) }
+  }
 
   const modalRef = useRef<UserApiEditModalType>(null)
   const handleShow = () => {
@@ -144,11 +164,17 @@ export default memo(() => {
           list.map(({ id, name }) => <Item name={name} id={id} key={id} change={setApiSourceId} />)
         }
         {
-          userApiList.map(({ id, name, desc, statusLabel }) => <Item name={name} desc={desc} statusLabel={statusLabel} id={id} key={id} change={setApiSourceId} />)
+          sourceGroups.map(([group, apis]) => (
+            <View key={group}>
+              <Text size={13} color={theme['c-500']} style={{ paddingVertical: 8 }}>{group}</Text>
+              {apis.map(({ id, name, desc, statusLabel }) => <Item name={name} desc={desc} statusLabel={statusLabel} id={id} key={id} change={setApiSourceId} />)}
+            </View>
+          ))
         }
       </View>
       <View style={styles.btn}>
         <Button onPress={handleShow}>{t('setting_basic_source_user_api_btn')}</Button>
+        <Button disabled={githubRunning || syncing} onPress={() => { void updateGitHub() }}>{t(githubRunning ? 'phase1_github_working' : 'phase1_github_update')}</Button>
       </View>
       <View style={styles.sync}>
         <Text style={styles.syncTitle} size={13} color={theme['c-500']}>{t('setting_basic_source_sync_mode')}</Text>
@@ -157,8 +183,8 @@ export default memo(() => {
           <CheckBox marginBottom={5} check={syncMode == 'overwrite'} label={t('setting_basic_source_sync_mode_overwrite')} onChange={() => { handleSetSyncMode('overwrite') }} need />
         </View>
         <View style={styles.btn}>
-          <Button disabled={syncing} onPress={handlePull}>{syncing ? t('setting_basic_source_sync_running') : t('setting_basic_source_sync_pull_btn')}</Button>
-          <Button disabled={syncing} onPress={handlePush}>{t('setting_basic_source_sync_push_btn')}</Button>
+          <Button disabled={syncing || githubRunning} onPress={handlePull}>{syncing ? t('setting_basic_source_sync_running') : t('setting_basic_source_sync_pull_btn')}</Button>
+          <Button disabled={syncing || githubRunning} onPress={handlePush}>{t('setting_basic_source_sync_push_btn')}</Button>
         </View>
       </View>
       <UserApiEditModal ref={modalRef} />

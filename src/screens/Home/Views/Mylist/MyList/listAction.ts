@@ -1,9 +1,10 @@
 import { addListMusics, getListMusics, refreshWebDAVList, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
-import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
+import { confirmDialog, handleSaveFile, toast } from '@/utils/tools'
 import syncSourceList from '@/core/syncSourceList'
 import { log } from '@/utils/log'
-import { filterFileName, filterMusicList, formatPlayTime2, toNewMusicInfo } from '@/utils'
-import { handleImportListPart } from '@/screens/Home/Views/Setting/settings/Backup/actions'
+import { filterFileName, formatPlayTime2 } from '@/utils'
+import { importPlaylistFile } from '@/screens/Home/Views/Setting/settings/Backup/actions'
+import { getListProfiles } from '@/core/listProfile'
 import { readMetadata, scanAudioFiles, type MusicMetadataFull } from '@/utils/localMediaMetadata'
 import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
@@ -19,38 +20,11 @@ export const handleRemove = (listInfo: LX.List.UserListInfo) => {
   })
 }
 
-const readListData = async(path: string) => {
-  let configData: any
-  try {
-    configData = await handleReadFile(path)
-  } catch (error: any) {
-    log.error(error.stack)
-    throw error
-  }
-  let listData: LX.ConfigFile.MyListInfoPart['data']
-  switch (configData.type) {
-    case 'playListPart':
-      listData = configData.data
-      listData.list = filterMusicList(listData.list.map(m => toNewMusicInfo(m)))
-      break
-    case 'playListPart_v2':
-      listData = configData.data
-      break
-    default:
-      showImportTip(configData.type as string)
-      return null
-  }
-  return listData
-}
-
 export const handleImport = (path: string, position: number) => {
   toast(global.i18n.t('setting_backup_part_import_list_tip_unzip'))
-  void readListData(path).then(async listData => {
-    if (listData == null) return
-    void handleImportListPart(listData, position)
-  }).catch((err) => {
+  void importPlaylistFile(path, position).catch((err) => {
     log.error(err)
-    toast(global.i18n.t('setting_backup_part_import_list_tip_error'))
+    toast(`${global.i18n.t('setting_backup_part_import_list_tip_error')}: ${String(err.message)}`, 'long')
   })
 }
 
@@ -60,13 +34,11 @@ const exportList = async(listInfo: LX.List.MyListInfo, path: string) => {
     data: {
       ...listInfo,
       list: await getListMusics(listInfo.id),
+      profile: (await getListProfiles())[listInfo.id],
+      group: (await getListProfiles())[listInfo.id]?.group,
     },
   }))
-  try {
-    await handleSaveFile(`${path}/lx_list_part_${filterFileName(listInfo.name)}.lxmc`, data)
-  } catch (error: any) {
-    log.error(error.stack)
-  }
+  await handleSaveFile(`${path}/lx_list_part_${filterFileName(listInfo.name)}.slxmc`, data)
 }
 export const handleExport = (listInfo: LX.List.MyListInfo, path: string) => {
   toast(global.i18n.t('setting_backup_part_export_list_tip_zip'))

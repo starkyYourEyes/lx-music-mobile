@@ -36,6 +36,7 @@
           <category android:name="android.intent.category.DEFAULT" />
           <category android:name="android.intent.category.BROWSABLE" />
           <data android:scheme="lxmusic" android:host="*" />
+          <data android:scheme="starkylx" android:host="*" />
         </intent-filter>
         <intent-filter android:priority="80">
           <action android:name="android.intent.action.VIEW" />
@@ -88,6 +89,10 @@
           <data android:pathPattern=".*\\..*\\.lxmc" />
           <data android:pathPattern=".*\\..*\\..*\\.lxmc" />
           <data android:pathSuffix=".lxmc" tools:targetApi="s" />
+          <data android:pathPattern=".*\\.slxmc" />
+          <data android:pathPattern=".*\\..*\\.slxmc" />
+          <data android:pathPattern=".*\\..*\\..*\\.slxmc" />
+          <data android:pathSuffix=".slxmc" tools:targetApi="s" />
         </intent-filter>
       </activity>
 

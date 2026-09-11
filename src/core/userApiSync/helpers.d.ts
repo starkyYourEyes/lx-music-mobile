@@ -40,6 +40,7 @@ export function getUserApiSyncComparableData(data: LX.Sync.UserApi.Data): {
     allowShowUpdateAlert?: boolean
     scriptEncoding: 'plain'
     script: string
+    remote?: LX.UserApi.GitHubRemote
   }>
 }
 

@@ -21,6 +21,7 @@ const menuItemWidth = scaleSizeW(110)
 export interface ListMenuProps {
   onNew: (position: number) => void
   onRename: (listInfo: LX.List.UserListInfo) => void
+  onProfile: (listInfo: LX.List.UserListInfo) => void
   onSort: (listInfo: LX.List.MyListInfo) => void
   onDuplicateMusic: (listInfo: LX.List.MyListInfo) => void
   onImport: (listInfo: LX.List.MyListInfo, index: number) => void
@@ -41,6 +42,7 @@ export type {
 export default forwardRef<ListMenuType, ListMenuProps>(({
   onNew,
   onRename,
+  onProfile,
   onSort,
   onDuplicateMusic,
   onImport,
@@ -97,6 +99,7 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     setMenus([
       { action: 'new', label: t('list_create') },
       { action: 'rename', disabled: !rename, label: t('list_rename') },
+      { action: 'profile', disabled: !rename, label: t('phase1_profile_edit') },
       { action: 'sort', disabled: isWebDAVList, label: t('list_sort') },
       { action: 'duplicateMusic', disabled: isWebDAVList, label: t('lists__duplicate') },
       { action: 'local_file', disabled: !local_file, label: t('list_select_local_file') },
@@ -117,6 +120,9 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
         break
       case 'rename':
         onRename(selectInfo.listInfo as LX.List.UserListInfo)
+        break
+      case 'profile':
+        onProfile(selectInfo.listInfo as LX.List.UserListInfo)
         break
       case 'sort':
         onSort(selectInfo.listInfo)

@@ -6,7 +6,9 @@ import Image from '@/components/common/Image'
 
 import { useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching, useMyList } from '@/store/list/hook'
-import { createStyle } from '@/utils/tools'
+import { createStyle, toast } from '@/utils/tools'
+import { useListProfiles, setGroupCollapsed } from '@/core/listProfile'
+import { resolveGroup } from '@/core/listProfile/helpers'
 import { LIST_IDS, LIST_SCROLL_POSITION_KEY } from '@/config/constant'
 import { getListPosition, saveListPosition } from '@/utils/data'
 import { getListMusics, setActiveList } from '@/core/list'
@@ -16,19 +18,21 @@ import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 import Loading from '@/components/common/Loading'
 import { BorderRadius } from '@/theme'
 
-type FlatListType = FlatListProps<LX.List.MyListInfo>
+interface GroupRow { id: string, group: LX.List.UserListGroup, count: number }
+type FlatListType = FlatListProps<LX.List.MyListInfo | GroupRow>
 type ListVariant = 'drawer' | 'overview'
 
 const DRAWER_ITEM_HEIGHT = scaleSizeH(40)
 const OVERVIEW_ITEM_HEIGHT = scaleSizeH(82)
 const COVER_SIZE = scaleSizeW(58)
 
-const ListItem = memo(({ item, index, activeId, variant, onPress, onShowMenu }: {
+const ListItem = memo(({ item, index, activeId, variant, profile, onPress, onShowMenu }: {
   onPress: (item: LX.List.MyListInfo) => void
   index: number
   activeId: string
   item: LX.List.MyListInfo
   variant: ListVariant
+  profile?: LX.List.UserListProfile
   onShowMenu: (item: LX.List.MyListInfo, index: number, position: { x: number, y: number, w: number, h: number }) => void
 }) => {
   const theme = useTheme()
@@ -78,13 +82,13 @@ const ListItem = memo(({ item, index, activeId, variant, onPress, onShowMenu }: 
     ? (
         <View style={{ ...styles.overviewItem, height: OVERVIEW_ITEM_HEIGHT, backgroundColor: active ? theme['c-primary-background'] : 'transparent' }}>
           <TouchableOpacity style={styles.overviewMain} onPress={handlePress}>
-            <Image style={styles.cover} url={summary.picUrl} />
+            <Image style={styles.cover} url={profile?.coverUrl ? profile.coverUrl : summary.picUrl} />
             <View style={styles.overviewInfo}>
               <Text numberOfLines={1} size={16} color={active ? theme['c-primary-font'] : theme['c-font']}>{item.name}</Text>
               <View style={styles.overviewMeta}>
                 { fetching ? <Loading color={active ? theme['c-primary-font'] : theme['c-font']} style={styles.overviewLoading} /> : null }
                 <Text numberOfLines={1} size={12} color={theme['c-font-label']}>
-                  {global.i18n.t('nav_songlist')} - {summary.count}
+                  {profile?.description ? profile.description : `${global.i18n.t('nav_songlist')} - ${summary.count}`}
                 </Text>
               </View>
             </View>
@@ -114,6 +118,7 @@ const ListItem = memo(({ item, index, activeId, variant, onPress, onShowMenu }: 
   return !!(prevProps.item === nextProps.item &&
     prevProps.index === nextProps.index &&
     prevProps.variant === nextProps.variant &&
+    prevProps.profile === nextProps.profile &&
     prevProps.item.name == nextProps.item.name &&
     prevProps.activeId != nextProps.item.id &&
     nextProps.activeId != nextProps.item.id
@@ -128,7 +133,18 @@ export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
 }) => {
   const flatListRef = useRef<FlatList>(null)
   const allList = useMyList()
-  const visibleList = useMemo(() => allList.filter(item => item.id != LIST_IDS.DEFAULT), [allList])
+  const { profiles, collapsed } = useListProfiles()
+  const visibleList = useMemo(() => {
+    const rows: Array<LX.List.MyListInfo | GroupRow> = allList.filter(item => item.id == LIST_IDS.LOVE || item.id == LIST_IDS.WEBDAV)
+    const builtInIds: string[] = [LIST_IDS.DEFAULT, LIST_IDS.LOVE, LIST_IDS.WEBDAV]
+    const userLists = allList.filter(item => !builtInIds.includes(item.id)) as LX.List.UserListInfo[]
+    for (const group of ['mine', 'external'] as const) {
+      const lists = userLists.filter(list => resolveGroup(list, profiles[list.id]) == group)
+      rows.push({ id: `__group_${group}`, group, count: lists.length })
+      if (!collapsed[group]) rows.push(...lists)
+    }
+    return rows
+  }, [allList, profiles, collapsed])
   const originalIndexById = useMemo(() => new Map(allList.map((item, index) => [item.id, index])), [allList])
   const activeListId = useActiveListId()
   const itemHeight = variant == 'overview' ? OVERVIEW_ITEM_HEIGHT : DRAWER_ITEM_HEIGHT
@@ -157,20 +173,28 @@ export default ({ onShowMenu, variant = 'drawer', onSelectList }: {
     })
   }, [])
 
-  const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
+  const renderItem: FlatListType['renderItem'] = ({ item, index }) => 'group' in item ? (
+    <TouchableOpacity style={{ height: scaleSizeH(38), justifyContent: 'center', paddingHorizontal: 16 }} onPress={() => {
+      void setGroupCollapsed(item.group, !collapsed[item.group]).catch(error => { toast(String(error.message ?? error)) })
+    }} accessibilityRole="button" accessibilityState={{ expanded: !collapsed[item.group] }}>
+      <Text size={13}>{collapsed[item.group] ? '▸' : '▾'} {global.i18n.t(item.group == 'mine' ? 'phase1_group_mine' : 'phase1_group_external')} · {item.count}</Text>
+    </TouchableOpacity>
+  ) : (
     <ListItem
       key={item.id}
       item={item}
       index={originalIndexById.get(item.id) ?? index}
       activeId={activeListId}
       variant={variant}
+      profile={profiles[item.id]}
       onPress={handleToggleList}
       onShowMenu={showMenu}
     />
   )
   const getkey: FlatListType['keyExtractor'] = item => item.id
   const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-    return { length: itemHeight, offset: itemHeight * index, index }
+    const rowHeight = (row: LX.List.MyListInfo | GroupRow) => 'group' in row ? scaleSizeH(38) : itemHeight
+    return { length: rowHeight(visibleList[index]), offset: visibleList.slice(0, index).reduce((offset, row) => offset + rowHeight(row), 0), index }
   }
 
   return (

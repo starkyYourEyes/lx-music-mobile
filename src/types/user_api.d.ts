@@ -1,5 +1,14 @@
 declare namespace LX {
   namespace UserApi {
+    interface GitHubRemote {
+      provider: 'github'
+      repository: string
+      version: string
+      group: string
+      path: string
+      blobSha: string
+      commitSha: string
+    }
     type UserApiSourceInfoType = 'music'
     type UserApiSourceInfoActions = 'musicUrl' | 'lyric' | 'pic'
 
@@ -24,6 +33,7 @@ declare namespace LX {
       version: string
       remoteId?: string
       remoteSource?: 'desktop'
+      remote?: GitHubRemote
       sources?: UserApiSources
     }
 

@@ -13,6 +13,7 @@ declare namespace LX {
         allowShowUpdateAlert?: boolean
         script: string
         scriptEncoding: 'plain'
+        remote?: LX.UserApi.GitHubRemote
       }
 
       interface Data {

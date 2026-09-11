@@ -23,6 +23,7 @@ declare global {
           dislike: boolean
           party: boolean
           userApi: boolean
+          listProfile: boolean
         }
 
         onClose: (handler: (err: Error) => (void | Promise<void>)) => () => void
@@ -32,6 +33,7 @@ declare global {
         remoteQueueDislike: LX.Sync.ServerSyncDislikeActions
         remoteQueueParty: LX.Sync.ServerSyncPartyActions
         remoteQueueUserApi: LX.Sync.ServerSyncUserApiActions
+        remoteQueueListProfile: LX.Sync.ServerSyncListProfileActions
       }
 
 
@@ -65,6 +67,7 @@ declare global {
         dislike?: false | DislikeConfig
         party?: false | PartyConfig
         userApi?: false | UserApiConfig
+        listProfile?: false | Record<string, never>
       }
       type SupportedFeatures = Partial<{ [k in keyof EnabledFeatures]: number }>
     }

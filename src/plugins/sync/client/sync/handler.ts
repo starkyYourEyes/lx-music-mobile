@@ -9,6 +9,7 @@ const handler: Omit<LX.Sync.ClientSyncHandlerActions<LX.Sync.Socket>, 'finished'
   async getEnabledFeatures(socket, serverType, supportedFeatures) {
   // const userSpace = getUserSpace(socket.userInfo.name)
     const features: LX.Sync.EnabledFeatures = {}
+    if (supportedFeatures.list == 1 && supportedFeatures.listProfile == featureVersion.listProfile) features.listProfile = {}
     switch (serverType) {
       case 'server':
         if (featureVersion.list == supportedFeatures.list) {

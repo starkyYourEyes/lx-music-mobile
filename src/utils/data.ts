@@ -1,7 +1,9 @@
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
-import { buildUserApiOverwrite, buildUserApiSyncData } from '@/core/userApiSync/helpers'
+import { buildUserApiOverwrite, normalizeApiInfoForSync } from '@/core/userApiSync/helpers'
+import { createUserApiRepository } from '@/core/userApiSync/repository'
+import { createAtomicSnapshot } from './atomicSnapshot'
 import { createLatestAsyncValue } from './latestAsyncValue'
 // import { gzip, ungzip } from '@/utils/nativeModules/gzip'
 // import { readFile, writeFile, temporaryDirectoryPath, unlink } from '@/utils/fs'
@@ -536,29 +538,29 @@ export const removeSyncHostHistory = async(index: number) => {
   await saveData(syncHostHistoryPrefix, syncHostHistory)
 }
 
-let userApis: LX.UserApi.UserApiInfo[] = []
+export const userApiRepository = createUserApiRepository({
+  snapshot: createAtomicSnapshot('@user_api_catalog_v1'),
+  loadLegacy: async() => {
+    const apis = (await getData<LX.UserApi.UserApiInfo[]>(userApiPrefix) ?? []).map(info => {
+      const { script, ...metadata } = info as LX.UserApi.UserApiInfo & { script?: string }
+      return metadata
+    })
+    return { apis, scripts: Object.fromEntries(apis.map(api => [api.id, `${userApiPrefix}${api.id}`])) }
+  },
+  readScript: async key => await getData<string>(key) ?? '',
+  writeScript: saveData,
+  removeScript: removeData,
+  createKey: id => `${userApiPrefix}:generation:${id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
+})
 export const getUserApiList = async(): Promise<LX.UserApi.UserApiInfo[]> => {
-  userApis = await getData<LX.UserApi.UserApiInfo[]>(userApiPrefix) ?? []
-
-  // 移除 1.7.1 及之前版本的脚本数据被意外存储到列表中的问题
-  let updated = false
-  for (const info of userApis) {
-    if ((info as LX.UserApi.UserApiInfo & { script?: string }).script != null) {
-      delete (info as LX.UserApi.UserApiInfo & { script?: string }).script
-      updated = true
-    }
-  }
-  if (updated) void saveData(userApiPrefix, userApis)
-
-  return [...userApis]
+  return userApiRepository.getList()
 }
 export const getUserApiScript = async(id: string): Promise<string> => {
-  const script = await getData<string>(`${userApiPrefix}${id}`) ?? ''
-  return script
+  return userApiRepository.getScript(id)
 }
 export const getUserApiSyncData = async(): Promise<LX.Sync.UserApi.Data> => {
-  const list = await getUserApiList()
-  return buildUserApiSyncData(list, getUserApiScript)
+  const apis = await userApiRepository.readAll()
+  return { source: 'desktop', updatedAt: Date.now(), apis: apis.map(api => normalizeApiInfoForSync(api, api.script)) }
 }
 
 const INFO_NAMES = {
@@ -601,48 +603,15 @@ export const addUserApi = async(script: string): Promise<LX.UserApi.UserApiInfo>
     ...scriptInfo,
     allowShowUpdateAlert: true,
   }
-  userApis.push(apiInfo)
-  await saveDataMultiple([
-    [userApiPrefix, userApis],
-    [`${userApiPrefix}${apiInfo.id}`, script],
-  ])
+  await userApiRepository.mutate(apis => ({ nextApis: [...apis, apiInfo], scriptsToSave: [[apiInfo.id, script]] }))
   return apiInfo
 }
 export const overwriteDesktopUserApis = async(data: LX.Sync.UserApi.Data): Promise<LX.UserApi.UserApiInfo[]> => {
-  await getUserApiList()
-  const result = buildUserApiOverwrite(userApis, data)
-  userApis = result.nextApis
-  const scriptDatas = result.scriptsToSave.map(([id, script]) => [`${userApiPrefix}${id}`, script] as [string, string])
-  await saveDataMultiple([
-    [userApiPrefix, userApis],
-    ...scriptDatas,
-  ])
-  if (result.removedScriptIds.length) {
-    const savedScriptIds = new Set(result.scriptsToSave.map(([id]) => id))
-    const removedScriptKeys = result.removedScriptIds
-      .filter(id => !savedScriptIds.has(id))
-      .map(id => `${userApiPrefix}${id}`)
-    if (removedScriptKeys.length) await removeDataMultiple(removedScriptKeys)
-  }
-  return [...userApis]
+  return userApiRepository.mutate(apis => buildUserApiOverwrite(apis, data))
 }
 export const removeUserApi = async(ids: string[]) => {
-  if (!userApis) return []
-  const idSet = new Set(ids)
-  const _ids: string[] = []
-  for (let index = userApis.length - 1; index > -1; index--) {
-    if (idSet.has(userApis[index].id)) {
-      _ids.push(`${userApiPrefix}${userApis[index].id}`)
-      userApis.splice(index, 1)
-    }
-  }
-  await saveData(userApiPrefix, userApis)
-  if (_ids.length) await removeDataMultiple(_ids)
-  return [...userApis]
+  return userApiRepository.mutate(apis => ({ nextApis: apis.filter(api => !ids.includes(api.id)) }))
 }
 export const setUserApiAllowShowUpdateAlert = async(id: string, enable: boolean) => {
-  const targetApi = userApis?.find(api => api.id == id)
-  if (!targetApi) return
-  targetApi.allowShowUpdateAlert = enable
-  await saveData(userApiPrefix, userApis)
+  await userApiRepository.mutate(apis => ({ nextApis: apis.map(api => api.id == id ? { ...api, allowShowUpdateAlert: enable } : api) }))
 }

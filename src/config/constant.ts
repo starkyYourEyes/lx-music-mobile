@@ -123,7 +123,7 @@ export const RECOMMEND_HOME_SECTION_IDS = [
   'charts',
 ] as const
 
-export const LXM_FILE_EXT_RXP = ['json', 'lxmc', 'bin']
+export const LXM_FILE_EXT_RXP = ['json', 'slxmc', 'lxmc', 'bin']
 export const USER_API_SOURCE_FILE_EXT_RXP = ['js']
 
 export const MUSIC_TOGGLE_MODE = {

@@ -92,6 +92,7 @@ const getPartyQueueCurrentIndex = () => {
   if (!room?.playback.queue.length) return -1
   const currentIdentity = createMusicIdentity(playerState.playMusicInfo.musicInfo)
   if (!currentIdentity) return room.playback.currentIndex
+  if (createMusicIdentity(room.playback.queue[room.playback.currentIndex]?.musicInfo) == currentIdentity) return room.playback.currentIndex
   const currentIndex = room.playback.queue.findIndex(item => createMusicIdentity(item.musicInfo) === currentIdentity)
   return currentIndex > -1 ? currentIndex : room.playback.currentIndex
 }
@@ -448,9 +449,11 @@ const randomNextMusicInfo = {
   info: null as LX.Player.PlayMusicInfo | null,
   // index: -1,
 }
+export const peekRandomNextMusicInfo = () => randomNextMusicInfo.info
 export const resetRandomNextMusicInfo = () => {
   if (randomNextMusicInfo.info) {
     randomNextMusicInfo.info = null
+    global.state_event.playQueueUpdated()
     // randomNextMusicInfo.index = -1
   }
 }
@@ -558,6 +561,7 @@ export const getNextPlayMusicInfo = async(): Promise<LX.Player.PlayMusicInfo | n
 
   if (togglePlayMethod == 'random') {
     randomNextMusicInfo.info = nextPlayMusicInfo
+    global.state_event.playQueueUpdated()
     // randomNextMusicInfo.index = nextIndex
   }
   return nextPlayMusicInfo
@@ -568,6 +572,7 @@ const handlePlayNext = async(playMusicInfo: LX.Player.PlayMusicInfo) => {
   await handlePlay()
   void ensurePrivateFmNextSongs(getTargetMusicInfo(playMusicInfo.musicInfo)).catch(err => { console.log(err) })
 }
+export const playQueuedMusicInfo = handlePlayNext
 /**
  * 下一曲
  * @param isAutoToggle 是否自动切换

@@ -2,7 +2,8 @@ import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appear
 // import ExtraDimensions from 'react-native-extra-dimensions-android'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
-import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
+import { gzipFile, readFile, temporaryDirectoryPath, stat, unlink, writeFile } from '@/utils/fs'
+import { decodeBackup, MAX_BACKUP_BYTES } from '@/core/backup/helpers'
 import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
@@ -153,34 +154,15 @@ export const exitApp = () => {
 export const handleSaveFile = async(path: string, data: any) => {
   // if (!path.endsWith('.json')) path += '.json'
   // const buffer = gzip(data)
-  const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-  await writeFile(tempFilePath, JSON.stringify(data))
-  await gzipFile(tempFilePath, path)
-  await unlink(tempFilePath)
+  const tempFilePath = `${temporaryDirectoryPath}/backup_${Date.now()}_${Math.random().toString(36).slice(2)}.json`
+  try {
+    await writeFile(tempFilePath, JSON.stringify(data))
+    await gzipFile(tempFilePath, path)
+  } finally { await unlink(tempFilePath).catch(() => {}) }
 }
 export const handleReadFile = async<T = unknown>(path: string): Promise<T> => {
-  let isJSON = path.endsWith('.json')
-  let data
-  if (isJSON) {
-    data = await readFile(path)
-  } else {
-    const tempFilePath = `${temporaryDirectoryPath}/tempFile.json`
-    await unGzipFile(path, tempFilePath)
-    data = await readFile(tempFilePath)
-    await unlink(tempFilePath)
-  }
-  data = JSON.parse(data)
-
-  // 修复PC v1.14.0出现的导出数据被序列化两次的问题
-  if (typeof data != 'object') {
-    try {
-      data = JSON.parse(data as string)
-    } catch (err) {
-      return data
-    }
-  }
-
-  return data
+  if ((await stat(path)).size > MAX_BACKUP_BYTES) throw new Error('Backup exceeds 64 MiB')
+  return decodeBackup(Buffer.from(await readFile(path, 'base64'), 'base64')) as T
 }
 
 export const confirmDialog = async({
