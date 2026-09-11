@@ -4,7 +4,7 @@
 
 ## GitHub 导入
 
-用户反馈手机出现 HTTP 504 和一个记不清数字的 40× 错误。本轮没有取得当时的地址和响应头，因此不能断定那个 40× 是 403、404 或 429。
+用户最初反馈手机出现 HTTP 504 和一个记不清数字的 40× 错误。后续截图已确认后者为 `/branches/main` 返回 HTTP 403，提示 GitHub 请求额度耗尽，额度恢复时间为 2026/9/11 16:09:26。下面记录第一轮修复；针对版本和目录读取限流的后续修复见 [GitHub 限流修复记录](D:/projects/lx-music-mobile/docs/superpowers/plans/2026-09-11-github-rate-limit-fix.md)。
 
 在旧 Release APK 中，模拟器实际复现 `Property 'TextEncoder' doesn't exist`。GitHub 校验和 ID 生成调用了依赖浏览器 `TextEncoder` 的工具函数，而 Hermes 没有该全局变量。现在改用项目已有的 UTF-8 Buffer 转换，仍对原始字节校验文件大小和 Git blob SHA-1。
 

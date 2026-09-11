@@ -28,13 +28,14 @@
 - `managed`、`provider`、`kind`、`accountKey` 等账号管理字段不进入可移植资料，手机资料不能赋予桌面账号操作权限。
 - 两种深链前缀均可用：`starkylx://`、`lxmusic://`。支持 `music/play`、`music/searchPlay`、`songlist/play`，以及 `player/play`、`pause`、`skipNext`、`skipPrev`、`togglePlay`、`collect`、`uncollect`、`dislike`；未知动作报错。
 - 源更新固定使用 `Macrohard0001/lx-ikun-music-sources` 的版本目录和提交；每批最多 200 个文件、每文件 9 MB、整批 50 MB、并发 4。原始文件经过大小与 Git blob SHA-1 校验后再识别脚本。有效条目以源文件头为导入条件，不代表脚本运行或取歌已经成功。
+- 版本或目录 REST API 被限流时，自动尝试 GitHub 官方 Git 服务，验证提交、目录和脚本的对象哈希；首次导入无需旧快照或 Token。详见 [GitHub 限流修复记录](D:/projects/lx-music-mobile/docs/superpowers/plans/2026-09-11-github-rate-limit-fix.md)。
 - 源目录和脚本采用分代写入，全部写好后提交目录指针。网络批次不完整、整批无效或提交失败时保留旧源。旧存储保留作迁移回退依据，后续清理属于第三阶段。
 
 ## 验证证据
 
 | 检查 | 结果 |
 | --- | --- |
-| 手机 `npm run test:logic` | 76 项通过，包括历史上限、队列身份及权限、备份、源来源往返、快照失败恢复和深链协商 |
+| 手机 `npm run test:logic` | 86 项通过，包括历史上限、队列身份及权限、备份、源来源往返、限流备用下载、Android 字节数组兼容、快照失败恢复和深链协商 |
 | 手机 `npx tsc --noEmit` | 通过 |
 | 手机 `npm run lint` | 全量通过 |
 | 桌面同步、分组、备份和存储契约／IPC | 82 项通过，包含能力切换顺序与资料同步文件的 7 项测试 |
@@ -65,12 +66,12 @@ Set-Location 'D:/projects/lx-music-mobile/android'
 
 ## 构建产物
 
-最终修正版 Android 构建成功，用时 2 分 5 秒。APK 内包含 2,937,544 字节的应用 bundle；已核对应用标识 `cn.kuwo.player`、arm64 架构、两种深链 scheme 及 `.slxmc` Manifest 注册。
+最终限流修正版 Android 构建成功，用时 2 分 27 秒。APK 内包含 2,947,144 字节的应用 bundle；应用标识为 `cn.kuwo.player`。首次导入、重复更新、全部通道失败及重启持久化已在最终 x86_64 Release 包上验证，详见 GitHub 限流修复记录。
 
 | 安装包 | 字节数 | SHA-256 |
 | --- | ---: | --- |
-| [arm64-v8a，普通 64 位安卓手机](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-arm64-v8a.apk) | 14,190,536 | `1DDD978A2118DB4DD15FB5198ED4C7544F81BFEBDA310F0EF77EC20FD5F5833D` |
-| [universal，本批两个架构](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-universal.apk) | 29,161,089 | `A32D90068AE7F05308F11F7EA23C7E7B0F5144C667B4BA410EF7DB0AD7CFEB5D` |
-| [x86_64](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-x86_64.apk) | 14,514,682 | `598C6E58C026EAAD50ED47F278A559772E8855C776FDFD53FEDFFE1189B24576` |
+| [arm64-v8a，普通 64 位安卓手机](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-arm64-v8a.apk) | 14,196,891 | `1651175AF950D745298BFD459AADA9EC3C7DE8127C2A7B2AB63D6525D31A7E93` |
+| [universal，本批两个架构](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-universal.apk) | 29,167,444 | `55EDF7C1B154816409DEE35B9A4452D3797529D8F213D23AF96596730654D86E` |
+| [x86_64](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-x86_64.apk) | 14,521,036 | `07A17C9CFE7EDEF01CDC8F2D81616D71852B08FD65ED05929F2EF731BBE75573` |
 
 构建对应本分支的本次源代码变更，阶段提交号见交付消息。日志保存在手机端 `android/app/build/outputs/phase1-validation` 和桌面端 `build/phase1-validation`，不纳入源代码提交。

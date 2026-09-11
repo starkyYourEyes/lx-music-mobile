@@ -2,6 +2,7 @@ const { sha1 } = require('@noble/hashes/sha1')
 const { sha256 } = require('@noble/hashes/sha256')
 const { bytesToHex } = require('@noble/hashes/utils')
 const { createGitHubRequest } = require('./githubRequest')
+const { readGitHubGitSnapshot } = require('./githubGit')
 const { canonicalizeRemote, REPOSITORY } = require('./remote')
 const { parseGitHubUserApiSnapshot, downloadGitHubUserApiScripts, buildGitHubUserApiRawUrl, buildGitHubUserApiCdnUrl, GITHUB_USER_API_LIMITS } = require('./github')
 
@@ -13,21 +14,37 @@ const verifyScriptBlob = (file, script) => {
 }
 const createGitHubClient = (request = fetch) => {
   const fetchContent = createGitHubRequest(request)
+  const gitScripts = new WeakMap()
   return {
     async getSnapshot() {
       const base = `https://api.github.com/repos/${REPOSITORY}`
-      const branch = JSON.parse(await fetchContent(`${base}/branches/main`, 1000000))
-      if (!/^[a-f0-9]{40}$/i.test(branch?.commit?.sha ?? '')) throw new Error('Invalid GitHub commit')
-      const tree = JSON.parse(await fetchContent(`${base}/git/trees/${branch.commit.sha}?recursive=1`, 10000000))
-      return parseGitHubUserApiSnapshot(branch, tree)
+      let branch
+      try {
+        branch = JSON.parse(await fetchContent(`${base}/branches/main`, 1000000))
+        if (!/^[a-f0-9]{40}$/i.test(branch?.commit?.sha ?? '')) throw new Error('Invalid GitHub commit')
+        const tree = JSON.parse(await fetchContent(`${base}/git/trees/${branch.commit.sha}?recursive=1`, 10000000))
+        return parseGitHubUserApiSnapshot(branch, tree)
+      } catch (error) {
+        // Protocol/size validation errors must not be bypassed through another transport.
+        if (!['GITHUB_RATE_LIMIT', 'GITHUB_FORBIDDEN', 'GITHUB_NOT_FOUND', 'GITHUB_HTTP_ERROR', 'GITHUB_TIMEOUT', 'GITHUB_NETWORK_ERROR'].includes(error.code)) throw error
+        try {
+          const { snapshot, scripts } = await readGitHubGitSnapshot(fetchContent, branch?.commit?.sha)
+          gitScripts.set(snapshot, scripts)
+          return snapshot
+        } catch (fallbackError) {
+          throw Object.assign(new Error(`${error.message}\n${fallbackError.message}`), { code: 'GITHUB_SNAPSHOT_FAILED', failures: [error, fallbackError] })
+        }
+      }
     },
     async downloadSnapshot(snapshot) {
       const invalid = new Map()
       const items = await downloadGitHubUserApiScripts(snapshot, async file => {
         const read = async url => verifyScriptBlob(file, await fetchContent(url, GITHUB_USER_API_LIMITS.maxScriptBytes, { binary: true, attempts: 2 }))
-        let bytes
+        let bytes = gitScripts.get(snapshot)?.get(file.blobSha)
+        if (bytes) verifyScriptBlob(file, bytes)
         const failures = []
         for (const url of [buildGitHubUserApiRawUrl(snapshot.commitSha, file.path), buildGitHubUserApiCdnUrl(snapshot.commitSha, file.path)]) {
+          if (bytes) break
           try { bytes = await read(url); break } catch (error) { failures.push(error) }
         }
         if (!bytes) {

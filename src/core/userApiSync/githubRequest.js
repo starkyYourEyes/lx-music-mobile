@@ -2,7 +2,7 @@ const wait = delay => new Promise(resolve => setTimeout(resolve, delay))
 const retryableStatus = new Set([408, 425, 429, 500, 502, 503, 504])
 const requestError = (code, message, fields = {}) => Object.assign(new Error(message), { code, ...fields })
 
-const createGitHubRequest = (request, { delay = wait, timeoutMs = 20000 } = {}) => async(url, maxBytes, { binary = false, attempts = 3 } = {}) => {
+const createGitHubRequest = (request, { delay = wait, timeoutMs = 20000 } = {}) => async(url, maxBytes, { binary = false, attempts = 3, method = 'GET', body, headers = {} } = {}) => {
   for (let attempt = 0; ; attempt++) {
     const controller = new AbortController()
     let timeout
@@ -11,7 +11,9 @@ const createGitHubRequest = (request, { delay = wait, timeoutMs = 20000 } = {}) 
         (async() => {
           const response = await request(url, {
             signal: controller.signal,
-            headers: { Accept: binary ? 'application/octet-stream' : 'application/vnd.github+json' },
+            method,
+            body,
+            headers: { Accept: binary ? 'application/octet-stream' : 'application/vnd.github+json', ...headers },
           })
           if (!response.ok) {
             const status = response.status
