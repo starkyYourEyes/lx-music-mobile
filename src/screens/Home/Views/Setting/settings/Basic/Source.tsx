@@ -111,7 +111,19 @@ export default memo(() => {
     try {
       const result = await updateGitHubUserApis()
       Alert.alert(result.version, [t('phase1_github_success', { count: result.count, skipped: result.skipped.length }), ...result.skipped].join('\n'))
-    } catch (error: any) { Alert.alert(t('phase1_github_update'), String(error.message ?? error)) } finally { setGithubRunning(false) }
+    } catch (error: any) {
+      const reasons = error.failures ?? [error]
+      const messages = reasons.map((reason: any) => {
+        const key = reason.code == 'GITHUB_RATE_LIMIT' ? 'phase1_github_rate_limit'
+          : reason.code == 'GITHUB_FORBIDDEN' ? 'phase1_github_forbidden'
+            : reason.code == 'GITHUB_NOT_FOUND' ? 'phase1_github_not_found'
+              : reason.code == 'GITHUB_TIMEOUT' || reason.status == 504 ? 'phase1_github_timeout'
+                : reason.code == 'GITHUB_NETWORK_ERROR' ? 'phase1_github_network' : null
+        const reset = typeof reason.resetAt == 'number' ? `\n${t('phase1_github_retry_at')}: ${new Date(reason.resetAt as number).toLocaleString()}` : ''
+        return `${key ? t(key) + '\n' : ''}${String(reason.message ?? reason)}${reset}`
+      })
+      Alert.alert(t('phase1_github_update'), [error.existingSourcesRetained ? t('phase1_github_retained') : '', error.path ?? '', ...messages].filter(Boolean).join('\n\n'))
+    } finally { setGithubRunning(false) }
   }
 
   const modalRef = useRef<UserApiEditModalType>(null)

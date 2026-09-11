@@ -67,8 +67,15 @@ let githubUpdate: Promise<{ count: number, skipped: string[], version: string }>
 export const updateGitHubUserApis = async() => {
   githubUpdate ??= (async() => {
     const client = createGitHubClient()
-    const snapshot = await client.getSnapshot()
-    const items = await client.downloadSnapshot(snapshot)
+    const { snapshot, items } = await (async() => {
+      try {
+        const snapshot = await client.getSnapshot()
+        return { snapshot, items: await client.downloadSnapshot(snapshot) }
+      } catch (error: any) {
+        error.existingSourcesRetained = true
+        throw error
+      }
+    })()
     let skipped: string[] = []
     const list = await userApiRepository.mutate(existing => {
       const result = buildGitHubReplacement(existing, items)

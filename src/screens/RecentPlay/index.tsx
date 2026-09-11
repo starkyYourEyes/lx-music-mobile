@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { FlatList, Modal, TouchableOpacity, View } from 'react-native'
-import PageContent from '@/components/PageContent'
-import StatusBar from '@/components/common/StatusBar'
 import Text from '@/components/common/Text'
 import TrackArtwork from '@/components/TrackArtwork'
 import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
@@ -59,8 +57,7 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <PageContent>
-        <StatusBar />
+      <View style={{ flex: 1, backgroundColor: theme['c-content-background'] }}>
         <View style={styles.header}>
           <TouchableOpacity accessibilityRole="button" onPress={onClose} style={styles.button}>
             <Text color={theme['c-primary-font']}>{t('phase1_back')}</Text>
@@ -68,10 +65,12 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
           <Text size={20} style={styles.title}>{t('recent_play')}</Text>
           <Text size={12}>{list.length} / 520</Text>
         </View>
-        <FlatList
+        {offset != null ? <FlatList
           ref={listRef}
           data={list}
           keyExtractor={createPlayerMusicIdentity}
+          getItemLayout={(_, index) => ({ length: styles.row.height, offset: styles.row.height * index, index })}
+          initialScrollIndex={list.length ? Math.min(Math.floor(offset / styles.row.height), list.length - 1) : undefined}
           initialNumToRender={12}
           maxToRenderPerBatch={12}
           windowSize={7}
@@ -99,9 +98,9 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
               </View>
             )
           }}
-        />
+        /> : null}
         <MusicAddModal ref={addRef} />
-      </PageContent>
+      </View>
     </Modal>
   )
 }
@@ -110,7 +109,7 @@ const styles = createStyle({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 56 },
   title: { flex: 1, fontWeight: '700' },
   button: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderBottomWidth: 0.5 },
+  row: { height: 78, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderBottomWidth: 0.5 },
   song: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 8 },
   info: { flex: 1, paddingHorizontal: 12, gap: 4 },
   empty: { padding: 24, textAlign: 'center' },

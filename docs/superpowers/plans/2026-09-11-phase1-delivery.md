@@ -1,6 +1,6 @@
 # 第一阶段试用版交付记录
 
-日期：2026-09-11。状态：P1-01 至 P1-07 已实现，自动化验证已完成；Android 真机和双端联网验收待完成。
+日期：2026-09-11。状态：P1-01 至 P1-07 已实现，自动化验证及 Android 模拟器、两端实际联网验证已完成。实体手机差异尚未覆盖。
 
 手机端基线为 `379106c`，桌面端基线为 `130a4190`。两端工作分支均为 `codex/mobile-feature-sync-phase-1`。本阶段没有进入账号、备用源或下载功能迁移。
 
@@ -34,12 +34,12 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| 手机 `npm run test:logic` | 71 项通过，包括历史上限、队列身份及权限、备份、源来源往返、快照失败恢复和深链协商 |
+| 手机 `npm run test:logic` | 76 项通过，包括历史上限、队列身份及权限、备份、源来源往返、快照失败恢复和深链协商 |
 | 手机 `npx tsc --noEmit` | 通过 |
 | 手机 `npm run lint` | 全量通过 |
 | 桌面同步、分组、备份和存储契约／IPC | 82 项通过，包含能力切换顺序与资料同步文件的 7 项测试 |
 | 桌面 Electron／SQLite 存储与重试 | 25 项通过，包括数据库内并发资料保存、显式清空封面和重启持久化 |
-| 桌面 TypeScript、Vue 类型与修改文件 lint | 通过 |
+| 桌面检查 | 修改文件 lint、82 项相关回归和生产构建通过；本轮全量 Vue 类型检查在已有 Recommend ref 回调处报错，详见运行记录 |
 | 双端协议测试 | 使用实际手机资料存储、手机 RPC handlers、`message2call` 与桌面 `createSyncRpc`；磁盘／数据库和传输以测试适配器代替真实设备 |
 | GitHub 实际网络下载 | `V260817`，提交 `d96e1df6738bc067abaee97bcc5d81b4a7bcf0ad`，下载 23 个文件，21 个符合导入条件，2 个二进制 `.js` 跳过 |
 
@@ -57,31 +57,20 @@ Set-Location 'D:/projects/lx-music-mobile/android'
 
 桌面端四个生产模块使用项目 Webpack 配置构建，最终主模块也重新构建通过。`npm run build` 的清理步骤遇到旧 `build/win-unpacked` 文件占用，因此改用直接构建模块；本次未生成新桌面安装程序。测试新增资料同步时，关闭旧桌面程序，在 `D:/projects/lx-music-desktop` 运行 `npx electron .` 使用本次 `dist` 构建，旧桌面安装程序不会自动获得新能力。
 
-## 真机验收清单
+## 运行验收
 
-当前 `adb devices` 没有连接设备，也没有可用的完整模拟器系统镜像。以下项目保留待验收状态；构建成功不等于完成安装、UI或音频验收。
+本轮由开发代理安装 Android 11 / API 30 模拟器，实际安装签名 Release 包，并连接独立的桌面端生产实例。播放、110 首队列、520 条测试历史、资料编辑、重启保留、外部备份打开、GitHub 整批导入及双端首次同步／重连均已运行验证。
 
-- [ ] 安装／覆盖安装 APK，冷启动与重启，确认原歌单和本地源仍在。
-- [ ] 最近播放超过首页预览数时可查看全部；滚动返回和重启记录正常；大字体下操作可见。
-- [ ] 普通、循环、随机、私人 FM 分别打开队列并切歌，临时播放结束回到原列表。
-- [ ] 一起听房主／参与者分别尝试控制，重复歌曲定位、断线重连和队列变化后点击正常。
-- [ ] 修改资料、移动分组与组内顺序，重启仍保留；无效封面显示占位且行高稳定。
-- [ ] 手机导出到桌面，再从桌面导出回手机，核对歌曲 ID、数量和资料；旧备份不清空已有资料。
-- [ ] Android 文件管理器外部打开 `.slxmc` 和分享深链，确认能进入对应动作。
-- [ ] 当前桌面与手机联网，验证相互编辑、同时编辑、离线重连和删除；再检查一端旧版时的基础同步。
-- [ ] 手机 GitHub 更新和源推送／拉取，重启再回推，确认来源字段保留，任选已知可用脚本实际取歌。
-- [ ] 前后台、熄屏、断网重连和网络切换下播放、队列和更新状态正常。
-
-试用前可从两端各导出一份歌单备份。恢复可导入备份；回退源代码可切回上述基线或原分支。已迁移的手机源旧数据仍保留，但旧版读取的是迁移前数据，不包含新版后续改动。
+运行中发现并修复 GitHub 导入缺少 TextEncoder、下载错误重试与诊断、桌面默认分组覆盖手机选择、最近播放影响状态栏及滚动恢复的问题。HTTP 504、403、404、429 另有故障模拟测试。完整结果、截图路径、测试范围见 [运行验证与修复记录](D:/projects/lx-music-mobile/docs/superpowers/plans/2026-09-11-phase1-runtime-validation.md)。未覆盖的实体设备与账号场景已如实标明，不要求用户代做本轮测试。
 
 ## 构建产物
 
-最终 Android 构建成功，用时 2 分 46 秒。APK 内包含 2,933,288 字节的应用 bundle；已核对应用标识 `cn.kuwo.player`、arm64 架构、两种深链 scheme 及 `.slxmc` Manifest 注册。
+最终修正版 Android 构建成功，用时 2 分 5 秒。APK 内包含 2,937,544 字节的应用 bundle；已核对应用标识 `cn.kuwo.player`、arm64 架构、两种深链 scheme 及 `.slxmc` Manifest 注册。
 
 | 安装包 | 字节数 | SHA-256 |
 | --- | ---: | --- |
-| [arm64-v8a，普通 64 位安卓手机](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-arm64-v8a.apk) | 14,187,374 | `32BC15602A91C7E4271C4A4D3FC092384033CA374903279C6A41725231187623` |
-| [universal，本批两个架构](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-universal.apk) | 29,157,925 | `BDE1EA0A9092D8DCCA3EE54689FB2E6EF61354ACAEB8E3FCB074DBF0DA2EC619` |
-| [x86_64](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-x86_64.apk) | 14,511,526 | `0F28CF20A7E3074347B2C9CA1627CAF7BB7D42B2273CB0A5C5F9EC7811AA0D5F` |
+| [arm64-v8a，普通 64 位安卓手机](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-arm64-v8a.apk) | 14,190,536 | `1DDD978A2118DB4DD15FB5198ED4C7544F81BFEBDA310F0EF77EC20FD5F5833D` |
+| [universal，本批两个架构](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-universal.apk) | 29,161,089 | `A32D90068AE7F05308F11F7EA23C7E7B0F5144C667B4BA410EF7DB0AD7CFEB5D` |
+| [x86_64](D:/projects/lx-music-mobile/android/app/build/outputs/apk/release/lx-music-mobile-v2.0.0-x86_64.apk) | 14,514,682 | `598C6E58C026EAAD50ED47F278A559772E8855C776FDFD53FEDFFE1189B24576` |
 
 构建对应本分支的本次源代码变更，阶段提交号见交付消息。日志保存在手机端 `android/app/build/outputs/phase1-validation` 和桌面端 `build/phase1-validation`，不纳入源代码提交。

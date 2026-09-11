@@ -1,32 +1,18 @@
 const { sha1 } = require('@noble/hashes/sha1')
 const { sha256 } = require('@noble/hashes/sha256')
-const { bytesToHex, utf8ToBytes } = require('@noble/hashes/utils')
+const { bytesToHex } = require('@noble/hashes/utils')
+const { createGitHubRequest } = require('./githubRequest')
 const { canonicalizeRemote, REPOSITORY } = require('./remote')
 const { parseGitHubUserApiSnapshot, downloadGitHubUserApiScripts, buildGitHubUserApiRawUrl, buildGitHubUserApiCdnUrl, GITHUB_USER_API_LIMITS } = require('./github')
 
 const verifyScriptBlob = (file, script) => {
-  const bytes = typeof script == 'string' ? utf8ToBytes(script) : script
-  const actual = bytesToHex(sha1.create().update(utf8ToBytes(`blob ${bytes.length}\0`)).update(bytes).digest())
+  const bytes = typeof script == 'string' ? Buffer.from(script, 'utf8') : script
+  const actual = bytesToHex(sha1.create().update(Buffer.from(`blob ${bytes.length}\0`, 'utf8')).update(bytes).digest())
   if (bytes.length != file.size || actual != file.blobSha.toLowerCase()) throw new Error(`GitHub file verification failed: ${file.path}`)
   return script
 }
 const createGitHubClient = (request = fetch) => {
-  const fetchContent = async(url, maxBytes, binary = false) => {
-    let lastError
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const controller = new AbortController()
-      const timeout = setTimeout(() => { controller.abort() }, 30000)
-      try {
-        const response = await request(url, { signal: controller.signal, headers: { Accept: 'application/vnd.github+json' } })
-        if (!response.ok) throw new Error(`GitHub HTTP ${response.status}: ${url}`)
-        if (Number(response.headers.get('content-length')) > maxBytes) throw new Error('GitHub response exceeds size limit')
-        const content = binary ? new Uint8Array(await response.arrayBuffer()) : await response.text()
-        if ((binary ? content.length : utf8ToBytes(content).length) > maxBytes) throw new Error('GitHub response exceeds size limit')
-        return content
-      } catch (error) { lastError = error } finally { clearTimeout(timeout) }
-    }
-    throw lastError
-  }
+  const fetchContent = createGitHubRequest(request)
   return {
     async getSnapshot() {
       const base = `https://api.github.com/repos/${REPOSITORY}`
@@ -38,10 +24,23 @@ const createGitHubClient = (request = fetch) => {
     async downloadSnapshot(snapshot) {
       const invalid = new Map()
       const items = await downloadGitHubUserApiScripts(snapshot, async file => {
-        const read = async url => verifyScriptBlob(file, await fetchContent(url, GITHUB_USER_API_LIMITS.maxScriptBytes, true))
+        const read = async url => verifyScriptBlob(file, await fetchContent(url, GITHUB_USER_API_LIMITS.maxScriptBytes, { binary: true, attempts: 2 }))
         let bytes
-        try { bytes = await read(buildGitHubUserApiRawUrl(snapshot.commitSha, file.path)) } catch {
-          bytes = await read(buildGitHubUserApiCdnUrl(snapshot.commitSha, file.path))
+        const failures = []
+        for (const url of [buildGitHubUserApiRawUrl(snapshot.commitSha, file.path), buildGitHubUserApiCdnUrl(snapshot.commitSha, file.path)]) {
+          try { bytes = await read(url); break } catch (error) { failures.push(error) }
+        }
+        if (!bytes) {
+          // The official blob endpoint avoids raw/CDN routing and missing CDN cache entries.
+          // Decode the pinned blob, then apply the same byte length and Git SHA checks.
+          try {
+            const data = JSON.parse(await fetchContent(`https://api.github.com/repos/${REPOSITORY}/git/blobs/${file.blobSha}`, Math.ceil(file.size * 1.5) + 4096))
+            if (data.encoding != 'base64' || data.sha != file.blobSha || typeof data.content != 'string') throw new Error('Invalid GitHub blob response')
+            bytes = verifyScriptBlob(file, Buffer.from(data.content, 'base64'))
+          } catch (error) {
+            failures.push(error)
+            throw Object.assign(new Error(`${file.path}\n${failures.map(item => item.message).join('\n')}`), { code: 'GITHUB_DOWNLOAD_FAILED', failures, path: file.path })
+          }
         }
         const script = Buffer.from(bytes).toString('utf8')
         if (bytes.includes(0) || !Buffer.from(script, 'utf8').equals(Buffer.from(bytes))) {
@@ -68,7 +67,7 @@ const buildGitHubReplacement = (existing, items) => {
     if (snapshot && snapshot != key) throw new Error('Mixed GitHub snapshots')
     snapshot = key
     paths.add(remote.path)
-    const bytes = utf8ToBytes(item.script).length
+    const bytes = Buffer.byteLength(item.script, 'utf8')
     size += bytes
     if (bytes > GITHUB_USER_API_LIMITS.maxScriptBytes || size > GITHUB_USER_API_LIMITS.maxTotalBytes) throw new Error('GitHub source batch exceeds size limit')
     if (item.invalidReason) { skipped.push(`${remote.path}: ${item.invalidReason}`); continue }
@@ -91,7 +90,7 @@ const buildGitHubReplacement = (existing, items) => {
   const scriptsToSave = []
   const managed = incoming.map(({ info, remote, script }) => {
     const previous = existing.find(api => isManaged(api) && api.remote.path == remote.path)
-    const remoteId = `user_api_github_${bytesToHex(sha256(utf8ToBytes(remote.path))).slice(0, 16)}`
+    const remoteId = `user_api_github_${bytesToHex(sha256(Buffer.from(remote.path, 'utf8'))).slice(0, 16)}`
     let id = previous?.id ?? remoteId
     while (used.has(id)) id += '_1'
     used.add(id)
