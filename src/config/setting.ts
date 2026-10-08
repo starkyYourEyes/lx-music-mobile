@@ -6,6 +6,7 @@ import settingState from '@/store/setting/state'
 import { migrateMetaData, migrateListData } from './migrate'
 import { exitApp, tipDialog } from '@/utils/tools'
 import { compareVer } from '@/utils'
+import { normalizeSourceSettings } from '@/core/music/sourceSettings'
 
 // 业务相关工具方法
 
@@ -71,7 +72,17 @@ export const updateSetting = (setting?: Partial<LX.AppSetting> | null, isInit: b
     originSetting = { ...defaultSetting }
   } else originSetting = settingState.setting
 
-  const result = mergeSetting(originSetting, setting)
+  const normalized = normalizeSourceSettings({ ...originSetting, ...setting })
+  for (const key of ['player.fallbackSources', 'player.disabledFallbackSources'] as const) {
+    if (JSON.stringify(normalized[key]) == JSON.stringify(originSetting[key])) normalized[key] = originSetting[key]
+  }
+  const result = mergeSetting(originSetting, setting ? { ...setting, ...normalized } : setting)
+  // Object settings are deliberately handled separately from legacy scalar merging.
+  if (JSON.stringify(originSetting['common.apiSourceByPlatform']) != JSON.stringify(normalized['common.apiSourceByPlatform'])) {
+    result.updatedSettingKeys.push('common.apiSourceByPlatform')
+    result.updatedSetting['common.apiSourceByPlatform'] = normalized['common.apiSourceByPlatform']
+  }
+  result.setting['common.apiSourceByPlatform'] = normalized['common.apiSourceByPlatform']
 
   result.setting.version = defaultSetting.version
 

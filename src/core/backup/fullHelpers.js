@@ -3,6 +3,7 @@ const { normalizeListeningTimeStats, normalizeRecentPlayList } = require('../net
 const { validateUserApiSyncData } = require('../userApiSync/helpers')
 const { canonicalizeRemote } = require('../userApiSync/remote')
 const { isRecord } = require('../listProfile/helpers')
+const { builtinSources } = require('../music/builtinSources')
 
 const portableSettingKey = key => !/password|cookie|token|secret|auth|sync|webdav|path|directory|device|window|tray|hotkey|apiSource|fallbackSources|disabledFallbackSources/i.test(key)
 const portableSettings = setting => Object.fromEntries(Object.entries(setting).filter(([key]) => portableSettingKey(key)))
@@ -58,10 +59,11 @@ const prepareFullRestore = (value, current) => {
     rows.push(['@user_api_catalog_v1', { apis, scripts }], ['@recent_play_list', normalizeRecentPlayList(recentPlay)], ['@listening_time_stats', stats])
     // Device preference stays local; discard IDs absent from the restored catalog.
     const setting = rows[0][1]
-    const ids = new Set(apis.map(api => api.id))
+    const ids = new Set([...builtinSources.map(api => api.id), ...apis.map(api => api.id)])
     if (!ids.has(setting['common.apiSource'])) setting['common.apiSource'] = ''
     setting['player.fallbackSources'] = (current['player.fallbackSources'] ?? []).filter(id => ids.has(id))
     setting['player.disabledFallbackSources'] = (current['player.disabledFallbackSources'] ?? []).filter(id => ids.has(id))
+    setting['common.apiSourceByPlatform'] = Object.fromEntries(Object.entries(current['common.apiSourceByPlatform'] ?? {}).filter(([platform, id]) => ['kw', 'kg', 'tx', 'wy', 'mg'].includes(platform) && ids.has(id)))
   }
   return rows
 }

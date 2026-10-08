@@ -21,6 +21,7 @@ declare global {
        * api id
        */
       'common.apiSource': string
+      'common.apiSourceByPlatform': Partial<Record<LX.OnlineSource, string>>
 
       /**
        * 音源名称类型，原名、别名
@@ -146,6 +147,8 @@ declare global {
        * 优先播放的音质
        */
       'player.playQuality': LX.Quality
+      'player.preloadNext': boolean
+      'player.autoSkipOnError': boolean
       'player.fallbackSources': string[]
       'player.disabledFallbackSources': string[]
 
