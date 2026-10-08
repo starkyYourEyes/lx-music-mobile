@@ -139,7 +139,6 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
  */
 export const setPlayMusicInfo = (listId: string | null, musicInfo: LX.Download.ListItem | LX.Music.MusicInfo | null, isTempPlay: boolean = false) => {
   playbackCoordinator.cancel('play')
-  playbackCoordinator.cancel('preload')
   beginCurrentListeningSession(musicInfo, !!global.lx.restorePlayInfo)
   playerActions.setPlayMusicInfo(listId, musicInfo, isTempPlay)
   setPlayerMusicInfo(musicInfo)

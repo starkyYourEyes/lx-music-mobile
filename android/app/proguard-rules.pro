@@ -9,6 +9,12 @@
 
 # Add any project specific keep options here:
 
+# Release instrumentation measures actual TrackPlayer cache reads with this callback.
+-keepclassmembers class androidx.media3.datasource.cache.CacheDataSource$Factory {
+    public androidx.media3.datasource.cache.CacheDataSource$Factory setEventListener(androidx.media3.datasource.cache.CacheDataSource$EventListener);
+}
+-keep interface androidx.media3.datasource.cache.CacheDataSource$EventListener { *; }
+
 -keep class com.reactnativenavigation.views.element.animators.** { *; }
 # -keepclassmembers class com.reactnativenavigation.views.element.animators.** { *; }
 

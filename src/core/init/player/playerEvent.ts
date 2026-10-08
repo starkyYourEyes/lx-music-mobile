@@ -1,3 +1,4 @@
+import settingState from '@/store/setting/state'
 import { acceptCurrentListeningSession, getCurrentListeningSessionId } from '@/store/listeningTime/action'
 import { getLoadedPlaybackSessionId } from '@/plugins/player/playList'
 import { setMusicInfo } from '@/core/player/playInfo'
@@ -31,7 +32,7 @@ export default () => {
       // 如果加载超时，则尝试刷新URL
       if (prevTimeoutId == playerState.musicInfo.id) {
         prevTimeoutId = null
-        void playNext(true)
+        if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
       } else {
         prevTimeoutId = playerState.musicInfo.id
         if (playerState.playMusicInfo.musicInfo) void setMusicUrl(playerState.playMusicInfo.musicInfo, true)
@@ -58,7 +59,7 @@ export default () => {
         setStatusText('')
         return
       }
-      void playNext(true)
+      if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
     }, 5000)
   }
 
@@ -121,12 +122,13 @@ export default () => {
     }
     if (!isEmpty()) void setStop()
 
+    if (!settingState.setting['player.autoSkipOnError']) { setStatusText(global.i18n.t('player__error')); return }
     if (isActive()) {
       setStatusText(global.i18n.t('player__error'))
       setTimeout(addDelayNextTimeout)
     } else {
       console.warn('error skip to next')
-      void playNext(true)
+      if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
     }
   }
 

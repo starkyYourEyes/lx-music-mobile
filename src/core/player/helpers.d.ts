@@ -22,6 +22,7 @@ export function shouldUseProjectSourceOnly(
 ): boolean
 
 export function resolveProjectSourceResource<Input>(params: {
+  signal?: AbortSignal
   cachedMusicInfo?: LX.Music.MusicInfoOnline | null
   matchedList?: Input[]
   getMatchedList?: () => Promise<Input[]>

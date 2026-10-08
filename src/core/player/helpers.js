@@ -26,9 +26,12 @@ const resolveProjectSourceResource = async({
   normalizeMusicInfo,
   canUse,
   getResource,
+  signal,
 }) => {
+  const assertCurrent = () => { if (signal?.aborted) throw new Error('cancel request') }
   const seen = new Set()
   const tryCandidate = async(item, isCached = false) => {
+    assertCurrent()
     let musicInfo
     try {
       musicInfo = isCached ? item : normalizeMusicInfo(item)
@@ -40,8 +43,9 @@ const resolveProjectSourceResource = async({
     seen.add(identity)
     try {
       const resource = await getResource(musicInfo)
+      assertCurrent()
       if (typeof resource == 'string' ? resource : resource?.url) return { musicInfo, resource }
-    } catch {}
+    } catch { assertCurrent() }
     return null
   }
 
@@ -49,7 +53,9 @@ const resolveProjectSourceResource = async({
     const result = await tryCandidate(cachedMusicInfo, true)
     if (result) return result
   }
+  assertCurrent()
   const candidates = getMatchedList ? await getMatchedList() : matchedList
+  assertCurrent()
   for (const item of candidates) {
     const result = await tryCandidate(item)
     if (result) return result

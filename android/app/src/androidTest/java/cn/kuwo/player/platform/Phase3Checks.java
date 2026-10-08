@@ -59,7 +59,7 @@ public class Phase3Checks {
 
     testQuickJS(context);
     testMedia(context);
-    return "10 SQLite migration/transaction/chunk/recovery checks, 3 QuickJS isolation/quality/destruction checks and 3 Media3 valid/invalid/cancel checks passed.\n";
+    return "10 SQLite migration/transaction/chunk/recovery checks, 3 QuickJS isolation/quality/destruction checks and 3 Media3 valid/invalid/cancel checks passed.\n" + SourceSyncChecks.run(context);
   }
   private static void testQuickJS(ReactApplicationContext context) throws Exception {
     HandlerThread worker=new HandlerThread("phase3-quickjs-test"); worker.start();
