@@ -1,18 +1,15 @@
 import { useCallback } from 'react'
 import Text from '@/components/common/Text'
 import { View, TouchableOpacity, ScrollView } from 'react-native'
-import { confirmDialog, createStyle } from '@/utils/tools'
+import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
-import { useUserApiList, state as userApiState } from '@/store/userApi'
+import { useUserApiList } from '@/store/userApi'
 import { useSettingValue } from '@/store/setting/hook'
 import { removeUserApi, setUserApiAllowShowUpdateAlert } from '@/core/userApi'
 import { BorderRadius } from '@/theme'
 import CheckBox from '@/components/common/CheckBox'
 import { Icon } from '@/components/common/Icon'
-import settingState from '@/store/setting/state'
-import apiSourceInfo from '@/utils/musicSdk/api-source-info'
-import { setApiSource } from '@/core/apiSource'
 
 const formatVersionName = (version: string) => {
   return /^\d/.test(version) ? `v${version}` : version
@@ -87,13 +84,7 @@ export default () => {
       bgClose: false,
     })
     if (!confirm) return
-    void removeUserApi([id]).finally(() => {
-      if (settingState.setting['common.apiSource'] == id) {
-        let backApiId = apiSourceInfo.find(api => !api.disabled)?.id
-        if (!backApiId) backApiId = userApiState.list[0]?.id
-        setApiSource(backApiId ?? '')
-      }
-    })
+    await removeUserApi([id]).catch((error: Error) => { toast(error.message, 'long') })
   }, [])
   const handleChangeAllowShowUpdateAlert = useCallback((id: string, enabled: boolean) => {
     void setUserApiAllowShowUpdateAlert(id, enabled)

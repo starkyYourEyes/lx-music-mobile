@@ -12,6 +12,7 @@ import IsShowLyricTranslation from './IsShowLyricTranslation'
 import IsShowLyricRoma from './IsShowLyricRoma'
 import IsS2T from './IsS2T'
 import MaxCache from './MaxCache'
+import PreloadNext from './PreloadNext'
 import { useI18n } from '@/lang'
 
 
@@ -29,6 +30,7 @@ export default memo(() => {
       <IsShowLyricTranslation />
       <IsShowLyricRoma />
       <IsS2T />
+      <PreloadNext />
       <MaxCache />
       <PlayHighQuality />
     </Section>
