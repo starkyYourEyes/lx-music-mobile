@@ -47,10 +47,19 @@ for (const api of apiSourceInfo) {
 const getAPI = source => apiList[`${settingState.setting['common.apiSource']}_api_${source}`]
 
 const apis = source => {
-  if (/^user_api/.test(settingState.setting['common.apiSource'])) return global.lx.apis[source]
-  const api = getAPI(source)
-  if (api) return api
-  throw new Error('Api is not found')
+  const api = /^user_api/.test(settingState.setting['common.apiSource']) ? global.lx.apis[source] : getAPI(source)
+  return {
+    ...api,
+    getMusicUrl(songInfo, quality) {
+      const controller = new AbortController()
+      // Load lazily: the SDK is also imported by candidate search utilities.
+      const { resolveOrderedSource } = require('@/core/music/orderedSource')
+      const { toNewMusicInfo } = require('@/utils')
+      const promise = resolveOrderedSource({ musicInfo: toNewMusicInfo({ ...songInfo, source }), quality: quality ?? undefined, signal: controller.signal })
+        .then(result => ({ ...result, type: result.quality, source }))
+      return { promise, cancelHttp: () => controller.abort() }
+    },
+  }
 }
 
 export { apis, supportQuality }

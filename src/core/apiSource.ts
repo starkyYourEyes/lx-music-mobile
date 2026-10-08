@@ -4,7 +4,6 @@ import musicSdk from '@/utils/musicSdk'
 import { updateSetting } from './common'
 import settingState from '@/store/setting/state'
 import { destroyUserApi, setUserApi } from './userApi'
-import apiSourceInfo from '@/utils/musicSdk/api-source-info'
 
 
 export const setApiSource = (apiId: string) => {
@@ -21,9 +20,6 @@ export const setApiSource = (apiId: string) => {
     setUserApi(apiId).catch(err => {
       if (!global.lx.apiInitPromise[1]) global.lx.apiInitPromise[2](false)
       console.log(err)
-      let api = apiSourceInfo.find(api => !api.disabled)
-      if (!api) return
-      if (api.id != settingState.setting['common.apiSource']) setApiSource(api.id)
     })
   } else {
     // @ts-expect-error

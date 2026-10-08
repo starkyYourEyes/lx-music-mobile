@@ -6,10 +6,12 @@ export interface ResolvedAudio {
   availableQuality: LX.Quality
   sourceId: string
   validated: boolean
+  persistentCache?: boolean
 }
 export const createPlaybackCoordinator = () => {
   const lanes = new Map<string, AbortController>()
   let revision = 0
+  const invalidationListeners = new Set<() => void>()
   const cache = new Map<string, { expires: number, resource: ResolvedAudio }>()
   return {
     begin(lane: 'play' | 'preload') {
@@ -19,7 +21,8 @@ export const createPlaybackCoordinator = () => {
       return controller.signal
     },
     cancel(lane: 'play' | 'preload') { lanes.get(lane)?.abort(); lanes.delete(lane) },
-    invalidate() { revision++; cache.clear(); for (const lane of lanes.values()) lane.abort(); lanes.clear() },
+    invalidate() { revision++; cache.clear(); for (const lane of lanes.values()) lane.abort(); lanes.clear(); for (const listener of invalidationListeners) listener() },
+    onInvalidate(listener: () => void) { invalidationListeners.add(listener); return () => { invalidationListeners.delete(listener) } },
     revision: () => revision,
     read(key: string, now = Date.now()) {
       const value = cache.get(key)
@@ -40,6 +43,7 @@ export const assertPlaybackCurrent = (signal: AbortSignal | undefined, revision:
 }
 export const resolveInOrder = async<T>(items: string[], attempt: (id: string) => Promise<T>, signal?: AbortSignal): Promise<T> => {
   const errors: string[] = []
+  let sourceError: Error | undefined
   for (const id of [...new Set(items)].filter(Boolean)) {
     if (signal?.aborted) throw new Error('cancel request')
     try {
@@ -47,9 +51,11 @@ export const resolveInOrder = async<T>(items: string[], attempt: (id: string) =>
       if (signal?.aborted) throw new Error('cancel request')
       return result
     } catch (error: any) {
-      if (signal?.aborted === true || error.message == 'cancel request') throw error
+      if (signal?.aborted === true || error.message == 'cancel request' || error.kind == 'cancelled') throw error
+      if (error.scope == 'source') sourceError ??= error
       errors.push(`${id}: ${String(error.message)}`)
     }
   }
-  throw new Error(`所有已启用音源均未能返回可播放音频（${errors.length} 个）。请检查网络或更新音源。`)
+  if (sourceError) throw sourceError
+  throw Object.assign(new Error(`所有已启用音源均未能返回可播放音频（${errors.length} 个）。请检查网络或更新音源。`), { kind: 'unplayable', scope: 'candidate' })
 }

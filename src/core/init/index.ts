@@ -48,7 +48,7 @@ export default async() => {
   await initUserApi(setting)
   bootLog('User Api inited.')
 
-  setApiSource(setting['common.apiSource'])
+  setApiSource(settingState.setting['common.apiSource'])
   bootLog('Api inited.')
 
   // Restoring the player can create a session; load its durable counters first.

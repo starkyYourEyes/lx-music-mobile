@@ -66,16 +66,18 @@ const getOtherSourceByLocal = async<T>(musicInfo: LX.Music.MusicInfoLocal, handl
   throw new Error('source not found')
 }
 
-export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {}, signal }: {
+export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {}, signal, quality, purpose }: {
   musicInfo: LX.Music.MusicInfoLocal
   isRefresh: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
   signal?: AbortSignal
+  quality?: LX.Quality
+  purpose?: 'play' | 'preload' | 'download'
 }): Promise<PlayerResourceInput> => {
   const path = await getLocalFilePath(musicInfo)
   if (path) return path
-  return resolveOrderedSource({ musicInfo, isRefresh, allowToggleSource, onToggleSource, signal })
+  return resolveOrderedSource({ musicInfo, isRefresh, allowToggleSource, onToggleSource, signal, quality, purpose })
 }
 
 export const getPicUrl = async({ musicInfo, listId, isRefresh, skipFilePic, onToggleSource = () => {} }: {

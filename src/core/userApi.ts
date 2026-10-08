@@ -3,8 +3,9 @@ import { addUserApi, getUserApiSyncData as getUserApiSyncDataFromStore, overwrit
 import { invalidateSourceRuntimes, loadPrimarySource } from '@/core/sourceRuntime'
 import { log as writeLog } from '@/utils/log'
 import settingState from '@/store/setting/state'
-import apiSourceInfo from '@/utils/musicSdk/api-source-info'
-import { resolveSyncedApiSource } from '@/core/userApiSync/helpers'
+import { normalizeSourceSettings } from '@/core/music/sourceSettings'
+import { getAvailableSourceIds } from '@/core/music/sourceRegistry'
+import { updateSetting } from './common'
 import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 
@@ -42,6 +43,7 @@ export const setUserApiStatus: typeof action['setStatus'] = (status, message) =>
 
 export const setUserApiList: typeof action['setUserApiList'] = (list) => {
   action.setUserApiList(list)
+  updateSetting(normalizeSourceSettings(settingState.setting, getAvailableSourceIds()))
 }
 
 export const importUserApi = async(script: string) => {
@@ -50,10 +52,15 @@ export const importUserApi = async(script: string) => {
 }
 
 export const removeUserApi = async(ids: string[]) => {
+  const activeRemoved = ids.includes(settingState.setting['common.apiSource'])
   playbackCoordinator.invalidate()
   await invalidateSourceRuntimes(ids)
   const list = await removeUserApiFromStore(ids)
-  action.setUserApiList(list)
+  setUserApiList(list)
+  if (activeRemoved) {
+    const { setApiSource } = await import('./apiSource')
+    setApiSource(settingState.setting['common.apiSource'])
+  }
 }
 
 export const getUserApiSyncData = async() => {
@@ -68,10 +75,8 @@ export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
 const applyUpdatedUserApiList = async(list: LX.UserApi.UserApiInfo[]) => {
   playbackCoordinator.invalidate()
   await invalidateSourceRuntimes()
-  action.setUserApiList(list)
-  const activeApiId = settingState.setting['common.apiSource']
-  const fallbackApiId = apiSourceInfo.find(api => !api.disabled)?.id ?? ''
-  const nextApiId = resolveSyncedApiSource(activeApiId, list, fallbackApiId)
+  setUserApiList(list)
+  const nextApiId = settingState.setting['common.apiSource']
   if (!/^user_api/.test(nextApiId)) {
     const { setApiSource } = await import('./apiSource')
     setApiSource(nextApiId)

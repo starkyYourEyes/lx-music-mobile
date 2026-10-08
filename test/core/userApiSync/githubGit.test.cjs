@@ -146,6 +146,9 @@ test('metadata and fallback failures never reach the real update catalog mutatio
       '@/utils/nativeModules/userApi': {}, '@/utils/log': {},
     '@/store/setting/state': {}, '@/utils/musicSdk/api-source-info': [],
     '@/core/userApiSync/helpers': {},
+    '@/core/music/sourceSettings': loadTs('src/core/music/sourceSettings.ts'),
+    '@/core/music/sourceRegistry': { getAvailableSourceIds: () => new Set(['gdstudio']) },
+    './common': { updateSetting() { throw new Error('failed download must not mutate settings') } },
     '@/core/userApiSync/githubClient': { createGitHubClient: () => createGitHubClient(request), buildGitHubReplacement },
   })
   await assert.rejects(userApi.updateGitHubUserApis(), error => {

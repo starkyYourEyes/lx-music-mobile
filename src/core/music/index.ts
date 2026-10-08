@@ -32,6 +32,7 @@ export const getMusicUrl = async({
   onToggleSource,
   allowToggleSource,
   signal,
+  purpose,
 }: {
   musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   isRefresh?: boolean
@@ -39,15 +40,16 @@ export const getMusicUrl = async({
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
   signal?: AbortSignal
+  purpose?: 'play' | 'preload' | 'download'
 }): Promise<PlayerResourceInput> => {
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
+    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal, quality, purpose })
   } else if (musicInfo.source == 'local') {
-    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal })
+    return getLocalMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal, quality, purpose })
   } else if (musicInfo.source == 'webdav') {
     return getWebDAVMusicUrl({ musicInfo, isRefresh })
   } else {
-    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource, signal })
+    return getOnlineMusicUrl({ musicInfo, isRefresh, quality, onToggleSource, allowToggleSource, signal, purpose })
   }
 }
 
