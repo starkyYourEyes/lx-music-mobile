@@ -1,0 +1,49 @@
+import { state } from '@/store/userApi'
+import { getSourceRuntime, requestSource, sourceFingerprint } from '@/core/sourceRuntime'
+import { toOldMusicInfo } from '@/utils'
+import gdStudio, { qualityOrder } from '@/utils/musicSdk/gdstudio'
+import { builtinSources } from './builtinSources'
+
+export interface SourceResolution {
+  url: string
+  headers?: Record<string, string>
+  quality: LX.Quality | null
+  requestedQuality: LX.Quality
+  persistentCache: boolean
+}
+export interface PlaybackSourceAdapter {
+  id: string
+  fingerprint: string
+  capabilities: (signal?: AbortSignal) => Promise<Partial<Record<LX.OnlineSource, LX.Quality[]>>>
+  resolve: (song: LX.Music.MusicInfoOnline, quality: LX.Quality, options: { purpose: 'play' | 'preload' | 'download', signal?: AbortSignal }) => Promise<SourceResolution>
+}
+export const getAvailableSourceIds = () => new Set([...builtinSources.filter(item => !item.disabled).map(item => item.id), ...state.list.map(item => item.id)])
+const gdAdapter: PlaybackSourceAdapter = {
+  id: 'gdstudio',
+  fingerprint: 'gdstudio:1',
+  capabilities: async() => ({ wy: [...qualityOrder] }),
+  async resolve(song, quality, options) {
+    if (song.source != 'wy') throw Object.assign(new Error('GD only supports NetEase'), { kind: 'unsupported' })
+    return gdStudio.resolve(String(song.meta.songId), quality, options)
+  },
+}
+export const getSourceAdapter = (id: string): PlaybackSourceAdapter | null => {
+  if (id == gdAdapter.id) return gdAdapter
+  const info = state.list.find(item => item.id == id)
+  if (!info) return null
+  return {
+    id,
+    fingerprint: sourceFingerprint(info),
+    async capabilities(signal) {
+      const runtime = await getSourceRuntime(id)
+      if (signal?.aborted) throw new Error('cancel request')
+      return Object.fromEntries(Object.entries(runtime.sources).filter(([, source]) => source?.actions.includes('musicUrl')).map(([source, info]) => [source, info?.qualitys ?? []]))
+    },
+    async resolve(song, quality, options) {
+      const result = await requestSource(id, song.source, 'musicUrl', toOldMusicInfo(song), quality, options.signal)
+      const data = result?.data as { url?: unknown, headers?: Record<string, string>, quality?: unknown } | undefined
+      if (typeof data?.url != 'string' || !/^https?:\/\//i.test(data.url)) throw new Error('音源未返回音频地址')
+      return { url: data.url, headers: data.headers, quality: qualityOrder.includes(data.quality as LX.Quality) ? data.quality as LX.Quality : null, requestedQuality: quality, persistentCache: true }
+    },
+  }
+}
