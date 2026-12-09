@@ -45,6 +45,16 @@ export const handlePlay = (time: number) => {
   void playDesktopLyric(time)
 }
 
+// Reposition the existing parser synchronously, including when audio stays paused.
+export const seek = (seconds: number) => {
+  if (!playerState.musicInfo.lrc) return
+  if (playerState.isPlay) handlePlay(seconds * 1000)
+  else {
+    lrcPlay(seconds * 1000)
+    lrcPause()
+  }
+}
+
 /**
  * pause lyric
  */
@@ -84,6 +94,7 @@ export const toggleTranslation = async(isShowTranslation: boolean) => {
   lrcToggleTranslation(isShowTranslation)
   await toggleDesktopLyricTranslation(isShowTranslation)
   if (playerState.isPlay) play()
+  else seek(playerState.progress.nowPlayTime)
 }
 
 /**
@@ -94,6 +105,7 @@ export const toggleRoma = async(isShowLyricRoma: boolean) => {
   lrcToggleRoma(isShowLyricRoma)
   await toggleDesktopLyricRoma(isShowLyricRoma)
   if (playerState.isPlay) play()
+  else seek(playerState.progress.nowPlayTime)
 }
 
 export const play = () => {
@@ -114,4 +126,5 @@ export const setLyric = async() => {
   }
 
   if (playerState.isPlay) play()
+  else seek(playerState.progress.nowPlayTime)
 }

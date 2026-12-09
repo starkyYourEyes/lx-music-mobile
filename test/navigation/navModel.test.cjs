@@ -46,15 +46,19 @@ test('legacy nav ids open the mapped tab', async() => {
 })
 
 test('mini player switches on a long swipe or directional fling', () => {
-  const { resolveSwipeAction } = load('src/components/player/PlayerBar/swipe.ts')
-  assert.equal(resolveSwipeAction(-101, 0, 300), 'next')
-  assert.equal(resolveSwipeAction(101, 0, 300), 'prev')
-  assert.equal(resolveSwipeAction(100, 0, 300), null)
-  assert.equal(resolveSwipeAction(-24, -1, 300), 'next')
-  assert.equal(resolveSwipeAction(24, 1, 300), 'prev')
-  assert.equal(resolveSwipeAction(24, -1, 300), null)
-  assert.equal(resolveSwipeAction(2, 1, 300), null)
-  assert.equal(resolveSwipeAction(-101, -1, 0), null)
+  const { resolveSwipeAction } = load('src/core/player/resolveSwipeAction.ts')
+  const width = 300
+  assert.equal(resolveSwipeAction({ dx: -101, vx: 0, width }), 'next')
+  assert.equal(resolveSwipeAction({ dx: 101, vx: 0, width }), 'prev')
+  assert.equal(resolveSwipeAction({ dx: 100, vx: 0, width }), null)
+  assert.equal(resolveSwipeAction({ dx: -24, vx: -1, width }), 'next')
+  assert.equal(resolveSwipeAction({ dx: 24, vx: 1, width }), 'prev')
+  assert.equal(resolveSwipeAction({ dx: 24, vx: -1, width }), null)
+  assert.equal(resolveSwipeAction({ dx: 2, vx: 1, width }), null)
+  assert.equal(resolveSwipeAction({ dx: -101, vx: -1, width: 0 }), null)
+  assert.equal(resolveSwipeAction({ dx: 8, vx: 0.6, width }), null)
+  assert.equal(resolveSwipeAction({ dx: 9, vx: 0.6, width }), 'prev')
+  assert.equal(resolveSwipeAction({ dx: 9, vx: 0.59, width }), null)
 })
 
 test('mini progress stays on the bottom edge and only seeks when enabled', () => {
@@ -139,17 +143,23 @@ test('mini player counts the movement before PanResponder takes over a press', (
     '@/lang': { useI18n: () => key => key },
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next') },
-    './swipe': load('src/components/player/PlayerBar/swipe.ts'),
+    '@/core/player/resolveSwipeAction': load('src/core/player/resolveSwipeAction.ts'),
     './components/Pic': 'Cover', './components/Title': 'Title',
     './components/PlayInfo': 'Progress', './components/ControlBtn': 'Controls',
   })
   const tree = MiniPlayer({})
   tree.props.onLayout({ nativeEvent: { layout: { width: 300 } } })
-  const touch = pageX => ({ nativeEvent: { pageX } })
+  const touch = (pageX, pageY = 0) => ({ nativeEvent: { pageX, pageY } })
   responder.onStartShouldSetPanResponderCapture(touch(200))
   assert.equal(responder.onMoveShouldSetPanResponderCapture(touch(185), { dx: -15, dy: 1 }), true)
   // RN resets dx at grant. The finger has already moved 15 dp.
   responder.onPanResponderGrant(touch(185), { dx: 0 })
   responder.onPanResponderRelease(touch(96), { dx: -89, vx: 0 })
+  assert.deepEqual(calls, ['next'])
+
+  responder.onStartShouldSetPanResponderCapture(touch(200))
+  assert.equal(responder.onMoveShouldSetPanResponderCapture(touch(185), { dx: -15, dy: 0 }), true)
+  responder.onPanResponderGrant(touch(185), { dx: 0 })
+  responder.onPanResponderRelease(touch(96, 120), { dx: -89, dy: 120, vx: -1 })
   assert.deepEqual(calls, ['next'])
 })

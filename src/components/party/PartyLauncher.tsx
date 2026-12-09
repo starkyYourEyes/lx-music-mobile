@@ -4,6 +4,7 @@ import Dialog, { type DialogType } from '@/components/common/Dialog'
 import Input from '@/components/common/Input'
 import Text from '@/components/common/Text'
 import { Icon } from '@/components/common/Icon'
+import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { usePartyRoom } from '@/store/party/hook'
 import { usePlayMusicInfo } from '@/store/player/hook'
@@ -130,6 +131,7 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
   renderTrigger?: (open: () => void, joined: boolean) => ReactNode
 }) => {
   const theme = useTheme()
+  const t = useI18n()
   const room = usePartyRoom()
   const playMusicInfo = usePlayMusicInfo()
   const syncStatus = useSyncStatus()
@@ -254,7 +256,6 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
   return (
     <>
       {renderTrigger ? renderTrigger(openDialog, !!room) : <TouchableOpacity
-        accessibilityRole="button" accessibilityLabel={TEXT.panelTitle}
         activeOpacity={0.8}
         style={{
           ...styles.launcher,
@@ -263,6 +264,8 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
           borderRadius: buttonSize / 2,
           backgroundColor: room ? theme['c-primary-light-400-alpha-700'] : 'transparent',
         }}
+        accessibilityRole="button"
+        accessibilityLabel={room ? t('player_room_active', { name: room.name }) : t('player_listen_together')}
         onPress={openDialog}
       >
         <Icon

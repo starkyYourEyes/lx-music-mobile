@@ -1,121 +1,97 @@
-import { memo, useState, useRef, useMemo, useEffect } from 'react'
-import { View, AppState } from 'react-native'
-
-import Header from './components/Header'
-// import Aside from './components/Aside'
-// import Main from './components/Main'
-import Player from './Player'
-import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view'
-import Pic from './Pic'
-import Lyric from './Lyric'
+import { useCallback, useEffect, useState } from 'react'
+import { AppState, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { Icon } from '@/components/common/Icon'
+import { GradientView, font, radius, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { getTargetMusicInfo } from '@/core/player/helpers'
+import { useI18n } from '@/lang'
+import { navigations, useNavigationComponentDidAppear, useNavigationComponentDidDisappear } from '@/navigation'
+import { useLrcPlay, useLrcSet } from '@/plugins/lyric'
+import { useSourceNames, useStatusbarHeight } from '@/store/common/hook'
+import { usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook'
+import { useTheme } from '@/store/theme/hook'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
-import commonState, { type InitState as CommonState } from '@/store/common/state'
-import { createStyle } from '@/utils/tools'
-// import { useTheme } from '@/store/theme/hook'
+import { useCoverColor } from '@/utils/useCoverColor'
+import Header from './components/Header'
+import Lyric from './Lyric'
+import Pic from './Pic'
+import Player from './Player'
 
-const LyricPage = ({ activeIndex }: { activeIndex: number }) => {
-  const initedRef = useRef(false)
-  const lyric = useMemo(() => <Lyric />, [])
-  switch (activeIndex) {
-    // case 3:
-    case 1:
-      if (!initedRef.current) initedRef.current = true
-      return lyric
-    default:
-      return initedRef.current ? lyric : null
-  }
-  // return activeIndex == 0 || activeIndex == 1 ? setting : null
+function LyricCard({ color, visible, onPress }: { color: string, visible: boolean, onPress: () => void }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const lines = useLrcSet()
+  const { line } = useLrcPlay(visible)
+  const start = Math.max(0, Math.min(line - 1, lines.length - 3))
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('player_full_lyrics')} onPress={onPress} style={[styles.card, { backgroundColor: color }]}>
+    <View style={styles.cardHeader}>
+      <Text size={font.sectionTitle} style={styles.title}>{t('player_lyrics')}</Text>
+      <Icon name="chevron-right" rawSize={size.icon} color={theme['c-text']} />
+    </View>
+    {lines.length ? lines.slice(start, start + 3).map((entry, i) =>
+      <Text key={start + i} size={font.title} numberOfLines={1} style={[styles.bold, { opacity: start + i == line ? 1 : 0.55 }]}>{entry.text}</Text>)
+      : <Text size={font.secondary}>{t('player_no_lyrics')}</Text>}
+  </TouchableOpacity>
 }
 
-// global.iskeep = false
-export default memo(({ componentId }: { componentId: string }) => {
-  // const theme = useTheme()
-  const [pageIndex, setPageIndex] = useState(0)
-  const showLyricRef = useRef(false)
+export default function Vertical({ componentId }: { componentId: string }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const info = usePlayerMusicInfo()
+  const { musicInfo } = usePlayMusicInfo()
+  const song = musicInfo && getTargetMusicInfo(musicInfo)
+  const names = useSourceNames()
+  const platform = song?.source == 'webdav' ? 'WebDAV' : song?.source == 'local' ? t('player_local') : song && names[song.source]
+  const statusHeight = useStatusbarHeight()
+  const [lyricsOpen, setLyricsOpen] = useState(false)
+  const [focused, setFocused] = useState(true)
+  const [foreground, setForeground] = useState(AppState.currentState == 'active')
+  const visible = focused && foreground
+  const color = useCoverColor(info.pic, visible)
+  const closeLyrics = () => { setLyricsOpen(false) }
 
-  const onPageSelected = ({ nativeEvent }: PagerViewOnPageSelectedEvent) => {
-    setPageIndex(nativeEvent.position)
-    showLyricRef.current = nativeEvent.position == 1
-    if (showLyricRef.current) {
-      screenkeepAwake()
-    } else {
-      screenUnkeepAwake()
-    }
-  }
-
+  useNavigationComponentDidAppear(componentId, useCallback(() => { setFocused(true) }, []))
+  useNavigationComponentDidDisappear(componentId, useCallback(() => { setFocused(false) }, []))
   useEffect(() => {
-    let appstateListener = AppState.addEventListener('change', (state) => {
-      switch (state) {
-        case 'active':
-          if (showLyricRef.current && !commonState.componentIds.comment) screenkeepAwake()
-          break
-        case 'background':
-          screenUnkeepAwake()
-          break
-      }
-    })
-
-    const handleComponentIdsChange = (ids: CommonState['componentIds']) => {
-      if (ids.comment) screenUnkeepAwake()
-      else if (AppState.currentState == 'active') screenkeepAwake()
-    }
-
-    global.state_event.on('componentIdsUpdated', handleComponentIdsChange)
-
-    return () => {
-      global.state_event.off('componentIdsUpdated', handleComponentIdsChange)
-      appstateListener.remove()
-      screenUnkeepAwake()
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    const sub = AppState.addEventListener('change', state => { setForeground(state == 'active') })
+    return () => { sub.remove() }
   }, [])
+  useEffect(() => {
+    if (!lyricsOpen || !visible) return
+    screenkeepAwake()
+    return screenUnkeepAwake
+  }, [lyricsOpen, visible])
 
-  return (
-    <>
-      <Header />
-      <View style={styles.container}>
-        <PagerView
-          onPageSelected={onPageSelected}
-          // onPageScrollStateChanged={onPageScrollStateChanged}
-          style={styles.pagerView}
-        >
-          <View collapsable={false}>
-            <Pic componentId={componentId} />
-          </View>
-          <View collapsable={false}>
-            <LyricPage activeIndex={pageIndex} />
-          </View>
-        </PagerView>
-        {/* <View style={styles.pageIndicator} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pageIndicator}>
-          <View style={{ ...styles.pageIndicatorItem, backgroundColor: pageIndex == 0 ? theme['c-primary-light-100-alpha-700'] : theme['c-primary-alpha-900'] }}></View>
-          <View style={{ ...styles.pageIndicatorItem, backgroundColor: pageIndex == 1 ? theme['c-primary-light-100-alpha-700'] : theme['c-primary-alpha-900'] }}></View>
-        </View> */}
-        <Player />
+  return <GradientView colors={[color, theme['c-bg']]} style={[styles.page, { paddingTop: statusHeight }]}>
+    <Header componentId={componentId} />
+    <ScrollView contentContainerStyle={styles.content}>
+      <Pic uri={info.pic} />
+      <Player info={info} song={song} visible={visible && !lyricsOpen} />
+      <LyricCard color={color} visible={visible && !lyricsOpen} onPress={() => { setLyricsOpen(true) }} />
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_song_comments')} disabled={!song}
+        style={[styles.card, styles.cardHeader, { backgroundColor: theme['c-surface-1'] }]} onPress={() => { navigations.pushCommentScreen(componentId) }}>
+        <Text size={font.sectionTitle} style={styles.title}>{t('player_comments')}</Text>
+        <Icon name="chevron-right" rawSize={size.icon} color={theme['c-text']} />
+      </TouchableOpacity>
+      <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
+        <Text size={font.sectionTitle} style={styles.bold}>{t('player_song_info')}</Text>
+        <Text size={font.secondary} numberOfLines={2}>{t('player_album', { name: info.album || '—' })}</Text>
+        <Text size={font.secondary} numberOfLines={1}>{t('player_platform', { name: platform ?? '—' })}</Text>
       </View>
-    </>
-  )
-})
+    </ScrollView>
+    {lyricsOpen && <Modal visible animationType="none" statusBarTranslucent onRequestClose={closeLyrics}>
+      <View style={[styles.page, { paddingTop: statusHeight, backgroundColor: color }]}>
+        <Lyric visible={visible} onClose={closeLyrics} />
+      </View>
+    </Modal>}
+  </GradientView>
+}
 
-const styles = createStyle({
-  container: {
-    flex: 1,
-    flexDirection: 'column',
-  },
-  pagerView: {
-    flex: 1,
-  },
-  // pageIndicator: {
-  //   flex: 0,
-  //   flexDirection: 'row',
-  //   justifyContent: 'center',
-  //   paddingTop: 10,
-  //   // backgroundColor: 'rgba(0,0,0,0.1)',
-  // },
-  // pageIndicatorItem: {
-  //   height: 3,
-  //   width: '5%',
-  //   marginLeft: 2,
-  //   marginRight: 2,
-  //   borderRadius: 2,
-  // },
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  content: { paddingHorizontal: space.large, paddingBottom: space.large, gap: space.large },
+  card: { padding: space.gutter, borderRadius: radius.card, gap: space.small },
+  cardHeader: { flexDirection: 'row', alignItems: 'center' },
+  bold: { fontWeight: font.bold },
+  title: { flex: 1, fontWeight: font.bold },
 })

@@ -7,6 +7,7 @@ import { useKeyboard } from '@/utils/hooks'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
+import { useI18n } from '@/lang'
 import { useStatusbarHeight } from '@/store/common/hook'
 
 const styles = createStyle({
@@ -39,8 +40,8 @@ const styles = createStyle({
     // borderTopRightRadius: 8,
     flexGrow: 0,
     flexShrink: 0,
-    height: 30,
-    width: 30,
+    height: 44,
+    width: 44,
     justifyContent: 'center',
     alignItems: 'center',
     // backgroundColor: '#eee',
@@ -71,6 +72,7 @@ export default forwardRef<PopupType, PopupProps>(({
   children,
 }: PopupProps, ref) => {
   const theme = useTheme()
+  const t = useI18n()
   const { keyboardShown, keyboardHeight } = useKeyboard()
   const statusBarHeight = useStatusbarHeight()
 
@@ -83,10 +85,10 @@ export default forwardRef<PopupType, PopupProps>(({
   }))
 
   const closeBtnComponent = useMemo(() => closeBtn
-    ? <TouchableOpacity style={styles.closeBtn} onPress={() => modalRef.current?.setVisible(false)}>
+    ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={styles.closeBtn} onPress={() => modalRef.current?.setVisible(false)}>
         <Icon name="close" style={{ color: theme['c-font-label'] }} size={12} />
       </TouchableOpacity>
-    : null, [closeBtn, theme])
+    : null, [closeBtn, t, theme])
 
   const [centeredViewStyle, modalViewStyle] = useMemo(() => {
     switch (position) {

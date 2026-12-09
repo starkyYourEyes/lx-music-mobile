@@ -13,6 +13,13 @@ type CacheValue = LimitDetailCache | ListInfo
 const cache = new Map<string, CacheValue>()
 const LIST_LOAD_LIMIT = 30
 
+export const getCachedListName = (originId: string) => {
+  const key = `sdetail__${originId}`
+  const pages = cache.get(key)
+  const first = pages instanceof Map ? pages.get(key + '__1') : undefined
+  return first && !Array.isArray(first) ? first.data.info.name : undefined
+}
+
 const normalizeNeteaseListDetail = (result: LX.Netease.PlaylistDetailInfo): ListDetailInfo => ({
   ...result,
   maxPage: Math.max(1, Math.ceil(result.total / Math.max(1, result.limit))),

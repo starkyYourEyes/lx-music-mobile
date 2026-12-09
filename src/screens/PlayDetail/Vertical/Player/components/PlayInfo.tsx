@@ -1,65 +1,37 @@
-import { memo } from 'react'
-import { View } from 'react-native'
-
-import Progress from '@/components/player/ProgressBar'
-import Status from './Status'
-import { useProgress } from '@/store/player/hook'
+import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Slider from '@react-native-community/slider'
+import Text from '@/components/ui/Text'
+import { font, size } from '@/components/ui/tokens'
+import { useI18n } from '@/lang'
+import { useProgress, useStatusText } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
-import Text from '@/components/common/Text'
-import { useBufferProgress } from '@/plugins/player'
+import { formatPlayTime2 } from '@/utils'
 
-// const FONT_SIZE = 13
-
-const PlayTimeCurrent = ({ timeStr }: { timeStr: string }) => {
+export default function PlayInfo({ visible }: { visible: boolean }) {
+  const { nowPlayTime, maxPlayTime, maxPlayTimeStr } = useProgress(visible)
+  const [preview, setPreview] = useState<number | null>(null)
+  const status = useStatusText()
   const theme = useTheme()
-  // console.log(timeStr)
-  return <Text color={theme['c-500']}>{timeStr}</Text>
+  const t = useI18n()
+  return <>
+    <Slider accessibilityLabel={t('player_seek')} style={styles.slider} minimumValue={0} maximumValue={maxPlayTime || 1}
+      disabled={!maxPlayTime} value={preview ?? nowPlayTime} onSlidingStart={setPreview} onValueChange={setPreview}
+      onSlidingComplete={time => {
+        setPreview(null)
+        global.app_event.setProgress(time)
+      }}
+      minimumTrackTintColor={theme['c-accent']} maximumTrackTintColor={theme['c-divider']} thumbTintColor={theme['c-accent']} />
+    <View style={styles.times}>
+      <Text size={font.caption} color={theme['c-text-sub']}>{formatPlayTime2(preview ?? nowPlayTime)}</Text>
+      <Text size={font.caption} numberOfLines={1} color={theme['c-text-sub']} style={styles.status}>{status}</Text>
+      <Text size={font.caption} color={theme['c-text-sub']}>{maxPlayTimeStr}</Text>
+    </View>
+  </>
 }
 
-const PlayTimeMax = memo(({ timeStr }: { timeStr: string }) => {
-  const theme = useTheme()
-  return <Text color={theme['c-500']}>{timeStr}</Text>
-})
-
-export default () => {
-  const { maxPlayTimeStr, nowPlayTimeStr, progress, maxPlayTime } = useProgress()
-  const buffered = useBufferProgress()
-
-  // console.log('render playInfo')
-
-  return (
-    <>
-      <View style={styles.progress}><Progress progress={progress} duration={maxPlayTime} buffered={buffered} /></View>
-      <View style={styles.info}>
-        <PlayTimeCurrent timeStr={nowPlayTimeStr} />
-        <View style={styles.status} >
-          <Status />
-        </View>
-        <PlayTimeMax timeStr={maxPlayTimeStr} />
-      </View>
-    </>
-  )
-}
-
-
-const styles = createStyle({
-  progress: {
-    flexGrow: 1,
-    flexShrink: 0,
-    flexDirection: 'column',
-    justifyContent: 'center',
-  },
-  info: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    // alignItems: 'center',
-    // backgroundColor: '#ccc',
-  },
-  status: {
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
+const styles = StyleSheet.create({
+  slider: { height: size.touch, marginHorizontal: -14 },
+  times: { flexDirection: 'row', alignItems: 'center' },
+  status: { flex: 1, textAlign: 'center' },
 })

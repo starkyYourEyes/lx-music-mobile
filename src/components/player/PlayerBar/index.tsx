@@ -11,7 +11,7 @@ import { navigations, popTo, popToRoot } from '@/navigation'
 import { useI18n } from '@/lang'
 import { size } from '@/components/ui/tokens'
 import { playNext, playPrev } from '@/core/player/player'
-import { resolveSwipeAction } from './swipe'
+import { resolveSwipeAction } from '@/core/player/resolveSwipeAction'
 import Pic from './components/Pic'
 import Title from './components/Title'
 import ProgressLine from './components/PlayInfo'
@@ -29,21 +29,24 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
   const longPressed = useRef(false)
   const swipe = useMemo(() => {
     let startX = 0
+    let startY = 0
     const reset = () => {
       Animated.spring(offset, { toValue: 0, useNativeDriver: true, overshootClamping: true }).start()
     }
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: event => {
         startX = event.nativeEvent.pageX
+        startY = event.nativeEvent.pageY
         longPressed.current = false
         return false
       },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => !longPressed.current && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.5,
       onPanResponderGrant: () => { offset.stopAnimation() },
-      // PanResponder resets dx at grant, after the track's press has been cancelled.
+      // PanResponder resets dx and dy at grant, after the track's press has been cancelled.
       onPanResponderMove: event => { offset.setValue(event.nativeEvent.pageX - startX) },
       onPanResponderRelease: (event, { vx }) => {
-        const action = resolveSwipeAction(event.nativeEvent.pageX - startX, vx, width.current)
+        const { pageX, pageY } = event.nativeEvent
+        const action = resolveSwipeAction({ dx: pageX - startX, dy: pageY - startY, vx, width: width.current })
         if (action == 'next') void playNext()
         if (action == 'prev') void playPrev()
         reset()

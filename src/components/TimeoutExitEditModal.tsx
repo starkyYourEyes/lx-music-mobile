@@ -105,34 +105,15 @@ export const useTimeInfo = () => {
   const t = useI18n()
 
   useEffect(() => {
-    let active: boolean | null = null
-    const remove = onTimeUpdate((time, isPlayedStop) => {
-      if (time < 0) {
-        if (active) {
-          setExitTimeInfo({
-            cancelText: isPlayedStop ? t('timeout_exit_btn_wait_cancel') : '',
-            confirmText: '',
-            isPlayedStop,
-            active: false,
-          })
-          active = false
-        }
-      } else {
-        if (active !== true) {
-          setExitTimeInfo({
-            cancelText: t('timeout_exit_btn_cancel'),
-            confirmText: t('timeout_exit_btn_update'),
-            isPlayedStop,
-            active: true,
-          })
-          active = true
-        }
-      }
+    return onTimeUpdate((time, isPlayedStop) => {
+      const active = time >= 0
+      const cancelText = isPlayedStop ? t('timeout_exit_btn_wait_cancel') : active ? t('timeout_exit_btn_cancel') : ''
+      const confirmText = active ? t('timeout_exit_btn_update') : ''
+      setExitTimeInfo(previous =>
+        previous.active == active && previous.isPlayedStop == isPlayedStop && previous.cancelText == cancelText && previous.confirmText == confirmText
+          ? previous
+          : { active, isPlayedStop, cancelText, confirmText })
     })
-
-    return () => {
-      remove()
-    }
   }, [t])
 
   return exitTimeInfo

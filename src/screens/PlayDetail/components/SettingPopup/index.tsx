@@ -10,6 +10,7 @@ import SettingLrcFontSize from './settings/SettingLrcFontSize'
 import SettingLrcAlign from './settings/SettingLrcAlign'
 
 export interface SettingPopupProps extends Omit<PopupProps, 'children'> {
+  section?: 'playback' | 'lyrics'
   direction: 'vertical' | 'horizontal'
 }
 
@@ -17,7 +18,7 @@ export interface SettingPopupType {
   show: () => void
 }
 
-export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction, ...props }, ref) => {
+export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction, section, ...props }, ref) => {
   const [visible, setVisible] = useState(false)
   const popupRef = useRef<PopupType>(null)
   // console.log('render import export')
@@ -39,14 +40,18 @@ export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction, ...
   return (
     visible
       ? (
-        <Popup ref={popupRef} title={t('play_detail_setting_title')} {...props}>
+        <Popup ref={popupRef} title={t(section == 'lyrics' ? 'player_lyric_settings' : section == 'playback' ? 'setting_player' : 'play_detail_setting_title')} {...props}>
           <ScrollView>
             <View onStartShouldSetResponder={() => true}>
-              <SettingLyricProgress />
-              <SettingVolume />
-              <SettingPlaybackRate />
-              <SettingLrcFontSize direction={direction} />
-              <SettingLrcAlign />
+              {section != 'lyrics' && <>
+                <SettingVolume />
+                <SettingPlaybackRate />
+              </>}
+              {section != 'playback' && <>
+                <SettingLrcFontSize direction={direction} />
+                <SettingLrcAlign />
+                <SettingLyricProgress />
+              </>}
             </View>
           </ScrollView>
         </Popup>

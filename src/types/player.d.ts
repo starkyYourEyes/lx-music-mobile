@@ -5,6 +5,7 @@ declare global {
     namespace Player {
       interface MusicInfo {
         quality?: LX.Quality | null
+        sourceId?: string | null
         qualityVerified?: boolean
         id: string | null
         pic: string | null | undefined

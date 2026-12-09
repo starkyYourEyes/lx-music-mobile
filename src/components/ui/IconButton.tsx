@@ -7,15 +7,16 @@ interface Props {
   icon: string
   accessibilityLabel: string
   onPress: () => void
+  selected?: boolean
   disabled?: boolean
 }
 
-export function IconButton({ icon, accessibilityLabel, onPress, disabled }: Props) {
+export function IconButton({ icon, accessibilityLabel, onPress, disabled, selected }: Props) {
   const theme = useTheme()
   return (
     <TouchableOpacity style={styles.button} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <Icon name={icon} rawSize={size.icon} color={theme[disabled ? 'c-text-sub' : 'c-text']} />
+      accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}>
+      <Icon name={icon} rawSize={size.icon} color={theme[disabled ? 'c-text-sub' : selected ? 'c-accent' : 'c-text']} />
     </TouchableOpacity>
   )
 }

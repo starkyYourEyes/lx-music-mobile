@@ -15,6 +15,7 @@ interface SetResourceOptions {
 }
 
 export interface PlayerResource {
+  sourceId?: string
   cacheKey?: string | null
   cacheWrite?: boolean
   quality?: LX.Quality | null

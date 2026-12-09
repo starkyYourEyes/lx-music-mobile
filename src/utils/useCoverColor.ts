@@ -6,7 +6,7 @@ import { coverBackground, getCoverColor } from './coverColor'
 
 const TRANSITION_MS = 200
 
-export const useCoverColor = (url: string | null | undefined): string => {
+export const useCoverColor = (url: string | null | undefined, visible = true): string => {
   const theme = useTheme()
   const mode = theme.isDark ? 'dark' : 'light'
   const accent = theme['c-accent']
@@ -14,6 +14,7 @@ export const useCoverColor = (url: string | null | undefined): string => {
   const displayed = useRef(color)
 
   useEffect(() => {
+    if (!visible) return
     let active = true
     let frame: number | undefined
     void getCoverColor(url, mode, accent).then(target => {
@@ -35,7 +36,7 @@ export const useCoverColor = (url: string | null | undefined): string => {
       active = false
       if (frame != null) cancelAnimationFrame(frame)
     }
-  }, [url, mode, accent])
+  }, [url, mode, accent, visible])
   return color
 }
 

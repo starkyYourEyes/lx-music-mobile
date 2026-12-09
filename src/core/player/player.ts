@@ -1,6 +1,6 @@
 import { getCurrentListeningSessionId } from '@/store/listeningTime/action'
 import { playbackCoordinator } from '@/core/music/playbackSession'
-import { buildPlaceholderUrl, isPlaceholderUrl } from '@/core/music/audioCacheKey'
+import { audioCacheKeyPrefix, buildPlaceholderUrl, getAudioCacheSongId, isPlaceholderUrl } from '@/core/music/audioCacheKey'
 import { audioCachePolicy, shouldWriteAudioCache } from '@/core/music/audioCachePolicy'
 import { audioCache, findCachedAudio } from '@/plugins/player/audioCache'
 import { nextMusicPreload } from './preloadResource'
@@ -217,7 +217,9 @@ export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefr
   const fromCache = async(mode: 'target' | 'best'): Promise<PlayerResource | null> => {
     const hit = await findCachedAudio(song, targetQuality, mode).catch(() => null)
     assertCurrent()
-    return hit && { url: buildPlaceholderUrl(hit.key), quality: hit.quality, cacheKey: hit.key, cacheWrite: false }
+    if (!hit) return null
+    const prefix = audioCacheKeyPrefix(song.source, getAudioCacheSongId(song), hit.quality)
+    return { url: buildPlaceholderUrl(hit.key), quality: hit.quality, sourceId: hit.key.slice(prefix.length), cacheKey: hit.key, cacheWrite: false }
   }
   if (!failedCacheKey) {
     const hit = await fromCache('target')
@@ -302,7 +304,7 @@ export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.Lis
     const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
     const placeholder = !!resource.cacheKey && isPlaceholderUrl(resource.url)
     if (placeholder) setStatusText(global.i18n.t('player__using_cached_audio'))
-    setMusicInfo({ quality: resource.quality ?? null, qualityVerified: placeholder })
+    setMusicInfo({ sourceId: resource.sourceId ?? null, quality: resource.quality ?? null, qualityVerified: placeholder })
     setResource(musicInfo, resource, {
       startTime: normalizedOptions.startTime,
     })

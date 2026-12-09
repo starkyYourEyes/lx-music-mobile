@@ -1,92 +1,38 @@
-import { useI18n } from '@/lang'
-import { TouchableOpacity, View } from 'react-native'
-import { Icon } from '@/components/common/Icon'
-import { useTheme } from '@/store/theme/hook'
-// import { useIsPlay } from '@/store/player/hook'
+import { StyleSheet, View } from 'react-native'
+import { IconButton, PlayButton, space } from '@/components/ui'
+import { updateSetting } from '@/core/common'
+import { cycleRepeat, describePlayMode, toggleShuffle, type PlayMode } from '@/core/player/playModeButtons'
 import { playNext, playPrev, togglePlay } from '@/core/player/player'
+import { useI18n } from '@/lang'
 import { useIsPlay } from '@/store/player/hook'
-import { createStyle } from '@/utils/tools'
-import { useWindowSize } from '@/utils/hooks'
-import { BTN_WIDTH } from './MoreBtn/Btn'
-import { useMemo } from 'react'
+import { getLastNonRandomMode } from '@/store/setting/action'
+import { useSettingValue } from '@/store/setting/hook'
+import settingState from '@/store/setting/state'
+import { toast } from '@/utils/tools'
 
-const PrevBtn = ({ size }: { size: number }) => {
-  const theme = useTheme()
+const repeatIcons = { all: 'list-loop', one: 'single-loop', off: 'list-order', stopAfter: 'single' }
+const modeLabels = { list: 'play_list_order', listLoop: 'play_list_loop', random: 'play_list_random', singleLoop: 'play_single_loop', none: 'player_stop_after' } as const
+
+export default function Controls() {
   const t = useI18n()
-  const handlePlayPrev = () => {
-    void playPrev()
+  const mode = useSettingValue('player.togglePlayMethod')
+  const playing = useIsPlay()
+  const { shuffle, repeat } = describePlayMode(mode)
+  const select = (next: PlayMode) => {
+    updateSetting({ 'player.togglePlayMethod': next })
+    toast(t(modeLabels[next]))
   }
-  return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={t('play_prev')} activeOpacity={0.65} onPress={handlePlayPrev}>
-      <Icon name='prevMusic' color={theme['c-button-font']} rawSize={size * 0.48} />
-    </TouchableOpacity>
-  )
-}
-const NextBtn = ({ size }: { size: number }) => {
-  const theme = useTheme()
-  const t = useI18n()
-  const handlePlayNext = () => {
-    void playNext()
-  }
-  return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={t('play_next')} activeOpacity={0.65} onPress={handlePlayNext}>
-      <Icon name='nextMusic' color={theme['c-button-font']} rawSize={size * 0.48} />
-    </TouchableOpacity>
-  )
+  return <View style={styles.controls}>
+    <IconButton icon="list-random" selected={shuffle} accessibilityLabel={t('play_list_random')}
+      onPress={() => { select(toggleShuffle(settingState.setting['player.togglePlayMethod'], getLastNonRandomMode()).mode) }} />
+    <IconButton icon="prevMusic" accessibilityLabel={t('play_prev')} onPress={() => { void playPrev() }} />
+    <PlayButton tone="light" playing={playing} onPress={togglePlay} />
+    <IconButton icon="nextMusic" accessibilityLabel={t('play_next')} onPress={() => { void playNext() }} />
+    <IconButton icon={repeatIcons[repeat]} selected={repeat != 'off'} accessibilityLabel={t('player_repeat_mode', { mode: t(modeLabels[shuffle ? 'list' : mode]) })}
+      onPress={() => { select(cycleRepeat(settingState.setting['player.togglePlayMethod'])) }} />
+  </View>
 }
 
-const TogglePlayBtn = ({ size }: { size: number }) => {
-  const theme = useTheme()
-  const t = useI18n()
-  const isPlay = useIsPlay()
-  return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(isPlay ? 'pause' : 'play')} style={{ ...styles.cotrolBtn, width: size, height: size, borderRadius: size / 2, backgroundColor: theme['c-primary-font'] }} activeOpacity={0.65} onPress={togglePlay}>
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-content-background']} rawSize={size * 0.48} />
-    </TouchableOpacity>
-  )
-}
-
-const MAX_SIZE = BTN_WIDTH * 1.6
-const MIN_SIZE = BTN_WIDTH * 1.2
-
-export default () => {
-  const winSize = useWindowSize()
-  const maxHeight = Math.max(winSize.height * 0.11, MIN_SIZE)
-  const containerStyle = useMemo(() => {
-    return {
-      ...styles.conatiner,
-      maxHeight,
-    }
-  }, [maxHeight])
-  const size = Math.min(Math.max(winSize.width * 0.33 * global.lx.fontSize * 0.4, MIN_SIZE), MAX_SIZE, maxHeight)
-
-  return (
-    <View style={containerStyle}>
-      <PrevBtn size={size} />
-      <TogglePlayBtn size={size}/>
-      <NextBtn size={size} />
-    </View>
-  )
-}
-
-
-const styles = createStyle({
-  conatiner: {
-    flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    alignItems: 'center',
-    flexGrow: 1,
-    flexShrink: 1,
-    paddingHorizontal: '4%',
-    paddingVertical: 22,
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
-  },
-  cotrolBtn: {
-    justifyContent: 'center',
-    alignItems: 'center',
-
-    // backgroundColor: '#ccc',
-    shadowOpacity: 1,
-    textShadowRadius: 1,
-  },
+const styles = StyleSheet.create({
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.small },
 })
