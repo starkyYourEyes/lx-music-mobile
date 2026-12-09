@@ -9,13 +9,14 @@ import {
 } from './online'
 import { buildLyricInfo, getCachedLyricInfo } from './utils'
 
-export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {}, signal, quality, purpose = 'download' }: {
+export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = true, onToggleSource = () => {}, signal, quality, cacheWrite, purpose = 'download' }: {
   musicInfo: LX.Download.ListItem
   isRefresh: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
   signal?: AbortSignal
   quality?: LX.Quality
+  cacheWrite?: boolean
   purpose?: 'play' | 'preload' | 'download'
 }): Promise<PlayerResourceInput> => {
   // if (!isRefresh) {
@@ -23,7 +24,7 @@ export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = tru
   //   if (path) return path
   // }
 
-  return getOnlineMusicUrl({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource, signal, quality: quality ?? musicInfo.metadata.quality, purpose })
+  return getOnlineMusicUrl({ musicInfo: musicInfo.metadata.musicInfo, isRefresh, onToggleSource, allowToggleSource, signal, quality: quality ?? musicInfo.metadata.quality, purpose, cacheWrite })
 }
 
 export const getPicUrl = async({ musicInfo, isRefresh, listId, onToggleSource = () => {} }: {

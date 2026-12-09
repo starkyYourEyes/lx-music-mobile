@@ -1,6 +1,6 @@
 import settingState from '@/store/setting/state'
 import { acceptCurrentListeningSession, getCurrentListeningSessionId } from '@/store/listeningTime/action'
-import { getLoadedPlaybackSessionId } from '@/plugins/player/playList'
+import { getLoadedPlaceholderKey, getLoadedPlaybackSessionId } from '@/plugins/player/playList'
 import { setMusicInfo } from '@/core/player/playInfo'
 import { playNext, setMusicUrl } from '@/core/player/player'
 import { setStatusText } from '@/core/player/playStatus'
@@ -14,6 +14,7 @@ import { addRecentPlayMusic } from '@/store/recentPlay/action'
 
 export default () => {
   let retryNum = 0
+  let failedPlaceholderKey: string | null = null
   let prevTimeoutId: string | null = null
   let recentMusicIdentity = ''
 
@@ -82,7 +83,7 @@ export default () => {
     if (getLoadedPlaybackSessionId() != getCurrentListeningSessionId()) return
     acceptCurrentListeningSession(getLoadedPlaybackSessionId())
     setMusicInfo({ qualityVerified: true })
-    setStatusText('')
+    setStatusText(getLoadedPlaceholderKey() ? global.i18n.t('player__using_cached_audio') : '')
     clearLoadingTimeout()
     const musicInfo = playerState.playMusicInfo.musicInfo
     if (!musicInfo) return
@@ -107,6 +108,15 @@ export default () => {
     if (!playerState.musicInfo.id) return
     clearLoadingTimeout()
     if (global.lx.isPlayedStop) return
+    const key = getLoadedPlaceholderKey()
+    if (key && playerState.playMusicInfo.musicInfo) {
+      if (getLoadedPlaybackSessionId() != getCurrentListeningSessionId() || key == failedPlaceholderKey) return
+      failedPlaceholderKey = key
+      retryNum = 2
+      prevTimeoutId = playerState.musicInfo.id
+      void setMusicUrl(playerState.playMusicInfo.musicInfo, { isRefresh: true, failedCacheKey: key })
+      return
+    }
     if (playerState.playMusicInfo.musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
       let musicInfo = playerState.playMusicInfo.musicInfo
       void getPosition().then((position) => {
@@ -134,6 +144,7 @@ export default () => {
 
   const handleSetPlayInfo = () => {
     retryNum = 0
+    failedPlaceholderKey = null
     prevTimeoutId = null
     recentMusicIdentity = ''
     clearDelayNextTimeout()

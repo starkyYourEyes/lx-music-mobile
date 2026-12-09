@@ -35,6 +35,7 @@ test('cancellation during native skip removes old tracks before the next song ca
       },
     },
     'react-native-background-timer': { setTimeout, clearTimeout },
+    '@/core/music/audioCacheKey': load('src/core/music/audioCacheKey.ts'),
     '@/config': { defaultUrl: 'asset:///silent.mp3' },
     '@/store/setting/state': { setting: {} },
   })
@@ -44,13 +45,17 @@ test('cancellation during native skip removes old tracks before the next song ca
   await settle()
   assert.ok(releaseSkip)
   a.abort()
-  player.playMusic(song('B'), { url: 'https://test/B', sessionId: 'B' }, 0)
+  player.playMusic(song('B'), { url: 'https://lx-audio-cache.invalid/kw_B_320k_user_api_A', cacheKey: 'kw_B_320k_user_api_A', cacheWrite: false, sessionId: 'B' }, 0)
   releaseSkip()
   await settle(); await settle()
   assert.deepEqual(played, ['kw:B'])
   assert.deepEqual(failures, [])
   assert.equal(queue.length, 2)
   assert.ok(queue.every(track => track.musicId == 'kw:B'))
+  assert.equal(player.getLoadedPlaceholderKey(), 'kw_B_320k_user_api_A')
+  assert.equal(queue[0].cacheKey, 'kw_B_320k_user_api_A')
+  assert.equal(queue[0].cacheWrite, false)
+  assert.equal(queue[1].cacheKey, undefined)
   assert.equal(player.getLoadedPlaybackSessionId(), 'B')
   assert.equal((await player.getCurrentTrack()).musicId, 'kw:B')
 })

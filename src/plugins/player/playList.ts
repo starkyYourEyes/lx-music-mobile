@@ -3,13 +3,15 @@ import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
-import type { PlayerResourceInput } from './utils'
+import { isPlaceholderUrl } from '@/core/music/audioCacheKey'
+import type { PlayerResource, PlayerResourceInput } from './utils'
 
 
 const list: LX.Player.Track[] = []
 let loadedMusicIdentity = ''
-let loadedPlaybackSessionId: string | undefined
-export const getLoadedPlaybackSessionId = () => loadedPlaybackSessionId
+let loadedResource: PlayerResource | undefined
+export const getLoadedPlaybackSessionId = () => loadedResource?.sessionId
+export const getLoadedPlaceholderKey = () => loadedResource && isPlaceholderUrl(loadedResource.url) ? loadedResource.cacheKey : null
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(data:image\/|https?:\/\/.+|\/.+)/
@@ -40,7 +42,7 @@ const formatMusicInfo = (musicInfo: LX.Player.PlayMusic) => {
   }
 }
 
-const normalizeResource = (resource: PlayerResourceInput) => typeof resource == 'string'
+const normalizeResource = (resource: PlayerResourceInput): PlayerResource => typeof resource == 'string'
   ? { url: resource, headers: undefined }
   : resource
 
@@ -51,7 +53,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInp
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   const album = mInfo.album || undefined
   const artwork = isShowNotificationImage && mInfo.pic && httpRxp.test(mInfo.pic) ? mInfo.pic : undefined
-  const { url, headers } = normalizeResource(resource)
+  const { url, headers, cacheKey, cacheWrite } = normalizeResource(resource)
   if (url) {
     track.push({
       id: `${mInfo.id}__//${Math.random()}__//audio`,
@@ -62,6 +64,7 @@ const buildTracks = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInp
       artwork,
       userAgent: defaultUserAgent,
       headers,
+      ...(cacheKey ? { cacheKey, cacheWrite } : {}),
       musicId: musicIdentity,
       // original: { ...musicInfo },
       duration,
@@ -126,7 +129,7 @@ export const getCurrentTrack = async() => {
 export const getLoadedMusicIdentity = () => loadedMusicIdentity
 export const resetLoadedMusicIdentity = () => {
   loadedMusicIdentity = ''
-  loadedPlaybackSessionId = undefined
+  loadedResource = undefined
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, lyric?: string, force = false) => {
@@ -167,7 +170,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
     await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
     if (!current()) return
     loadedMusicIdentity = musicIdentity
-    loadedPlaybackSessionId = typeof resource == 'string' ? undefined : resource.sessionId
+    loadedResource = normalizeResource(resource)
 
     if (currentTrackIndex == null) {
       if (!isTempTrack(track.id as string)) {

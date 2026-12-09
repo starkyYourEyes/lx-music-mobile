@@ -5,6 +5,8 @@ export interface ResolvedAudio {
   targetQuality: LX.Quality
   availableQuality: LX.Quality
   sourceId: string
+  cacheKey?: string
+  cacheWrite?: boolean
   validated: boolean
   persistentCache?: boolean
 }

@@ -1,5 +1,8 @@
 import { getCurrentListeningSessionId } from '@/store/listeningTime/action'
 import { playbackCoordinator } from '@/core/music/playbackSession'
+import { buildPlaceholderUrl, isPlaceholderUrl } from '@/core/music/audioCacheKey'
+import { audioCachePolicy, shouldWriteAudioCache } from '@/core/music/audioCachePolicy'
+import { audioCache, findCachedAudio } from '@/plugins/player/audioCache'
 import { nextMusicPreload } from './preloadResource'
 import { preloadFailureState } from './preloadState'
 import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop } from '@/plugins/player'
@@ -34,7 +37,7 @@ import { LIST_IDS } from '@/config/constant'
 import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
 import partyState from '@/store/party/state'
-import type { PlayerResourceInput } from '@/plugins/player/utils'
+import type { PlayerResource, PlayerResourceInput } from '@/plugins/player/utils'
 import { ensurePrivateFmNextSongs, exitPrivateFmMode, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
 import privateFmState from '@/store/privateFm/state'
 import listState from '@/store/list/state'
@@ -180,28 +183,74 @@ const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, i
   })
 }
 
-export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefresh = false, signal?: AbortSignal, purpose: 'play' | 'preload' = 'play'): Promise<PlayerResourceInput> => {
-  if (signal?.aborted) throw new Error('cancel request')
-  // Resolve against the original identity. The resolver owns candidate matching
-  // and fixes the source order before considering other platforms.
-  return getMusicUrl({
-    musicInfo,
-    isRefresh,
-    signal,
-    purpose,
-    onToggleSource() {
-      if (purpose == 'play' && !diffCurrentMusicInfo(musicInfo)) setStatusText(global.i18n.t('toggle_source_try'))
-    },
-  })
+const isResolutionCancelled = (error: unknown) => {
+  if (!error || typeof error != 'object') return false
+  if ('kind' in error && error.kind == 'cancelled') return true
+  return 'message' in error && (error.message == requestMsg.cancelRequest || error.message == 'cancel request')
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, signal?: AbortSignal): Promise<PlayerResourceInput | null> => {
+export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefresh = false, signal?: AbortSignal, purpose: 'play' | 'preload' = 'play', {
+  failedCacheKey,
+  policy = audioCachePolicy,
+}: { failedCacheKey?: string, policy?: typeof audioCachePolicy } = {}): Promise<PlayerResourceInput> => {
+  const assertCurrent = () => {
+    if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
+  }
+  const resolve = async(cacheWrite?: boolean) => {
+    assertCurrent()
+    return getMusicUrl({
+      musicInfo,
+      isRefresh,
+      signal,
+      purpose,
+      cacheWrite,
+      onToggleSource() {
+        if (purpose == 'play' && !diffCurrentMusicInfo(musicInfo)) setStatusText(global.i18n.t('toggle_source_try'))
+      },
+    })
+  }
+  assertCurrent()
+  if (failedCacheKey) {
+    try {
+      await audioCache.removeKey(failedCacheKey)
+    } catch {
+      // The failed entry may still contain bad bytes. Stream this retry directly.
+      return resolve()
+    }
+  }
+  const song = getTargetMusicInfo(musicInfo)
+  if (song.source == 'local' || song.source == 'webdav' || !policy.getAudioCacheEnabled()) return resolve()
+
+  const targetQuality = 'progress' in musicInfo ? musicInfo.metadata.quality : settingState.setting['player.playQuality']
+  const fromCache = async(mode: 'target' | 'best'): Promise<PlayerResource | null> => {
+    const hit = await findCachedAudio(song, targetQuality, mode).catch(() => null)
+    assertCurrent()
+    return hit && { url: buildPlaceholderUrl(hit.key), quality: hit.quality, cacheKey: hit.key, cacheWrite: false }
+  }
+  if (!failedCacheKey) {
+    const hit = await fromCache('target')
+    if (hit) return hit
+  }
+  const cacheWrite = await shouldWriteAudioCache(song, policy)
+  try {
+    return await resolve(cacheWrite)
+  } catch (error) {
+    assertCurrent()
+    if (!failedCacheKey && !isResolutionCancelled(error)) {
+      const hit = await fromCache('best')
+      if (hit) return hit
+    }
+    throw error
+  }
+}
+
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, signal?: AbortSignal, failedCacheKey?: string): Promise<PlayerResourceInput | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setStatusText(global.i18n.t('player__getting_url'))
   addLoadTimeout()
 
   // const type = getPlayType(settingState.setting['player.isPlayHighQuality'], musicInfo)
-  const resourcePromise = resolveMusicResource(musicInfo, isRefresh, signal)
+  const resourcePromise = resolveMusicResource(musicInfo, isRefresh, signal, 'play', { failedCacheKey })
 
   return resourcePromise.then(url => {
     if (signal?.aborted === true || global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
@@ -211,8 +260,9 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
     // console.log('err', err.message)
     if (signal?.aborted === true || global.lx.isPlayedStop ||
       diffCurrentMusicInfo(musicInfo) ||
-      err.message == requestMsg.cancelRequest) return null
+      isResolutionCancelled(err)) return null
 
+    if (failedCacheKey) throw err
     if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
 
     if (err.scope == 'source') throw err
@@ -223,22 +273,37 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   })
 }
 
-export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | SetMusicUrlOptions) => {
+const adoptPreloadedResource = async(musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, signal: AbortSignal): Promise<PlayerResourceInput> => {
+  const song = getTargetMusicInfo(musicInfo)
+  if (song.source == 'local' || song.source == 'webdav') return resource
+  const hasKey = typeof resource != 'string' && !!resource.cacheKey
+  if (hasKey != audioCachePolicy.getAudioCacheEnabled()) return resolveMusicResource(musicInfo, false, signal)
+  if (!hasKey || isPlaceholderUrl(resource.url)) return resource
+  return { ...resource, cacheWrite: await shouldWriteAudioCache(song, audioCachePolicy) }
+}
+
+let activeUrlRequest: AbortSignal | undefined
+export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | (SetMusicUrlOptions & { failedCacheKey?: string })) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
   const normalizedOptions = normalizeSetMusicUrlOptions(options)
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
   const signal = playbackCoordinator.begin('play')
+  activeUrlRequest = signal
   if (normalizedOptions.isRefresh) nextMusicPreload.cancel()
   const preloaded = !normalizedOptions.isRefresh && nextMusicPreload.take(musicInfo, signal)
+  const failedCacheKey = typeof options == 'object' ? options.failedCacheKey : undefined
   const resourcePromise = preloaded
-    ? preloaded.catch(async() => signal.aborted ? null : getMusicPlayUrl(musicInfo, false, false, signal))
-    : getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, false, signal)
+    ? preloaded.then(async resource => adoptPreloadedResource(musicInfo, resource, signal))
+      .catch(async() => signal.aborted ? null : getMusicPlayUrl(musicInfo, false, false, signal))
+    : getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, false, signal, failedCacheKey)
   return resourcePromise.then((url) => {
     if (!url || signal.aborted) return
     const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
-    setMusicInfo({ quality: resource.quality ?? null, qualityVerified: false })
+    const placeholder = !!resource.cacheKey && isPlaceholderUrl(resource.url)
+    if (placeholder) setStatusText(global.i18n.t('player__using_cached_audio'))
+    setMusicInfo({ quality: resource.quality ?? null, qualityVerified: placeholder })
     setResource(musicInfo, resource, {
       startTime: normalizedOptions.startTime,
     })
@@ -249,7 +314,7 @@ export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.Lis
     global.app_event.error()
     if (settingState.setting['player.autoSkipOnError']) addDelayNextTimeout()
   }).finally(() => {
-    if (shouldClearGettingUrlId(musicInfo, playerState.playMusicInfo.musicInfo)) {
+    if (activeUrlRequest == signal && shouldClearGettingUrlId(musicInfo, playerState.playMusicInfo.musicInfo)) {
       global.lx.gettingUrlId = ''
       clearLoadTimeout()
     }
