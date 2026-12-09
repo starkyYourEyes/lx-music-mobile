@@ -2,6 +2,7 @@ import settingState from '@/store/setting/state'
 import { acceptCurrentListeningSession, getCurrentListeningSessionId } from '@/store/listeningTime/action'
 import { getLoadedPlaceholderKey, getLoadedPlaybackSessionId } from '@/plugins/player/playList'
 import { setMusicInfo } from '@/core/player/playInfo'
+import { playbackCoordinator } from '@/core/music/playbackSession'
 import { playNext, setMusicUrl } from '@/core/player/player'
 import { setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop } from '@/plugins/player'
@@ -81,6 +82,7 @@ export default () => {
 
   const handlePlaying = () => {
     if (getLoadedPlaybackSessionId() != getCurrentListeningSessionId()) return
+    clearDelayNextTimeout()
     acceptCurrentListeningSession(getLoadedPlaybackSessionId())
     setMusicInfo({ qualityVerified: true })
     setStatusText(getLoadedPlaceholderKey() ? global.i18n.t('player__using_cached_audio') : '')
@@ -95,7 +97,7 @@ export default () => {
   }
 
   const handleEmpied = () => {
-    clearDelayNextTimeout()
+    // A late empty-queue event can belong to the stop after a media error.
     clearLoadingTimeout()
   }
 
@@ -114,18 +116,17 @@ export default () => {
       failedPlaceholderKey = key
       retryNum = 2
       prevTimeoutId = playerState.musicInfo.id
-      void setMusicUrl(playerState.playMusicInfo.musicInfo, { isRefresh: true, failedCacheKey: key })
+      void setMusicUrl(playerState.playMusicInfo.musicInfo, { isRefresh: true, purpose: 'recovery', failedCacheKey: key })
       return
     }
     if (playerState.playMusicInfo.musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
-      let musicInfo = playerState.playMusicInfo.musicInfo
-      void getPosition().then((position) => {
+      const musicInfo = playerState.playMusicInfo.musicInfo
+      const signal = playbackCoordinator.begin('play')
+      void getPosition().catch(() => 0).then(position => {
+        if (signal.aborted || playerState.playMusicInfo.musicInfo !== musicInfo) return
         if (position) setNowPlayTime(position)
-      }).finally(() => {
-        // console.log(this.retryNum)
-        if (playerState.playMusicInfo.musicInfo !== musicInfo) return
         retryNum++
-        void setMusicUrl(playerState.playMusicInfo.musicInfo, true)
+        void setMusicUrl(musicInfo, { isRefresh: true, purpose: 'recovery' })
         setStatusText(global.i18n.t('player__refresh_url'))
       })
       return
@@ -135,7 +136,7 @@ export default () => {
     if (!settingState.setting['player.autoSkipOnError']) { setStatusText(global.i18n.t('player__error')); return }
     if (isActive()) {
       setStatusText(global.i18n.t('player__error'))
-      setTimeout(addDelayNextTimeout)
+      addDelayNextTimeout()
     } else {
       console.warn('error skip to next')
       if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
@@ -165,4 +166,5 @@ export default () => {
   global.app_event.on('playerEmptied', handleEmpied)
   global.app_event.on('playerError', handleError)
   global.app_event.on('musicToggled', handleSetPlayInfo)
+  global.app_event.on('stop', handleSetPlayInfo)
 }

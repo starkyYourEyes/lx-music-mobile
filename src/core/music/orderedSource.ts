@@ -7,6 +7,8 @@ import { getOtherSource } from './utils'
 import { assertPlaybackCurrent, playbackCoordinator, resolveInOrder, type ResolvedAudio } from './playbackSession'
 import { buildAudioCacheKey, getAudioCacheSongId } from './audioCacheKey'
 
+export type SourcePurpose = 'play' | 'recovery' | 'preload' | 'download'
+
 let probeSequence = 0
 export const validateAudio = async(url: string, signal?: AbortSignal, headers: Record<string, string> = {}, cacheKey: string | null = null, cacheWrite = true) => {
   if (signal?.aborted) throw new Error('cancel request')
@@ -21,7 +23,7 @@ export const resolveOrderedSource = async({ musicInfo, quality, signal, cacheWri
   quality?: LX.Quality
   signal?: AbortSignal
   cacheWrite?: boolean
-  purpose?: 'play' | 'preload' | 'download'
+  purpose?: SourcePurpose
   isRefresh?: boolean
   allowToggleSource?: boolean
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
@@ -33,7 +35,8 @@ export const resolveOrderedSource = async({ musicInfo, quality, signal, cacheWri
   const original = musicInfo.source == 'local' ? candidates?.[0] : musicInfo
   assertPlaybackCurrent(signal, revision)
   if (!original) throw new Error('未找到匹配的在线歌曲')
-  const sourceIds = getOrderedSourceIds(settingState.setting, original.source, getAvailableSourceIds())
+  const availableIds = getAvailableSourceIds()
+  const sourceIds = getOrderedSourceIds(settingState.setting, original.source, availableIds)
   if (!sourceIds.length) throw Object.assign(new Error('请选择主音源或启用备用音源'), { kind: 'configuration', scope: 'source' })
   return resolveInOrder(sourceIds, async sourceId => {
     assertPlaybackCurrent(signal, revision)
@@ -54,10 +57,14 @@ export const resolveOrderedSource = async({ musicInfo, quality, signal, cacheWri
       assertPlaybackCurrent(signal, revision)
       const capability = capabilities[song.source]
       if (!capability?.length) throw Object.assign(new Error('音源不支持此平台'), { kind: 'unsupported' })
-      const supported = qualityOrder.slice(Math.max(0, qualityOrder.indexOf(targetQuality)))
-      const availableQuality = supported.find(item => capability.includes(item) && (sourceId == 'gdstudio' || item == '128k' || !!song.meta._qualitys[item]))
+      const songQualities = song.meta._qualitys
+      const supported: LX.Quality[] = songQualities
+        ? qualityOrder.slice(Math.max(0, qualityOrder.indexOf(targetQuality)))
+        : ['128k']
+      const availableQuality = supported.find(item => capability.includes(item) &&
+        (item == '128k' || sourceId == 'gdstudio' || songQualities[item]))
       if (!availableQuality) throw new Error('音源不支持目标音质')
-      const response = await adapter.resolve(song, availableQuality, { purpose, signal })
+      const response = await adapter.resolve(song, availableQuality, { purpose: purpose == 'recovery' ? 'play' : purpose, signal })
       assertPlaybackCurrent(signal, revision)
       const url = response.url
       if (typeof url != 'string' || !/^https?:\/\//i.test(url)) throw new Error('音源未返回音频地址')

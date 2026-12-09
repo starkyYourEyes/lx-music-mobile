@@ -8,7 +8,7 @@ const hub = () => {
   const emitter = new EventEmitter()
   return new Proxy(emitter, { get: (target, key) => key in target ? target[key].bind?.(target) ?? target[key] : (...args) => target.emit(key, ...args) })
 }
-function fixture(cache = {}) {
+function fixture(cache = {}, coordinator = load('src/core/music/playbackSession.ts').createPlaybackCoordinator()) {
   const songs = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(id => song(id))
   const state = { playMusicInfo: item(songs[0]), playInfo: { playerListId: 'list', playerPlayIndex: 0 }, playedList: [], tempPlayList: [], musicInfo: { id: 'A' }, progress: { nowPlayTime: 0 }, isPlay: true }
   const settings = { setting: { 'player.togglePlayMethod': 'listLoop', 'player.preloadNext': true, 'player.autoSkipOnError': true } }
@@ -17,7 +17,6 @@ function fixture(cache = {}) {
   const lists = { tempListMeta: {} }
   const dislike = { dislikeInfo: { names: new Set(), musicNames: new Set(), singerNames: new Set() } }
   const failures = load('src/core/player/preloadState.ts').createPreloadFailureState()
-  const coordinator = load('src/core/music/playbackSession.ts').createPlaybackCoordinator()
   const resources = []
   const calls = []
   let now = 0
@@ -79,9 +78,10 @@ function fixture(cache = {}) {
       },
     },
     '@/core/music': {
-      async getMusicUrl({ musicInfo, signal, purpose, cacheWrite }) {
+      async getMusicUrl(options) {
+        const { musicInfo, signal, purpose, cacheWrite } = options
         calls.push(`resolve:${musicInfo.id}`)
-        return resolver(musicInfo, signal, purpose, cacheWrite)
+        return resolver(musicInfo, signal, purpose, cacheWrite, options)
       },
       getPicPath: async() => '',
       getLyricInfo: async() => ({ rawlrcInfo: {} }),

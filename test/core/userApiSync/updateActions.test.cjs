@@ -56,7 +56,7 @@ function fixture(options = {}) {
     '@/core/userApiSync/helpers': helpers, '@/core/userApiSync/repository': require('../../../src/core/userApiSync/repository'),
     './atomicSnapshot': load('src/utils/atomicSnapshot.ts', { '@/plugins/storage': storage }),
   })
-  const runtime = { invalidateSourceRuntimes: async() => options.invalidate?.(), loadPrimarySource: async() => ({}) }
+  const runtime = { invalidateSourceRuntimes: async ids => options.invalidate?.(ids), loadPrimarySource: async() => ({}) }
   const common = load('src/core/common.ts', {
     '@/core/sourceRuntime': runtime, '@/core/music/playbackSession': {}, '@/store/listeningTime/action': {},
     './desktopLyric': {}, '@/utils/nativeModules/utils': {}, '@/plugins/player/utils': {}, '@/config/setting': {},
@@ -215,6 +215,28 @@ test('sync publishes the new list before cleaning up old script generations', as
     assert.equal(f.settings.setting['common.apiSource'], '')
   } finally {
     finishCleanup()
+    await overwrite
+  }
+})
+
+test('catalog overwrite invalidates capabilities for rewritten and removed scripts at publication', async() => {
+  const invalidated = []
+  let release
+  let cleanup
+  const started = new Promise(resolve => { cleanup = resolve })
+  const pending = new Promise(resolve => { release = resolve })
+  const f = fixture({ generationKeys: true, invalidate: ids => invalidated.push(ids),
+    remove: () => { cleanup(); return pending },
+  })
+  const overwrite = f.api.setUserApiSyncData({ source: 'desktop', updatedAt: 2, apis: [{
+    id: oldId, version: '', name: 'new', author: '', description: '', homepage: '',
+    scriptEncoding: 'plain', script: '/* new platform support */',
+  }] })
+  await started
+  try {
+    assert.deepEqual(invalidated.map(ids => [...ids].sort()), [[oldId, removedId].sort()])
+  } finally {
+    release()
     await overwrite
   }
 })

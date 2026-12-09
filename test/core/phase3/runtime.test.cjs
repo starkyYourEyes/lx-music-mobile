@@ -20,6 +20,7 @@ const fixture = (failInit) => {
     },
     '@/utils/data': { getUserApiScript: async id => `/* ${id} */` },
     '@/store/userApi': { state },
+    '@/store/setting/state': { setting: { 'common.apiSource': 'A' } },
     '@/core/init/userApi/request': { fetchData: () => ({ request: Promise.resolve({ body: 'ok' }), abort() {} }) },
     'react-native-background-timer': { setTimeout, clearTimeout },
   })

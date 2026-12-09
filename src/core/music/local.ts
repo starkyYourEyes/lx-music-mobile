@@ -1,4 +1,4 @@
-import { resolveOrderedSource } from './orderedSource'
+import { resolveOrderedSource, type SourcePurpose } from './orderedSource'
 import type { PlayerResourceInput } from '@/plugins/player/utils'
 
 import { saveLyric } from '@/utils/data'
@@ -73,7 +73,7 @@ export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = tru
   allowToggleSource?: boolean
   signal?: AbortSignal
   quality?: LX.Quality
-  purpose?: 'play' | 'preload' | 'download'
+  purpose?: SourcePurpose
 }): Promise<PlayerResourceInput> => {
   const path = await getLocalFilePath(musicInfo)
   if (path) return path

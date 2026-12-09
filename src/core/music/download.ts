@@ -1,3 +1,4 @@
+import type { SourcePurpose } from './orderedSource'
 import type { PlayerResourceInput } from '@/plugins/player/utils'
 // import { store } from '@/store'
 // import { getDownloadFilePath } from '@renderer/utils/music'
@@ -17,7 +18,7 @@ export const getMusicUrl = async({ musicInfo, isRefresh, allowToggleSource = tru
   signal?: AbortSignal
   quality?: LX.Quality
   cacheWrite?: boolean
-  purpose?: 'play' | 'preload' | 'download'
+  purpose?: SourcePurpose
 }): Promise<PlayerResourceInput> => {
   // if (!isRefresh) {
   //   const path = await getDownloadFilePath(musicInfo, appSetting['download.savePath'])

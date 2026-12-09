@@ -1,3 +1,4 @@
+import type { SourcePurpose } from './orderedSource'
 // if (targetSong.key) { // 如果是已下载的歌曲
 //   const filePath = path.join(appSetting['download.savePath'], targetSong.metadata.fileName)
 //   // console.log(filePath)
@@ -42,7 +43,7 @@ export const getMusicUrl = async({
   allowToggleSource?: boolean
   signal?: AbortSignal
   cacheWrite?: boolean
-  purpose?: 'play' | 'preload' | 'download'
+  purpose?: SourcePurpose
 }): Promise<PlayerResourceInput> => {
   if ('progress' in musicInfo) {
     return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, signal, quality, purpose, cacheWrite })

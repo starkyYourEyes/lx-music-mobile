@@ -1,8 +1,10 @@
 import { state } from '@/store/userApi'
-import { getSourceRuntime, requestSource, sourceFingerprint } from '@/core/sourceRuntime'
+import { getKnownSourceCapabilities, getSourceRuntime, requestSource, sourceFingerprint } from '@/core/sourceRuntime'
 import { toOldMusicInfo } from '@/utils'
 import gdStudio, { qualityOrder } from '@/utils/musicSdk/gdstudio'
 import { builtinSources } from './builtinSources'
+
+export { getKnownSourceCapabilities, rememberSourceCapabilities } from '@/core/sourceRuntime'
 
 export interface SourceResolution {
   url: string
@@ -31,13 +33,17 @@ export const getSourceAdapter = (id: string): PlaybackSourceAdapter | null => {
   if (id == gdAdapter.id) return gdAdapter
   const info = state.list.find(item => item.id == id)
   if (!info) return null
+  const fingerprint = sourceFingerprint(info)
   return {
     id,
-    fingerprint: sourceFingerprint(info),
+    fingerprint,
     async capabilities(signal) {
-      const runtime = await getSourceRuntime(id)
       if (signal?.aborted) throw new Error('cancel request')
-      return Object.fromEntries(Object.entries(runtime.sources).filter(([, source]) => source?.actions.includes('musicUrl')).map(([source, info]) => [source, info?.qualitys ?? []]))
+      const known = getKnownSourceCapabilities(id, fingerprint)
+      if (known) return known
+      await getSourceRuntime(id, signal)
+      if (signal?.aborted === true) throw new Error('cancel request')
+      return getKnownSourceCapabilities(id, fingerprint) ?? {}
     },
     async resolve(song, quality, options) {
       const result = await requestSource(id, song.source, 'musicUrl', toOldMusicInfo(song), quality, options.signal)

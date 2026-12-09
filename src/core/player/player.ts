@@ -160,26 +160,18 @@ const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.Lis
   return createGettingUrlId(curMusicInfo) != global.lx.gettingUrlId || !isSameMusicIdentity(curMusicInfo, playerState.playMusicInfo.musicInfo) || playerState.isPlay
 }
 
-let cancelDelayRetry: (() => void) | null = null
-const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false): Promise<PlayerResourceInput | null> => {
-  // if (cancelDelayRetry) cancelDelayRetry()
-  return new Promise<PlayerResourceInput | null>((resolve, reject) => {
-    const time = getRandom(2, 6)
-    setStatusText(global.i18n.t('player__getting_url_delay_retry', { time }))
-    const tiemout = setTimeout(() => {
-      getMusicPlayUrl(musicInfo, isRefresh, true).then((result) => {
-        cancelDelayRetry = null
-        resolve(result)
-      }).catch(async(err: any) => {
-        cancelDelayRetry = null
-        reject(err)
-      })
-    }, time * 1000)
-    cancelDelayRetry = () => {
-      clearTimeout(tiemout)
-      cancelDelayRetry = null
-      resolve(null)
+const waitForRetry = async(signal: AbortSignal) => {
+  const time = getRandom(2, 6)
+  setStatusText(global.i18n.t('player__getting_url_delay_retry', { time }))
+  await new Promise<void>(resolve => {
+    const finish = () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', finish)
+      resolve()
     }
+    const timer = setTimeout(finish, time * 1000)
+    signal.addEventListener('abort', finish)
+    if (signal.aborted) finish()
   })
 }
 
@@ -189,7 +181,7 @@ const isResolutionCancelled = (error: unknown) => {
   return 'message' in error && (error.message == requestMsg.cancelRequest || error.message == 'cancel request')
 }
 
-export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefresh = false, signal?: AbortSignal, purpose: 'play' | 'preload' = 'play', {
+export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefresh = false, signal?: AbortSignal, purpose: 'play' | 'recovery' | 'preload' = 'play', {
   failedCacheKey,
   policy = audioCachePolicy,
 }: { failedCacheKey?: string, policy?: typeof audioCachePolicy } = {}): Promise<PlayerResourceInput> => {
@@ -205,7 +197,7 @@ export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefr
       purpose,
       cacheWrite,
       onToggleSource() {
-        if (purpose == 'play' && !diffCurrentMusicInfo(musicInfo)) setStatusText(global.i18n.t('toggle_source_try'))
+        if (purpose != 'preload' && !diffCurrentMusicInfo(musicInfo)) setStatusText(global.i18n.t('toggle_source_try'))
       },
     })
   }
@@ -244,30 +236,39 @@ export const resolveMusicResource = async(musicInfo: LX.Player.PlayMusic, isRefr
   }
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, signal?: AbortSignal, failedCacheKey?: string): Promise<PlayerResourceInput | null> => {
+interface MediaRetryOptions {
+  purpose?: 'recovery'
+  failedCacheKey?: string
+}
+
+const getMusicPlayUrl = async(musicInfo: LX.Player.PlayMusic, isRefresh: boolean, signal: AbortSignal, options: MediaRetryOptions = {}, isRetryed = false): Promise<PlayerResourceInput | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setStatusText(global.i18n.t('player__getting_url'))
   addLoadTimeout()
 
   // const type = getPlayType(settingState.setting['player.isPlayHighQuality'], musicInfo)
-  const resourcePromise = resolveMusicResource(musicInfo, isRefresh, signal, 'play', { failedCacheKey })
+  const resourcePromise = resolveMusicResource(musicInfo, isRefresh, signal, options.purpose, options)
 
   return resourcePromise.then(url => {
-    if (signal?.aborted === true || global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
+    if (signal.aborted || global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
 
     return url
   }).catch(async err => {
     // console.log('err', err.message)
-    if (signal?.aborted === true || global.lx.isPlayedStop ||
+    if (signal.aborted || global.lx.isPlayedStop ||
       diffCurrentMusicInfo(musicInfo) ||
       isResolutionCancelled(err)) return null
 
-    if (failedCacheKey) throw err
-    if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
+    if (options.failedCacheKey) throw err
+    if (err.message == requestMsg.tooManyRequests) {
+      await waitForRetry(signal)
+      if (signal.aborted) return null
+      return getMusicPlayUrl(musicInfo, isRefresh, signal, options, true)
+    }
 
     if (err.scope == 'source') throw err
 
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true, signal)
+    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, signal, options, true)
 
     throw err
   })
@@ -283,21 +284,19 @@ const adoptPreloadedResource = async(musicInfo: LX.Player.PlayMusic, resource: P
 }
 
 let activeUrlRequest: AbortSignal | undefined
-export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | (SetMusicUrlOptions & { failedCacheKey?: string })) => {
+export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | (SetMusicUrlOptions & MediaRetryOptions)) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
   const normalizedOptions = normalizeSetMusicUrlOptions(options)
-  if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
   const signal = playbackCoordinator.begin('play')
   activeUrlRequest = signal
   if (normalizedOptions.isRefresh) nextMusicPreload.cancel()
   const preloaded = !normalizedOptions.isRefresh && nextMusicPreload.take(musicInfo, signal)
-  const failedCacheKey = typeof options == 'object' ? options.failedCacheKey : undefined
   const resourcePromise = preloaded
     ? preloaded.then(async resource => adoptPreloadedResource(musicInfo, resource, signal))
-      .catch(async() => signal.aborted ? null : getMusicPlayUrl(musicInfo, false, false, signal))
-    : getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, false, signal, failedCacheKey)
+      .catch(async() => signal.aborted ? null : getMusicPlayUrl(musicInfo, false, signal))
+    : getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, signal, typeof options == 'object' ? options : undefined)
   return resourcePromise.then((url) => {
     if (!url || signal.aborted) return
     const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
@@ -389,13 +388,15 @@ const loadMusicMeta = (musicInfo: LX.Player.PlayMusic, listId: string | null) =>
   })
 }
 
-const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic, listId: string | null, options?: boolean | SetMusicUrlOptions) => {
+const debouncePlay = debounceBackgroundTimer((signal: AbortSignal, musicInfo: LX.Player.PlayMusic, listId: string | null, options?: boolean | SetMusicUrlOptions) => {
+  if (signal.aborted) return
   void setMusicUrl(musicInfo, options)
   loadMusicMeta(musicInfo, listId)
 }, 200)
 
 // 处理音乐播放
 const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
+  const signal = playbackCoordinator.begin('play')
   if (!isInitialized()) {
     await checkNotificationPermission()
     void checkIgnoringBatteryOptimization()
@@ -408,6 +409,7 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
     })
   }
 
+  if (signal.aborted) return
   global.lx.isPlayedStop &&= false
   resetRandomNextMusicInfo()
 
@@ -424,6 +426,7 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
   if (playMusicInfo.listId != LIST_IDS.TEMP || listState.tempListMeta.id != PRIVATE_FM_TEMP_LIST_ID) exitPrivateFmMode()
 
   await setStop()
+  if (signal.aborted) return
   global.app_event.pause()
 
   clearDelayNextTimeout()
@@ -432,7 +435,7 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
 
   if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 
-  debouncePlay(musicInfo, playMusicInfo.listId, options)
+  debouncePlay(signal, musicInfo, playMusicInfo.listId, options)
 }
 
 /**
@@ -751,6 +754,8 @@ export const pause = async() => {
  * 停止播放
  */
 export const stop = async() => {
+  clearDelayNextTimeout()
+  clearLoadTimeout()
   nextMusicPreload.cancel()
   playbackCoordinator.cancel('play')
   await setStop()

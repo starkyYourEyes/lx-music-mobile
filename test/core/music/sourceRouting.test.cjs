@@ -8,7 +8,7 @@ function fixture() {
   let candidates = []; let gdResponse = { url: 'https://gd.test/audio', br: 192 }; let delayed
   const gdModule = load('src/utils/musicSdk/gdstudio.ts')
   const client = gdModule.createGdStudioClient({ now: () => 0, fetchImpl: async(url) => { calls.push(['gdstudio', url]); if (delayed) await delayed; return new Response(JSON.stringify(gdResponse)) } })
-  const runtime = { sourceFingerprint: info => info.id + ':' + info.version, getSourceRuntime: async id => ({ sources: Object.fromEntries(['wy', 'tx', 'kw'].map(p => [p, { actions: ['musicUrl'], qualitys: ['320k', '192k', '128k'] }])) }), requestSource: async(id, platform, action, info, quality) => { calls.push([id, platform, quality]); return { data: { url: 'https://script.test/' + info.id, quality, headers: { Referer: 'https://script.test/' } } } } }
+  const runtime = { sourceFingerprint: info => info.id + ':' + info.version, getKnownSourceCapabilities: () => ({ wy: ['320k', '192k', '128k'], tx: ['320k', '192k', '128k'], kw: ['320k', '192k', '128k'] }), requestSource: async(id, platform, action, info, quality) => { calls.push([id, platform, quality]); return { data: { url: 'https://script.test/' + info.id, quality, headers: { Referer: 'https://script.test/' } } } } }
   const util = { toOldMusicInfo: info => info }
   const registry = load('src/core/music/sourceRegistry.ts', { '@/store/userApi': { state: scripts }, '@/core/sourceRuntime': runtime, '@/utils': util, '@/utils/musicSdk/gdstudio': { ...gdModule, default: client, __esModule: true } })
   const session = load('src/core/music/playbackSession.ts')

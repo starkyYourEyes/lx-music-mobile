@@ -5,7 +5,7 @@ import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-tr
 import { isTempId, isEmpty } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
-import { getCurrentTrackId } from './playList'
+import { getCurrentTrackId, getLoadedMusicIdentity } from './playList'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 
 let isInitialized = false
@@ -121,7 +121,8 @@ const registerPlaybackService = async() => {
       await TrackPlayer.pause()
       global.app_event.playerPause()
       global.app_event.pause()
-      global.app_event.playerEnded()
+      // setStop clears the loaded identity before skipping to the sentinel.
+      if (getLoadedMusicIdentity()) global.app_event.playerEnded()
       global.app_event.playerEmptied()
       // if (retryTrack) {
       //   if (retryTrack.musicId == retryGetUrlId) {

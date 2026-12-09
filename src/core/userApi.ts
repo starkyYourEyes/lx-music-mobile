@@ -72,9 +72,13 @@ type Replacement = Pick<ReturnType<typeof buildGitHubReplacement>, 'nextApis' | 
 
 const replaceUserApis = async(build: (existing: LX.UserApi.UserApiInfo[]) => Replacement) => {
   let idMap: Record<string, string> = {}
+  let changedIds: string[] = []
+  let disposal: Promise<void> | undefined
   await userApiRepository.mutate(existing => {
     const result = build(existing)
     idMap = result.idMap ?? {}
+    const retained = new Set(result.nextApis.map(api => api.id))
+    changedIds = [...result.scriptsToSave.map(([id]) => id), ...existing.filter(api => !retained.has(api.id)).map(api => api.id)]
     return result
   }, {
     async writeCatalog(catalog) {
@@ -85,13 +89,16 @@ const replaceUserApis = async(build: (existing: LX.UserApi.UserApiInfo[]) => Rep
       }, availableIds), [[userApiCatalogKey, catalog]])
     },
     onCommitted(list) {
+      // A rewritten script can keep its ID and version. Drop its declarations
+      // before listeners see the new catalog, even while old files are being cleaned up.
+      disposal = invalidateSourceRuntimes(changedIds).catch(error => { writeLog.error(error) })
       action.setUserApiList(list)
       playbackCoordinator.invalidate()
     },
   })
   // The durable update is complete even if the new script cannot initialize.
   try {
-    await invalidateSourceRuntimes()
+    await disposal
     const { setApiSource } = await import('./apiSource')
     setApiSource(settingState.setting['common.apiSource'])
   } catch (error) {
