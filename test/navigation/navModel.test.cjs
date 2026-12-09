@@ -125,8 +125,11 @@ test('locating a song selects its library tab and preserves the request until th
   assert.equal(requests, 2)
 })
 
-test('mini player counts the movement before PanResponder takes over a press', () => {
+function miniPlayerFixture() {
+  const defaults = load('src/config/defaultSetting.ts', { './constant': constants }).default
+  const settings = { ...defaults }
   const calls = []
+  const layout = { horizontal: false }
   let responder
   const { MiniPlayer } = load('src/components/player/PlayerBar/index.tsx', {
     react: { useMemo: create => create(), useRef: current => ({ current }) },
@@ -135,10 +138,10 @@ test('mini player counts the movement before PanResponder takes over a press', (
       PanResponder: { create: options => { responder = options; return { panHandlers: {} } } },
       StyleSheet: { create: styles => styles }, View: 'View', TouchableOpacity: 'Track',
     },
-    '@/utils/hooks': { useKeyboard: () => ({}), useHorizontalMode: () => false },
-    '@/utils/useCoverColor': { useCoverColor: () => '#121212' },
+    '@/utils/hooks': { useKeyboard: () => ({}), useHorizontalMode: () => layout.horizontal },
+    '@/utils/useCoverColor': { useCoverColor: () => 'rgb(65, 80, 90)' },
     '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: 'song' }) },
-    '@/store/setting/hook': { useSettingValue: () => false },
+    '@/store/setting/hook': { useSettingValue: key => settings[key] },
     '@/store/player/state': {}, '@/store/common/state': {}, '@/config/constant': constants, '@/navigation': {},
     '@/lang': { useI18n: () => key => key },
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
@@ -147,7 +150,13 @@ test('mini player counts the movement before PanResponder takes over a press', (
     './components/Pic': 'Cover', './components/Title': 'Title',
     './components/PlayInfo': 'Progress', './components/ControlBtn': 'Controls',
   })
-  const tree = MiniPlayer({})
+  return { render: () => MiniPlayer({}), settings, layout, calls, getResponder: () => responder }
+}
+
+test('mini player counts the movement before PanResponder takes over a press', () => {
+  const { render, calls, getResponder } = miniPlayerFixture()
+  const tree = render()
+  const responder = getResponder()
   tree.props.onLayout({ nativeEvent: { layout: { width: 300 } } })
   const touch = (pageX, pageY = 0) => ({ nativeEvent: { pageX, pageY } })
   responder.onStartShouldSetPanResponderCapture(touch(200))
@@ -162,4 +171,26 @@ test('mini player counts the movement before PanResponder takes over a press', (
   responder.onPanResponderGrant(touch(185), { dx: 0 })
   responder.onPanResponderRelease(touch(96, 120), { dx: -89, dy: 120, vx: -1 })
   assert.deepEqual(calls, ['next'])
+})
+
+test('mini player applies saved opacity to the cover tint and saved floating dimensions only in portrait', () => {
+  const { Children } = require('react')
+  const { render, settings, layout } = miniPlayerFixture()
+  const styleOf = node => Object.assign({}, ...[node.props.style].flat())
+  for (const [opacity, radius, margin, horizontal] of [[100, 16, 2, false], [35, 32, 15, false], [0, 0, 0, false], [35, 32, 15, true]]) {
+    Object.assign(settings, { 'playBar.backgroundOpacity': opacity, 'playBar.borderRadius': radius, 'playBar.marginHorizontal': margin })
+    layout.horizontal = horizontal
+    const card = render()
+    const style = styleOf(card)
+    assert.equal(style.borderRadius ?? 0, horizontal ? 0 : radius)
+    assert.equal(style.marginHorizontal ?? 0, horizontal ? 0 : margin + '%')
+    assert.equal(style.opacity ?? 1, 1)
+    const children = Children.toArray(card.props.children)
+    const tint = children.find(node => styleOf(node).backgroundColor === 'rgb(65, 80, 90)')
+    assert.ok(tint)
+    assert.equal(styleOf(tint).opacity, opacity / 100)
+    assert.equal(tint.props.pointerEvents, 'none')
+    assert.equal(Children.count(tint.props.children), 0)
+    assert.ok(children.some(node => node.type === 'Progress'))
+  }
 })

@@ -1,29 +1,18 @@
 import { memo, useState, useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
-
-import Section from '../components/Section'
-import SubTitle from '../components/SubTitle'
-import Button from '../components/Button'
+import { SettingRow } from '@/components/ui'
 import { sizeFormate } from '@/utils'
 
 import { useI18n } from '@/lang'
 import { useVersionDownloadProgressUpdated, useVersionInfo } from '@/store/version/hook'
-import Text from '@/components/common/Text'
 import { showModal } from '@/core/version'
 
 const currentVer = process.versions.app
 export default memo(() => {
   const t = useI18n()
   const versionInfo = useVersionInfo()
-  // const versionStatus = useVrsionUpdateStatus()
   const [title, setTitle] = useState('')
   const [tip, setTip] = useState('')
   const progress = useVersionDownloadProgressUpdated()
-  const handleOpenVersionModal = () => {
-    // setVersionInfo({ showModal: true })
-    showModal()
-  }
-
   useEffect(() => {
     if (versionInfo.isLatest) {
       setTitle(t('version_tip_latest'))
@@ -63,29 +52,11 @@ export default memo(() => {
     }
   }, [t, versionInfo, progress])
 
-  return (
-    <Section title={t('setting_version')}>
-      <SubTitle title={title}>
-        <View style={styles.desc}>
-          <Text size={14}>{t('version_label_latest_ver')}{versionInfo.newVersion?.version}</Text>
-          <Text size={14}>{t('version_label_current_ver')}{currentVer}</Text>
-          {
-            tip ? <Text size={14}>{tip}</Text> : null
-          }
-        </View>
-        <View style={styles.btn}>
-          <Button onPress={handleOpenVersionModal}>{t('setting_version_show_ver_modal')}</Button>
-        </View>
-      </SubTitle>
-    </Section>
-  )
-})
-
-const styles = StyleSheet.create({
-  desc: {
-    marginBottom: 8,
-  },
-  btn: {
-    flexDirection: 'row',
-  },
+  const description = [
+    title,
+    versionInfo.newVersion?.version && t('version_label_latest_ver') + versionInfo.newVersion.version,
+    tip,
+  ].filter(Boolean).join('\n')
+  return <SettingRow title={t('setting_version')} description={description}
+    control={{ type: 'link', detail: currentVer, onPress: showModal }} />
 })

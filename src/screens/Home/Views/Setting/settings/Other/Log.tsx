@@ -1,102 +1,71 @@
 import { memo, useRef, useState, useEffect } from 'react'
 import { View } from 'react-native'
 import { getLogs, clearLogs } from '@/utils/log'
-// import { gzip, ungzip } from 'pako'
-
-import SubTitle from '../../components/SubTitle'
-import Button from '../../components/Button'
-import { createStyle, toast } from '@/utils/tools'
+import { clipboardWriteText, toast } from '@/utils/tools'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import CheckBoxItem from '../../components/CheckBoxItem'
+import { SettingRow, font } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
-import Text from '@/components/common/Text'
 
 export default memo(() => {
   const t = useI18n()
+  const theme = useTheme()
   const alertRef = useRef<ConfirmAlertType>(null)
   const [logText, setLogText] = useState('')
-  const isUnmountedRef = useRef(true)
-  const [isEnableSyncErrorLog, setIsEnableSyncErrorLog] = useState(global.lx.isEnableSyncLog)
-  const [isEnableUserApiLog, setIsEnableUserApiLog] = useState(global.lx.isEnableUserApiLog)
-
-  const getErrorLog = () => {
-    void getLogs().then(log => {
-      if (isUnmountedRef.current) return
-      const logArr = log.split(/^----lx log----\n|\n----lx log----\n|\n----lx log----$/)
-      // console.log(logArr)
-      logArr.reverse()
-      setLogText(logArr.join('\n\n').replace(/^\n+|\n+$/, ''))
-    })
-  }
-
-  const openLogModal = () => {
-    getErrorLog()
-    alertRef.current?.setVisible(true)
-  }
-
-  const handleCleanLog = () => {
-    void clearLogs().then(() => {
-      toast(t('setting_other_log_tip_clean_success'))
-      getErrorLog()
-    })
-  }
-
-  const handleSetEnableSyncErrorLog = (enable: boolean) => {
-    setIsEnableSyncErrorLog(enable)
-    global.lx.isEnableSyncLog = enable
-  }
-
-  const handleSetEnableUserApiLog = (enable: boolean) => {
-    setIsEnableUserApiLog(enable)
-    global.lx.isEnableUserApiLog = enable
-  }
-
+  const mounted = useRef(false)
+  const [syncLog, setSyncLog] = useState(global.lx.isEnableSyncLog)
+  const [userApiLog, setUserApiLog] = useState(global.lx.isEnableUserApiLog)
 
   useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
+    mounted.current = true
+    return () => { mounted.current = false }
   }, [])
 
-  return (
-    <>
-      <SubTitle title={t('setting_other_log')}>
-        <View style={styles.checkBox}>
-          <CheckBoxItem check={isEnableSyncErrorLog} label={t('setting_other_log_sync_log')} onChange={handleSetEnableSyncErrorLog} />
-          <CheckBoxItem check={isEnableUserApiLog} label={t('setting_other_log_user_api_log')} onChange={handleSetEnableUserApiLog} />
-        </View>
-        <View style={styles.btn}>
-          <Button onPress={openLogModal}>{t('setting_other_log_btn_show')}</Button>
-        </View>
-      </SubTitle>
-      <ConfirmAlert
-        ref={alertRef}
-        cancelText={t('setting_other_log_btn_hide')}
-        confirmText={t('setting_other_log_btn_clean')}
-        onConfirm={handleCleanLog}
-        showConfirm={!!logText}
-        reverseBtn={true}
-        >
-        <View onStartShouldSetResponder={() => true}>
-          {
-            logText
-              ? <Text selectable size={13}>{ logText }</Text>
-              : <Text size={13}>{t('setting_other_log_tip_null')}</Text>
-          }
-        </View>
-      </ConfirmAlert>
-    </>
-  )
-})
+  const read = async() => {
+    const log = await getLogs()
+    if (mounted.current) setLogText(log.split(/^----lx log----\n|\n----lx log----\n|\n----lx log----$/).reverse().join('\n\n').trim())
+  }
+  const open = () => {
+    void read().catch((error: Error) => { toast(error.message, 'long') })
+    alertRef.current?.setVisible(true)
+  }
+  const clear = async() => {
+    try {
+      await clearLogs()
+      toast(t('setting_other_log_tip_clean_success'))
+      await read()
+    } catch (error: any) { toast(String(error.message), 'long') }
+  }
+  const copy = () => {
+    clipboardWriteText(logText)
+    toast(t('copy_name_tip'))
+  }
 
-const styles = createStyle({
-  checkBox: {
-    // paddingTop: 10,
-    paddingBottom: 15,
-    marginLeft: -25,
-  },
-  btn: {
-    flexDirection: 'row',
-  },
+  return <>
+    <SettingRow title={t('setting_other_log_sync_log')} control={{
+      type: 'switch',
+      value: syncLog,
+      onChange(enabled) {
+        global.lx.isEnableSyncLog = enabled
+        setSyncLog(enabled)
+      },
+    }} />
+    <SettingRow title={t('setting_other_log_user_api_log')} control={{
+      type: 'switch',
+      value: userApiLog,
+      onChange(enabled) {
+        global.lx.isEnableUserApiLog = enabled
+        setUserApiLog(enabled)
+      },
+    }} />
+    <SettingRow title={t('setting_other_log_btn_show')} control={{ type: 'link', onPress: open }} />
+    <ConfirmAlert ref={alertRef} title={t('setting_other_log_btn_show')} cancelText={t('setting_other_log_btn_hide')}
+      confirmText={t('setting_other_log_btn_clean')} onConfirm={() => { void clear() }} showConfirm={!!logText} reverseBtn>
+      {logText ? <SettingRow title={t('setting_basic_share_type_clipboard')} control={{ type: 'link', onPress: copy }} /> : null}
+      <View onStartShouldSetResponder={() => true}>
+        <Text selectable size={font.secondary} color={theme['c-text']}>{logText || t('setting_other_log_tip_null')}</Text>
+      </View>
+    </ConfirmAlert>
+  </>
 })

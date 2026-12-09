@@ -3,6 +3,7 @@ import type { Message } from '@/lang'
 export type ActionItem = {
   id: string
   icon: string
+  ellipsizeMode?: 'middle'
   danger?: boolean
   disabled?: boolean
 } & ({ label: string, translateLabel?: false } | { label: keyof Message, translateLabel: true })

@@ -36,3 +36,12 @@ test('sorting never mutates stored lists', () => {
   sortLibraryLists(lists, 'created', { b: { createdAt: 20 } })
   assert.deepEqual(ids(sortLibraryLists(lists, 'custom', {})), ['z', 'a', 'b'])
 })
+
+test('landscape library sidebar responds to its saved scale within the available width', () => {
+  const { librarySidebarWidth } = library()
+  assert.equal(typeof librarySidebarWidth, 'function')
+  assert.ok(librarySidebarWidth(900, 80) < librarySidebarWidth(900, 100))
+  assert.ok(librarySidebarWidth(900, 100) < librarySidebarWidth(900, 140))
+  assert.ok(librarySidebarWidth(480, 140) <= 240)
+  assert.equal(librarySidebarWidth(900, NaN), librarySidebarWidth(900, 100))
+})

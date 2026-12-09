@@ -1,6 +1,6 @@
 import { memo } from 'react'
 
-import Section from '../../components/Section'
+import { SectionHeader } from '@/components/ui'
 import { useI18n } from '@/lang'
 import SliderItem from './SliderItem'
 
@@ -8,7 +8,8 @@ export default memo(() => {
   const t = useI18n()
 
   return (
-    <Section title={t('setting_play_bar')}>
+    <>
+      <SectionHeader title={t('setting_play_bar')} />
       <SliderItem
         title={t('setting_play_bar_bg_opacity')}
         settingKey="playBar.backgroundOpacity"
@@ -29,6 +30,6 @@ export default memo(() => {
         maximumValue={20}
         unit="%"
       />
-    </Section>
+    </>
   )
 })

@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { isHorizontalMode } from '@/utils/common'
+import { useTheme } from '@/store/theme/hook'
 import { LIST_IDS } from '@/config/constant'
 import { setActiveList, updateUserListPosition } from '@/core/list'
 import { applyListProfiles, setGroupCollapsed, useListProfiles } from '@/core/listProfile'
@@ -13,7 +16,7 @@ import settingState from '@/store/setting/state'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import { toast } from '@/utils/tools'
 import { LibraryControls, LibraryHeader, LibrarySectionHeading } from '../LibraryHeader'
-import { filterLibraryLists, sortLibraryLists, type LibraryFilter } from '../librarySort'
+import { filterLibraryLists, librarySidebarWidth, sortLibraryLists, type LibraryFilter } from '../librarySort'
 import PlatformLists from '../PlatformLists'
 import { useListSummaries } from '../useListSummaries'
 import { showListMenu } from './ListMenu'
@@ -29,6 +32,10 @@ const report = (error: Error) => { toast(String(error.message ?? error)) }
 
 export default function MyList() {
   const t = useI18n()
+  const { width, height } = useWindowDimensions()
+  const landscape = isHorizontalMode(width, height)
+  const sidebarScale = useSettingValue('list.myListSidebarScale')
+  const theme = useTheme()
   const allLists = useMyList()
   const { profiles, collapsed } = useListProfiles()
   const sort = useSettingValue('list.librarySort')
@@ -141,12 +148,21 @@ export default function MyList() {
   } else sections.push({ id: 'lists', entries: sorted })
 
   const controls = <LibraryControls filter={filter} onFilter={setFilter} sort={sort} grid={grid} />
+  const listHeader = landscape ? <></> : controls
   return <>
     <LibraryHeader query={query} onQuery={setQuery} onCreate={() => nameEdit.current?.showCreate(0)} />
-    {filter == 'platform'
-      ? <PlatformLists controls={controls} grid={grid} sort={sort} query={search} />
-      : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} header={controls} scrollKey={filter ?? 'all'}
-          onVisible={setVisibleIds} onDrop={sort == 'custom' ? drop : undefined} />}
+    <View style={styles.content}>
+      {landscape && <ScrollView style={[styles.sidebar, {
+        width: librarySidebarWidth(width, sidebarScale),
+        borderRightColor: theme['c-divider'],
+      }]} keyboardShouldPersistTaps="handled">{controls}</ScrollView>}
+      <View style={styles.results}>
+        {filter == 'platform'
+          ? <PlatformLists controls={listHeader} grid={grid} sort={sort} query={search} />
+          : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} header={listHeader} scrollKey={filter ?? 'all'}
+              onVisible={setVisibleIds} onDrop={sort == 'custom' ? drop : undefined} />}
+      </View>
+    </View>
     <ListNameEdit ref={nameEdit} />
     <ListProfileEdit ref={profile} />
     <ListMusicSort ref={musicSort} />
@@ -154,3 +170,9 @@ export default function MyList() {
     <ListImportExport ref={files} />
   </>
 }
+
+const styles = StyleSheet.create({
+  content: { flex: 1, flexDirection: 'row' },
+  sidebar: { flexGrow: 0, flexShrink: 0, borderRightWidth: StyleSheet.hairlineWidth },
+  results: { flex: 1, minWidth: 0 },
+})

@@ -1,42 +1,33 @@
-
-import { memo } from 'react'
-
-import Slider, { type SliderProps } from '@react-native-community/slider'
+import { useState } from 'react'
+import NativeSlider from '@react-native-community/slider'
+import { SettingRow, size } from '@/components/ui'
 import { useTheme } from '@/store/theme/hook'
-import { createStyle } from '@/utils/tools'
 
-export type {
-  SliderProps,
+interface Props {
+  title: string
+  value: number
+  minimumValue: number
+  maximumValue: number
+  step?: number
+  unit?: string
+  onCommit: (value: number) => void
 }
 
-export default memo(({ value, minimumValue, maximumValue, onSlidingStart, onSlidingComplete, onValueChange, step }: SliderProps) => {
+export default function Slider({ title, value, minimumValue, maximumValue, step = 1, unit = '', onCommit }: Props) {
   const theme = useTheme()
+  const [preview, setPreview] = useState<number | null>(null)
+  const displayed = preview ?? value
+  const description = String(displayed) + unit
 
-  return (
-    <Slider
-      value={value}
-      style={styles.slider}
-      minimumValue={minimumValue}
-      maximumValue={maximumValue}
-      minimumTrackTintColor={theme['c-button-background-active']}
-      maximumTrackTintColor={theme['c-button-background']}
-      thumbTintColor={theme['c-primary-light-100']}
-      onSlidingStart={onSlidingStart}
-      onSlidingComplete={onSlidingComplete}
-      onValueChange={onValueChange}
-      step={step}
-    />
-  )
-})
-
-
-const styles = createStyle({
-  slider: {
-    flexShrink: 0,
-    flexGrow: 1,
-    // width: '100%',
-    maxWidth: 300,
-    height: 40,
-    marginTop: -6,
-  },
-})
+  return <SettingRow title={title} description={description} control={{
+    type: 'custom',
+    content: <NativeSlider accessibilityLabel={title} accessibilityRole="adjustable"
+      accessibilityValue={{ min: minimumValue, max: maximumValue, now: displayed, text: description }}
+      style={{ height: size.touch }} minimumValue={minimumValue} maximumValue={maximumValue} step={step} value={value}
+      minimumTrackTintColor={theme['c-accent']} maximumTrackTintColor={theme['c-surface-2']} thumbTintColor={theme['c-accent']}
+      onValueChange={setPreview} onSlidingComplete={next => {
+        setPreview(null)
+        if (next !== value) onCommit(next)
+      }} />,
+  }} />
+}

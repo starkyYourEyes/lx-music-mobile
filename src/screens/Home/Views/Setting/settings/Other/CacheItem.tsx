@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
-import { View } from 'react-native'
-import Text from '@/components/common/Text'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SettingRow } from '@/components/ui/SettingRow'
 import { useI18n } from '@/lang'
 import { confirmDialog, toast } from '@/utils/tools'
-import SubTitle from '../../components/SubTitle'
-import Button from '../../components/Button'
 
 export const useCacheStats = <T,>(read: () => Promise<T>) => {
   const [stats, setStats] = useState<T | null>()
+  const pending = useRef<symbol>()
   const refresh = useCallback(async() => {
-    try { setStats(await read()) } catch { setStats(null) }
+    const request = Symbol('cache statistics')
+    pending.current = request
+    try {
+      const usage = await read()
+      if (request === pending.current) setStats(usage)
+    } catch {
+      if (request === pending.current) setStats(null)
+    }
   }, [read])
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh()
+    return () => { pending.current = undefined }
+  }, [refresh])
   return { stats, refresh }
 }
 
@@ -27,10 +35,13 @@ interface Props {
 export default ({ title, usage, button, confirmMessage, clear, refresh }: Props) => {
   const t = useI18n()
   const [busy, setBusy] = useState(false)
+  const clearing = useRef(false)
   const handleClear = async() => {
+    if (clearing.current) return
+    clearing.current = true
     setBusy(true)
     try {
-      if (!await confirmDialog({ title: button, message: confirmMessage ?? t('confirm_tip'), confirmButtonText: button })) return
+      if (!await confirmDialog({ title, message: confirmMessage ?? t('confirm_tip'), confirmButtonText: button })) return
       await clear()
       toast(t('setting_other_cache_clear_success_tip'))
       await refresh()
@@ -38,15 +49,10 @@ export default ({ title, usage, button, confirmMessage, clear, refresh }: Props)
       toast(t('setting__other_cache_clear_failed'))
       await refresh()
     } finally {
+      clearing.current = false
       setBusy(false)
     }
   }
-  return (
-    <SubTitle title={title}>
-      <Text style={{ marginBottom: 5 }}>{usage === undefined ? t('setting_other_cache_getting') : usage ?? t('load_failed')}</Text>
-      <View style={{ flexDirection: 'row' }}>
-        <Button disabled={busy} onPress={() => { void handleClear() }}>{button}</Button>
-      </View>
-    </SubTitle>
-  )
+  return <SettingRow title={title} description={usage === undefined ? t('setting_other_cache_getting') : usage ?? t('load_failed')}
+    disabled={busy} control={{ type: 'link', detail: button, onPress: () => { void handleClear() } }} />
 }

@@ -10,7 +10,7 @@ interface SourceItem extends SourceIdentity {
   platforms: string[] | null
 }
 
-export const toSourceMenuItem = ({ id, label }: SourceItem) => ({ action: id, label, ellipsizeMode: 'middle' as const })
+export const toSourceMenuItem = ({ id, label }: SourceItem) => ({ id, label, ellipsizeMode: 'middle' as const })
 
 const isUnregisteredSource = ({ remote }: SourceIdentity) => !getGitHubUserApiRepo(remote?.repository)
 
@@ -29,13 +29,53 @@ export const getDefaultExpandedGroups = (groups: ReturnType<typeof groupSourcesB
   resolvePrimaryGroup(null, primaryId, groups),
 ]
 
+type ManagementRow =
+  | { id: string, type: 'group', key: SourceGroupKey, count: number, expanded: boolean }
+  | { id: string, type: 'empty', key: SourceGroupKey }
+  | { id: string, type: 'script', script: LX.UserApi.UserApiInfo }
+
+export const getManagementRows = (
+  groups: Array<{ key: SourceGroupKey, items: LX.UserApi.UserApiInfo[] }>, expandedGroups: SourceGroupKey[],
+): ManagementRow[] => groups.flatMap<ManagementRow>(({ key, items }) => {
+  const expanded = expandedGroups.includes(key)
+  const rows: ManagementRow[] = [{ id: 'group-' + key, type: 'group', key, expanded, count: items.length }]
+  if (expanded) {
+    if (!items.length) rows.push({ id: 'empty-' + key, type: 'empty', key })
+    for (const script of items) rows.push({ id: 'script-' + script.id, type: 'script', script })
+  }
+  return rows
+})
+
 export const getFallbackPickerItems = (sources: SourceItem[], existing: string[], query: string, selected: string[]) => {
-  const available = sources.filter(item => !existing.includes(item.id))
+  const configured = new Set(existing)
+  const checked = new Set(selected)
+  const available = sources.filter(item => !configured.has(item.id))
   const words = query.toLowerCase().trim().split(/\s+/)
   return {
     visible: available.filter(item => words.every(word => item.label.toLowerCase().includes(word))),
-    selectedIds: available.filter(item => selected.includes(item.id)).map(item => item.id),
+    selectedIds: available.filter(item => checked.has(item.id)).map(item => item.id),
   }
+}
+
+export const getFallbackEdit = (
+  setting: Pick<LX.AppSetting, 'player.fallbackSources' | 'player.disabledFallbackSources'>, id: string, action: string,
+): Partial<LX.AppSetting> | null => {
+  const order = setting['player.fallbackSources']
+  const index = order.indexOf(id)
+  if (index < 0) return null
+  if (action === 'remove') {
+    return {
+      'player.fallbackSources': order.filter(item => item !== id),
+      'player.disabledFallbackSources': setting['player.disabledFallbackSources'].filter(item => item !== id),
+    }
+  }
+  if (action !== 'up' && action !== 'down') return null
+  const destination = index + (action === 'up' ? -1 : 1)
+  if (destination < 0 || destination >= order.length) return null
+  const next = [...order]
+  next[index] = order[destination]
+  next[destination] = id
+  return { 'player.fallbackSources': next }
 }
 
 export const useSources = (): SourceItem[] => {

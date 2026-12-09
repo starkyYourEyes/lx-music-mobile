@@ -117,19 +117,27 @@ test('migrates auto theme to system', () => {
 test('adjusted theme accents keep their swatch selected', () => {
   const { ACCENT_OPTIONS, buildPalette } = palette()
   let theme
-  const { default: Swatches } = load('src/screens/Home/Views/Setting/settings/Theme/Theme.tsx', {
-    react: { memo: component => component },
+  let savedAccent
+  const { default: ColorSwatches } = load('src/screens/Home/Views/Setting/components/ColorSwatches.tsx', {
     'react-native': { View: 'View', TouchableOpacity: 'TouchableOpacity', StyleSheet: { create: styles => styles } },
-    '@/components/common/Icon': { Icon: 'Icon' },
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'SettingRow' },
+    '@/store/theme/hook': { useTheme: () => theme },
+  })
+  const { default: Theme } = load('src/screens/Home/Views/Setting/settings/Theme/Theme.tsx', {
+    react: { memo: component => component },
+    '../../components/ColorSwatches': ColorSwatches,
     '@/core/common': {},
     '@/lang': { useI18n: () => key => key },
-    '@/store/theme/hook': { useTheme: () => theme },
+    '@/store/setting/hook': { useSettingValue: key => key === 'theme.accent' && savedAccent },
     '@/theme/palette': { ACCENT_OPTIONS },
   })
   for (const [mode, id] of [['light', 'green'], ['dark', 'china_ink']]) {
-    theme = buildPalette(mode, primary(id))
-    const checked = Swatches().props.children.filter(item => item.props.accessibilityState.checked)
-    assert.deepEqual(checked.map(item => item.key), [id])
+    savedAccent = primary(id)
+    theme = buildPalette(mode, savedAccent)
+    const swatches = Theme()
+    const row = swatches.type(swatches.props)
+    const checked = row.props.control.content.props.children.filter(item => item.props.accessibilityState.checked)
+    assert.deepEqual(checked.map(item => item.props.accessibilityLabel), [`theme_${id}`])
   }
 })
 

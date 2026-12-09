@@ -17,3 +17,8 @@ export function sortLibraryLists<T extends LibraryItem>(items: readonly T[], mod
   if (mode == 'created') sorted.sort((a, b) => (profiles[b.id]?.createdAt ?? -1) - (profiles[a.id]?.createdAt ?? -1))
   return sorted
 }
+
+export function librarySidebarWidth(width: number, scale: number) {
+  const percent = Number.isFinite(scale) ? Math.min(140, Math.max(80, scale)) : 100
+  return Math.round(Math.min(width / 2, 224 * percent / 100))
+}

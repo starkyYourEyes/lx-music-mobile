@@ -1,74 +1,93 @@
-import { memo } from 'react'
-import { FlatList, type FlatListProps } from 'react-native'
-
-import Basic from '../settings/Basic'
-import Source from '../settings/Source'
-import Player from '../settings/Player'
+import { type ComponentType } from 'react'
+import { FlatList, ScrollView, View } from 'react-native'
+import { SectionHeader, SettingRow, size } from '@/components/ui'
+import { useI18n } from '@/lang'
+import { GROUP_TITLES, SETTING_SECTIONS, type SettingPage, type SettingSection } from '../sections'
+import General from '../settings/Basic'
+import FontSize from '../settings/Basic/FontSize'
+import IsAutoHidePlayBar from '../settings/Basic/IsAutoHidePlayBar'
+import IsAllowProgressBarSeek from '../settings/Basic/IsAllowProgressBarSeek'
+import Language from '../settings/Basic/Language'
+import Theme from '../settings/Theme'
 import PlayBar from '../settings/PlayBar'
+import IsStartupAutoPlay from '../settings/Basic/IsStartupAutoPlay'
+import Player from '../settings/Player'
+import IsShowLyricTranslation from '../settings/Player/IsShowLyricTranslation'
+import IsShowLyricRoma from '../settings/Player/IsShowLyricRoma'
+import IsS2T from '../settings/Player/IsS2T'
 import LyricDesktop from '../settings/LyricDesktop'
-import Search from '../settings/Search'
-import Recommend from '../settings/Recommend'
+import Source from '../settings/Basic/Source'
 import List from '../settings/List'
+import Search from '../settings/Search'
+import DislikeList from '../settings/Other/DislikeList'
+import Recommend from '../settings/Recommend'
+import WebDAV from '../settings/Other/WebDAV'
 import Sync from '../settings/Sync'
-import ListeningTime from '../settings/ListeningTime'
+import Storage from '../settings/Other'
 import Backup from '../settings/Backup'
-import Other from '../settings/Other'
-import Version from '../settings/Version'
+import ListeningTime from '../settings/ListeningTime'
 import About from '../settings/About'
-import { createStyle } from '@/utils/tools'
-import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
+import Version from '../settings/Version'
+import Log from '../settings/Other/Log'
 
-type FlatListType = FlatListProps<SettingScreenIds>
+type Block = SettingSection['blocks'][number]
+const components: Record<Exclude<Block, 'Other/Log'>, ComponentType> = {
+  'Basic/index': General,
+  'Basic/FontSize': FontSize,
+  'Basic/IsAutoHidePlayBar': IsAutoHidePlayBar,
+  'Basic/IsAllowProgressBarSeek': IsAllowProgressBarSeek,
+  'Basic/Language': Language,
+  'Theme/index': Theme,
+  'PlayBar/index': PlayBar,
+  'Basic/IsStartupAutoPlay': IsStartupAutoPlay,
+  'Player/index': Player,
+  'Player/IsShowLyricTranslation': IsShowLyricTranslation,
+  'Player/IsShowLyricRoma': IsShowLyricRoma,
+  'Player/IsS2T': IsS2T,
+  'LyricDesktop/index': LyricDesktop,
+  'Basic/Source': Source,
+  'List/index': List,
+  'Search/index': Search,
+  'Other/DislikeList': DislikeList,
+  'Recommend/index': Recommend,
+  'Other/WebDAV': WebDAV,
+  'Sync/index': Sync,
+  'Other/index': Storage,
+  'Backup/index': Backup,
+  ListeningTime,
+  Version,
+  About,
+}
 
-
-const styles = createStyle({
-  content: {
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingTop: 15,
-    paddingBottom: 15,
-    flex: 0,
-  },
+const homeRows = SETTING_SECTIONS.map((section, index) => {
+  const firstInGroup = SETTING_SECTIONS[index - 1]?.group !== section.group
+  return { section, firstInGroup, length: size.row + (firstInGroup ? size.touch : 0) }
 })
+const offsets = homeRows.map((_, index) => homeRows.slice(0, index).reduce((sum, row) => sum + row.length, 0))
 
-const ListItem = memo(({
-  id,
-}: { id: SettingScreenIds }) => {
-  switch (id) {
-    case 'source': return <Source />
-    case 'player': return <Player />
-    case 'play_bar': return <PlayBar />
-    case 'lyric_desktop': return <LyricDesktop />
-    case 'search': return <Search />
-    case 'recommend': return <Recommend />
-    case 'list': return <List />
-    case 'sync': return <Sync />
-    case 'listening_time': return <ListeningTime />
-    case 'backup': return <Backup />
-    case 'other': return <Other />
-    case 'version': return <Version />
-    case 'about': return <About />
-    case 'basic': return <Basic />
+export default function Settings({ section, onOpen }: { section?: SettingSection, onOpen: (page: SettingPage) => void }) {
+  const t = useI18n()
+  if (!section) {
+    return <FlatList data={homeRows} keyExtractor={row => row.section.id}
+      getItemLayout={(_, index) => ({ index, length: homeRows[index].length, offset: offsets[index] })}
+      renderItem={({ item }) => <View style={{ height: item.length }}>
+        {item.firstInGroup && <SectionHeader title={t(GROUP_TITLES[item.section.group])} />}
+        <SettingRow title={t(item.section.titleKey)} control={{ type: 'link', onPress: () => { onOpen(item.section.id) } }} />
+      </View>} />
   }
-}, () => true)
+  // The ranking owns its virtualized list and scroll position.
+  if (section.id === 'listening_time') return <ListeningTime />
+  return <ScrollView key={section.id} keyboardShouldPersistTaps="handled">
+    {section.blocks.map(block => {
+      if (block === 'Other/Log') {
+        return <SettingRow key={block} title={t('setting_diagnostics')} control={{ type: 'link', onPress: () => { onOpen('diagnostics') } }} />
+      }
+      const Component = components[block]
+      return <Component key={block} />
+    })}
+  </ScrollView>
+}
 
-export default ({ section }: { section?: string }) => {
-  const selected = SETTING_SCREENS.find(id => id == section)
-  const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
-  const getkey: FlatListType['keyExtractor'] = item => item
-
-  return (
-    <FlatList
-      data={selected ? [selected] : SETTING_SCREENS}
-      keyboardShouldPersistTaps={'always'}
-      renderItem={renderItem}
-      keyExtractor={getkey}
-      contentContainerStyle={styles.content}
-      maxToRenderPerBatch={2}
-      // updateCellsBatchingPeriod={80}
-      windowSize={2}
-      // removeClippedSubviews={true}
-      initialNumToRender={1}
-    />
-  )
+export function Diagnostics() {
+  return <ScrollView keyboardShouldPersistTaps="handled"><Log /></ScrollView>
 }

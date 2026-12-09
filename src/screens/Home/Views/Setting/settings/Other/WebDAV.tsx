@@ -1,10 +1,6 @@
 import { memo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-
-import SubTitle from '../../components/SubTitle'
-import InputItem, { type InputItemProps } from '../../components/InputItem'
-import CheckBoxItem from '../../components/CheckBoxItem'
-import Button from '../../components/Button'
+import EditableSettingRow from '../../components/EditableSettingRow'
+import { SettingRow } from '@/components/ui'
 import { updateSetting } from '@/core/common'
 import { refreshWebDAVList } from '@/core/list'
 import { testWebDAV } from '@/core/webdav'
@@ -22,20 +18,6 @@ export default memo(() => {
   const [testing, setTesting] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
-  const handleUrlChange: InputItemProps['onChanged'] = (value, callback) => {
-    const newValue = value.trim()
-    updateSetting({ 'webdav.url': newValue })
-    callback(newValue)
-  }
-  const handleUsernameChange: InputItemProps['onChanged'] = (value, callback) => {
-    const newValue = value.trim()
-    updateSetting({ 'webdav.username': newValue })
-    callback(newValue)
-  }
-  const handlePasswordChange: InputItemProps['onChanged'] = (value, callback) => {
-    updateSetting({ 'webdav.password': value })
-    callback(value)
-  }
   const handleAutoRefreshChange = (enabled: boolean) => {
     updateSetting({ 'webdav.autoRefresh': enabled })
   }
@@ -64,46 +46,17 @@ export default memo(() => {
     })
   }
 
-  return (
-    <SubTitle title={t('setting_webdav')}>
-      <InputItem
-        value={url}
-        label={t('setting_webdav_url')}
-        placeholder={t('setting_webdav_url_placeholder')}
-        onChanged={handleUrlChange}
-      />
-      <InputItem
-        value={username}
-        label={t('setting_webdav_username')}
-        placeholder={t('setting_webdav_username_placeholder')}
-        onChanged={handleUsernameChange}
-      />
-      <InputItem
-        value={password}
-        label={t('setting_webdav_password')}
-        placeholder={t('setting_webdav_password_placeholder')}
-        secureTextEntry
-        onChanged={handlePasswordChange}
-      />
-      <View style={styles.checkBox}>
-        <CheckBoxItem check={autoRefresh} label={t('setting_webdav_auto_refresh')} onChange={handleAutoRefreshChange} />
-      </View>
-      <View style={styles.buttons}>
-        <Button disabled={testing} onPress={handleTest}>{t('setting_webdav_test')}</Button>
-        <Button disabled={refreshing} onPress={handleRefresh}>{t('setting_webdav_refresh')}</Button>
-      </View>
-    </SubTitle>
-  )
-})
-
-const styles = StyleSheet.create({
-  checkBox: {
-    marginLeft: -25,
-    marginBottom: 10,
-  },
-  buttons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 5,
-  },
+  return <>
+    <EditableSettingRow title={t('setting_webdav_url')} placeholder={t('setting_webdav_url_placeholder')}
+      inputMode="url" value={url} onSave={value => { updateSetting({ 'webdav.url': value.trim() }) }} />
+    <EditableSettingRow title={t('setting_webdav_username')} placeholder={t('setting_webdav_username_placeholder')}
+      value={username} onSave={value => { updateSetting({ 'webdav.username': value.trim() }) }} />
+    <EditableSettingRow title={t('setting_webdav_password')} placeholder={t('setting_webdav_password_placeholder')}
+      secureTextEntry value={password} onSave={value => { updateSetting({ 'webdav.password': value }) }} />
+    <SettingRow title={t('setting_webdav_auto_refresh')} control={{ type: 'switch', value: autoRefresh, onChange: handleAutoRefreshChange }} />
+    <SettingRow title={t('setting_webdav_test')} disabled={testing}
+      control={{ type: 'link', detail: testing ? t('loading') : undefined, onPress: handleTest }} />
+    <SettingRow title={t('setting_webdav_refresh')} disabled={refreshing}
+      control={{ type: 'link', detail: refreshing ? t('loading') : undefined, onPress: handleRefresh }} />
+  </>
 })

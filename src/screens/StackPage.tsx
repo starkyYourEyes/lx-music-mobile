@@ -11,10 +11,11 @@ import { type COMPONENT_IDS } from '@/config/constant'
 import { useI18n } from '@/lang'
 import { pop } from '@/navigation/utils'
 
-export default function StackPage({ componentId, name, title, right, children }: {
+export default function StackPage({ componentId, name, title, right, children, onBack }: {
   componentId: string
   name: COMPONENT_IDS
   title: string
+  onBack?: () => void
   right?: ReactNode
   children: ReactNode
 }) {
@@ -24,7 +25,7 @@ export default function StackPage({ componentId, name, title, right, children }:
   return <PageContent>
     <StatusBar />
     <View style={{ paddingTop: inset, flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
-      <IconButton icon="chevron-left" accessibilityLabel={t('back')} onPress={() => { void pop(componentId) }} />
+      <IconButton icon="chevron-left" accessibilityLabel={t('back')} onPress={onBack ?? (() => { void pop(componentId) })} />
       <Text size={22} style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
       {right}
     </View>

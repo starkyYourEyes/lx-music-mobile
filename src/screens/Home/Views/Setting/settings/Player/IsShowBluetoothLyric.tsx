@@ -1,10 +1,8 @@
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import { createStyle, remoteLyricTip } from '@/utils/tools'
+import { remoteLyricTip } from '@/utils/tools'
 import { memo } from 'react'
-import { View } from 'react-native'
 import { useSettingValue } from '@/store/setting/hook'
-
 
 import CheckBoxItem from '../../components/CheckBoxItem'
 import { showRemoteLyric } from '@/core/desktopLyric'
@@ -28,17 +26,5 @@ export default memo(() => {
     }
   }
 
-  return (
-    <View style={styles.content}>
-      <CheckBoxItem check={isShowBluetoothLyric} onChange={setShowBluetoothLyric} label={t('setting_play_show_bluetooth_lyric')} />
-    </View>
-  )
+  return <CheckBoxItem check={isShowBluetoothLyric} onChange={setShowBluetoothLyric} label={t('setting_play_show_bluetooth_lyric')} />
 })
-
-
-const styles = createStyle({
-  content: {
-    marginTop: 5,
-  },
-})
-

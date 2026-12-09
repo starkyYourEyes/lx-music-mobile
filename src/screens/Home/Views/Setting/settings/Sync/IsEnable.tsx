@@ -1,11 +1,11 @@
 import { memo, useCallback, useState, useEffect, useRef, useMemo } from 'react'
 import { View } from 'react-native'
 
-import CheckBoxItem from '../../components/CheckBoxItem'
+import { SettingRow, size } from '@/components/ui'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
 import Input from '@/components/common/Input'
 import { connectServer, disconnectServer } from '@/plugins/sync'
-import InputItem from '../../components/InputItem'
+import EditableSettingRow from '../../components/EditableSettingRow'
 import { getWIFIIPV4Address } from '@/utils/nativeModules/utils'
 import { createStyle, toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
@@ -19,42 +19,6 @@ import Text from '@/components/common/Text'
 import { SYNC_CODE } from '@/plugins/sync/constants'
 
 const addressRxp = /^https?:\/\/\S+/i
-
-const HostInput = memo(({ setHost, host, disabled }: {
-  setHost: (host: string) => void
-  host: string
-  disabled?: boolean
-}) => {
-  const t = useI18n()
-
-  const hostAddress = useMemo(() => {
-    return addressRxp.test(host) ? host : ''
-  }, [host])
-
-  const setHostAddress = useCallback((value: string, callback: (host: string) => void) => {
-    let hostAddress: string
-    if (addressRxp.test(value)) hostAddress = value.trim()
-    else {
-      hostAddress = ''
-      if (value) toast(t('setting_sync_host_value_error_tip'), 'long')
-    }
-    callback(hostAddress)
-    if (host == hostAddress) return
-    setHost(hostAddress)
-  }, [host, setHost, t])
-
-  return (
-    <InputItem
-      editable={!disabled}
-      value={hostAddress}
-      label={t('setting_sync_host_label')}
-      onChanged={setHostAddress}
-      inputMode="url"
-      // keyboardType="url"
-      placeholder={t('setting_sync_host_value_tip')} />
-  )
-})
-
 
 export default memo(({ host, setHost }: {
   host: string
@@ -86,8 +50,7 @@ export default memo(({ host, setHost }: {
     return () => {
       isUnmountedRef.current = true
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [setHost])
 
   useEffect(() => {
     switch (syncStatus.message) {
@@ -114,10 +77,15 @@ export default memo(({ host, setHost }: {
 
 
   const handleUpdateHost = useCallback((h: string) => {
-    if (h == host) return
-    void setSyncHost(h)
-    setHost(h)
-  }, [host, setHost])
+    const address = h.trim()
+    if (address && !addressRxp.test(address)) {
+      toast(t('setting_sync_host_value_error_tip'), 'long')
+      return
+    }
+    if (address == host) return
+    void setSyncHost(address)
+    setHost(address)
+  }, [host, setHost, t])
 
 
   const status = useMemo(() => {
@@ -145,8 +113,6 @@ export default memo(({ host, setHost }: {
     confirmAlertRef.current?.setVisible(false)
   }, [])
   const handleSetCode = useCallback(() => {
-    // const code = authCode.trim()
-    // if (code.length != 6) return
     void connectServer(host, authCode)
     setAuthCode('')
     confirmAlertRef.current?.setVisible(false)
@@ -154,14 +120,11 @@ export default memo(({ host, setHost }: {
 
   return (
     <>
-      <View style={styles.infoContent}>
-        <CheckBoxItem disabled={!host} check={isEnableSync} label={t('setting_sync_enable')} onChange={handleSetEnableSync} />
-        <Text style={styles.textAddr} size={13}>{t('setting_sync_address', { address })}</Text>
-        <Text style={styles.text} size={13}>{t('setting_sync_status', { status })}</Text>
-      </View>
-      <View style={styles.inputContent} >
-        <HostInput setHost={handleUpdateHost} host={host} disabled={isEnableSync} />
-      </View>
+      <EditableSettingRow title={t('setting_sync_host_label')} value={host} inputMode="url"
+        placeholder={t('setting_sync_host_value_tip')} disabled={isEnableSync} onSave={handleUpdateHost} />
+      <SettingRow title={t('setting_sync_enable')} disabled={!host && !isEnableSync}
+        description={[t('setting_sync_status', { status }), t('setting_sync_address', { address })].join('\n')}
+        control={{ type: 'switch', value: isEnableSync, onChange: handleSetEnableSync }} />
       <ConfirmAlert
         onCancel={handleCancelSetCode}
         onConfirm={handleSetCode}
@@ -170,10 +133,11 @@ export default memo(({ host, setHost }: {
         <View style={styles.authCodeContent}>
           <Text style={styles.authCodeLabel}>{t('setting_sync_code_label')}</Text>
           <Input
+            accessibilityLabel={t('setting_sync_code_label')}
             placeholder={t('setting_sync_code_input_tip')}
             value={authCode}
             onChangeText={setAuthCode}
-            style={{ ...styles.authCodeInput, backgroundColor: theme['c-primary-background'] }}
+            style={{ ...styles.authCodeInput, backgroundColor: theme['c-surface-2'] }}
           />
         </View>
       </ConfirmAlert>
@@ -183,19 +147,6 @@ export default memo(({ host, setHost }: {
 
 
 const styles = createStyle({
-  infoContent: {
-    marginTop: 5,
-  },
-  textAddr: {
-    marginLeft: 25,
-    marginTop: 5,
-  },
-  text: {
-    marginLeft: 25,
-  },
-  inputContent: {
-    marginTop: 8,
-  },
   authCodeContent: {
     flexGrow: 1,
     flexShrink: 1,
@@ -207,27 +158,7 @@ const styles = createStyle({
   authCodeInput: {
     flexGrow: 1,
     flexShrink: 1,
-    minWidth: 260,
+    minHeight: size.touch,
     borderRadius: 4,
-    // paddingTop: 2,
-    // paddingBottom: 2,
-    // fontSize: 14,
   },
-
-  // tagTypeList: {
-  //   flexDirection: 'row',
-  //   flexWrap: 'wrap',
-  // },
-  // tagButton: {
-  //   // marginRight: 10,
-  //   borderRadius: 4,
-  //   marginRight: 10,
-  //   marginBottom: 10,
-  // },
-  // tagButtonText: {
-  //   paddingLeft: 12,
-  //   paddingRight: 12,
-  //   paddingTop: 8,
-  //   paddingBottom: 8,
-  // },
 })

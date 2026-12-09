@@ -50,9 +50,39 @@ test('primary tabs and search expose the former navigation destinations', () => 
 })
 
 test('vertical settings renders every declared listening-time destination', () => {
-  const source = read('src/screens/Home/Views/Setting/Vertical/Main.tsx')
-  assert.match(source, /import ListeningTime from '\.\.\/settings\/ListeningTime'/)
-  assert.match(source, /case 'listening_time': return <ListeningTime \/>/)
+  const base = 'src/screens/Home/Views/Setting'
+  const sections = load(base + '/sections.ts')
+  const mocks = {
+    '../sections': sections,
+    'react-native': { FlatList: 'List', ScrollView: 'Scroll', View: 'View' },
+    '@/components/ui': { size: { row: 64, touch: 44 }, SectionHeader: 'Header', SettingRow: 'Row' },
+    '@/lang': { useI18n: () => key => key },
+  }
+  for (const section of sections.SETTING_SECTIONS) {
+    for (const block of section.blocks) mocks['../settings/' + block.replace(/\/index$/, '')] = block
+  }
+  const Settings = load(base + '/Vertical/Main.tsx', mocks).default
+  let opened
+  const onOpen = page => { opened = page }
+  const home = Settings({ onOpen }).props
+  assert.equal(home.data.length, 13)
+  for (const item of home.data) {
+    const row = home.renderItem({ item }).props.children[1]
+    row.props.control.onPress()
+    const section = sections.SETTING_SECTIONS.find(page => page.id === opened)
+    const page = Settings({ section, onOpen })
+    if (opened === 'listening_time') {
+      assert.equal(page.type, 'ListeningTime')
+      continue
+    }
+    const modules = page.props.children.map(element => {
+      if (element.type !== 'Row') return element.type
+      element.props.control.onPress()
+      assert.equal(opened, 'diagnostics')
+      return 'Other/Log'
+    })
+    assert.deepEqual(modules, section.blocks)
+  }
 })
 
 test('recommend screen exposes recent plays and records them only after playback starts', () => {

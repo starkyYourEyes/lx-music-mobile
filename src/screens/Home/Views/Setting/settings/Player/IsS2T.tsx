@@ -1,10 +1,7 @@
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
 import { memo } from 'react'
-import { View } from 'react-native'
 import { useSettingValue } from '@/store/setting/hook'
-
 
 import CheckBoxItem from '../../components/CheckBoxItem'
 
@@ -15,17 +12,5 @@ export default memo(() => {
     updateSetting({ 'player.isS2t': isS2t })
   }
 
-  return (
-    <View style={styles.content}>
-      <CheckBoxItem check={isS2t} onChange={setS2T} label={t('setting_play_s2t')} />
-    </View>
-  )
+  return <CheckBoxItem check={isS2t} onChange={setS2T} label={t('setting_play_s2t')} />
 })
-
-
-const styles = createStyle({
-  content: {
-    marginTop: 5,
-  },
-})
-

@@ -21,6 +21,9 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
   const t = useI18n()
   const { keyboardShown } = useKeyboard()
   const autoHide = useSettingValue('common.autoHidePlayBar')
+  const opacity = useSettingValue('playBar.backgroundOpacity')
+  const borderRadius = useSettingValue('playBar.borderRadius')
+  const margin = useSettingValue('playBar.marginHorizontal')
   const horizontal = useHorizontalMode()
   const music = usePlayerMusicInfo()
   const backgroundColor = useCoverColor(music.pic)
@@ -70,7 +73,15 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
   }
   if (autoHide && keyboardShown) return null
   return <View onLayout={event => { width.current = event.nativeEvent.layout.width }}
-    style={[styles.card, !horizontal && styles.floating, { backgroundColor }]}>
+    style={[styles.card, !horizontal && {
+      marginVertical: 4,
+      marginHorizontal: `${Math.min(20, Math.max(0, margin))}%`,
+      borderRadius: Math.max(0, borderRadius),
+    }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, {
+      backgroundColor,
+      opacity: Math.min(100, Math.max(0, opacity)) / 100,
+    }]} />
     <ProgressLine key={music.id} componentId={componentId} />
     <View pointerEvents="box-none" {...(horizontal ? {} : swipe.panHandlers)}>
       <Animated.View pointerEvents="box-none" style={[styles.row, !horizontal && { transform: [{ translateX: offset }] }]}>
@@ -88,7 +99,6 @@ export default MiniPlayer
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', paddingVertical: 4 },
-  floating: { marginHorizontal: 8, marginVertical: 4, borderRadius: 8 },
   row: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   // Leave a full touch target for scrubbing between the track and transport buttons.
   track: { flex: 1, minWidth: 0, height: size.touch, marginRight: size.touch, flexDirection: 'row', alignItems: 'center', gap: 8 },

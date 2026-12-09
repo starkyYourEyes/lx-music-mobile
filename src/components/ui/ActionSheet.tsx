@@ -65,7 +65,7 @@ function Sheet({ componentId, header, items, onSelect }: OverlayProps) {
                 return <TouchableOpacity style={[styles.item, item.disabled && styles.disabled]} accessibilityRole="button" accessibilityLabel={label}
                   accessibilityState={{ disabled: item.disabled }} disabled={item.disabled} onPress={() => { close(item.id) }}>
                   <Icon name={item.icon} rawSize={size.icon} color={color} />
-                  <Text numberOfLines={1} size={font.title} color={color} style={[styles.label, item.danger && styles.bold]}>{label}</Text>
+                  <Text numberOfLines={1} ellipsizeMode={item.ellipsizeMode} size={font.title} color={color} style={[styles.label, item.danger && styles.bold]}>{label}</Text>
                 </TouchableOpacity>
               }} />
           </View>
