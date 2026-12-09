@@ -112,7 +112,7 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     ref.current?.scrollToOffset({ offset: Math.min(initialOffset.current, max), animated: false })
   }
   const scale = useFontSize() * useWindowDimensions().fontScale
-  const height = size.shelfCard + 2 * size.touch + Math.ceil((font.title + font.secondary) * scale * 1.5) + space.large
+  const height = size.shelfCard + size.touch + Math.ceil((font.title + font.secondary) * scale * 1.5) + space.large
   const rowHeight = (section: HomeSection) => (section.songs?.length ?? 0) + (section.playlists?.length ?? 0) > 0 ? height : size.touch * 2 + space.gutter
   if (selected) {
     const section = sections.find(item => item.id == selected)

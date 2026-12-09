@@ -1,0 +1,129 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const React = require('react')
+const Renderer = require('react-shallow-renderer')
+const load = require('../helpers/load-ts-module.cjs')
+
+const directory = 'src/screens/Home/Views/Recommend/components/'
+const tokens = load('src/components/ui/tokens.ts')
+const native = { View: 'View', TouchableOpacity: 'TouchableOpacity', StyleSheet: { create: styles => styles } }
+const lang = { useI18n: () => key => key }
+
+function render(component, props) {
+  const renderer = new Renderer()
+  renderer.render(React.createElement(component, props))
+  return renderer.getRenderOutput()
+}
+
+function elements(node, type) {
+  if (!React.isValidElement(node)) return []
+  return [...(node.type === type ? [node] : []), ...React.Children.toArray(node.props.children).flatMap(child => elements(child, type))]
+}
+
+test('the fixed account header paints the theme background', () => {
+  const Header = load(directory + 'AccountHeader.tsx', {
+    'react-native': native, '@/components/ui': { ...tokens, ChipBar: 'ChipBar' }, '@/lang': lang,
+    '@/core/platform': {}, '../../../Vertical/DrawerAccount': { AccountAvatar: 'AccountAvatar' },
+    '@/store/theme/hook': { useTheme: () => ({ 'c-bg': '#121212' }) },
+  }).default
+  const header = render(Header, { value: 'netease', onChange() {} })
+  assert.equal(Object.assign({}, ...[header.props.style].flat()).backgroundColor, '#121212')
+})
+
+test('cover cards reserve both single-line labels even when the subtitle is empty', () => {
+  const { CoverCard } = load('src/components/ui/CoverCard.tsx', {
+    'react-native': native, './tokens': tokens, './Text': 'Text', './Cover': { Cover: 'Cover' },
+    '@/store/theme/hook': { useTheme: () => ({}) },
+  })
+  for (const subtitle of ['', 'Singer '.repeat(30)]) {
+    const card = render(CoverCard, { size: 128, shape: 'square', title: 'Title '.repeat(30), subtitle, onPress() {} })
+    assert.deepEqual(elements(card, 'Text').map(line => line.props.numberOfLines), [1, 1])
+  }
+})
+
+test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback on long press', async() => {
+  const song = { id: 'tx-1', source: 'tx', name: 'Song', singer: 'Singer', meta: {} }
+  const favorites = new Map()
+  const feedback = []
+  let sheet
+  let plays = 0
+  const Song = load(directory + 'SongSection.tsx', {
+    'react-native': native,
+    '@/components/ui': {
+      ...tokens, ...load('src/components/ui/musicActionItems.ts'), CoverCard: 'CoverCard', IconButton: 'IconButton',
+      ActionSheet: { show: options => { sheet = options } },
+    },
+    '@/components/MusicAddModal': 'MusicAddModal', '@/lang': lang, '@/config/constant': { LIST_IDS: { LOVE: 'love' } },
+    '@/core/list': {
+      getListMusics: async id => favorites.get(id) ?? [],
+      addListMusics: async(id, songs) => favorites.set(id, [...(favorites.get(id) ?? []), ...songs]),
+      removeListMusics: async(id, ids) => favorites.set(id, favorites.get(id).filter(item => !ids.includes(item.id))),
+    },
+    '@/core/dislikeList': { hasDislike: () => false }, '@/core/player/tempPlayList': {}, '@/navigation': {},
+    '@/store/player/hook': { useIsPlay: () => true, usePlayerMusicInfo: () => song },
+    '@/store/setting/state': { setting: {} }, '@/utils/tools': {}, '../../Mylist/MusicList/listAction': {},
+  }).default
+  const props = { item: song, full: false, componentId: 'home', onPlay: () => { plays++ } }
+  const tree = render(Song, { ...props, onFeedback: async(track, skip) => feedback.push([track, skip]) })
+  const card = elements(tree, 'CoverCard')[0]
+  card.props.onPress()
+  assert.equal(plays, 1)
+  await card.props.onLongPress()
+  assert.equal(plays, 1)
+  const labels = () => sheet.items.map(item => item.label)
+  const select = label => sheet.onSelect(sheet.items.find(item => item.label === label).id)
+  assert.deepEqual(labels().sort(), [
+    'play', 'play_later', 'add_to', 'copy_name', 'music_source_detail', 'ui_song_comments', 'dislike',
+    'ui_favorite_song', 'home_qq_love', 'home_qq_skip',
+  ].sort())
+  select('ui_favorite_song')
+  assert.deepEqual(favorites.get('love'), [song])
+  await card.props.onLongPress()
+  assert.ok(labels().includes('ui_unfavorite_song'))
+  assert.ok(!labels().includes('ui_favorite_song'))
+  select('home_qq_love')
+  select('home_qq_skip')
+  assert.deepEqual(feedback, [[song, false], [song, true]])
+  select('ui_unfavorite_song')
+  assert.deepEqual(favorites.get('love'), [])
+  assert.equal(elements(tree, 'IconButton').length, 0)
+  await elements(render(Song, props), 'CoverCard')[0].props.onLongPress()
+  assert.ok(!labels().includes('home_qq_love') && !labels().includes('home_qq_skip'))
+})
+
+test('only the private radar card offers independent play, pause and resume', () => {
+  const listState = { tempListMeta: { id: 'other' } }
+  let playing = true
+  const calls = []
+  const Playlist = load(directory + 'PlaylistRail.tsx', {
+    'react-native': native, '@/components/ui': { ...tokens, CoverCard: 'CoverCard', PlayButton: 'PlayButton', IconButton: 'IconButton' },
+    '@/lang': lang, '@/config/constant': { LIST_IDS: { TEMP: 'temp' } }, '@/store/list/state': listState,
+    '@/store/player/hook': { useIsPlay: () => playing, usePlayInfo: () => ({ playerListId: 'temp' }) },
+    '@/core/player/player': { play: () => calls.push('resume'), pause: () => calls.push('pause') },
+    '@/core/init/deeplink/playSonglist': { playSonglist: async(source, id) => calls.push([source, id]) },
+    '@/core/netease/helpers': { PRIVATE_RADAR_PLAYLIST_ID: 'radar' }, '@/utils/tools': {},
+  }).default
+  const card = (id, source = 'wy') => render(Playlist, {
+    item: { id, source, name: id, author: '' }, full: false, onOpen: item => calls.push(['open', item.id]),
+  })
+  const radar = card('radar')
+  elements(radar, 'CoverCard')[0].props.onPress()
+  const button = tree => elements(tree, 'PlayButton')[0]?.props
+  assert.equal(button(radar)?.size, 40)
+  const overlay = elements(radar, 'View').find(view => view.props.children?.type === 'PlayButton')
+  assert.equal(overlay.props.style.position, 'absolute')
+  assert.equal(overlay.props.style.height, tokens.size.shelfCard)
+  assert.equal(overlay.props.style.justifyContent, 'flex-end')
+  assert.ok(overlay.props.style.right >= 0)
+  assert.equal(button(radar).playing, false)
+  button(radar).onPress()
+  listState.tempListMeta.id = 'wy__radar'
+  assert.equal(button(card('radar')).playing, true)
+  button(card('radar')).onPress()
+  playing = false
+  assert.equal(button(card('radar')).playing, false)
+  button(card('radar')).onPress()
+  assert.deepEqual(calls, [['open', 'radar'], ['wy', 'radar'], 'pause', 'resume'])
+  assert.equal(button(card('other')), undefined)
+  assert.equal(button(card('radar', 'tx')), undefined)
+})

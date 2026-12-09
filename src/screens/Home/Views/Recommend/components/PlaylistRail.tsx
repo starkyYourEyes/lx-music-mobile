@@ -1,5 +1,5 @@
-import { View } from 'react-native'
-import { CoverCard, IconButton, PlaylistRow, size } from '@/components/ui'
+import { StyleSheet, View } from 'react-native'
+import { CoverCard, PlayButton, PlaylistRow, size, space } from '@/components/ui'
 import { useI18n } from '@/lang'
 import { useIsPlay, usePlayInfo } from '@/store/player/hook'
 import listState from '@/store/list/state'
@@ -29,12 +29,25 @@ export default function PlaylistItem({ item, full, onOpen }: Props) {
     else if (playing) void pause()
     else play()
   }
-  const control = radar && <IconButton icon={current && playing ? 'pause' : 'play'}
+  const control = radar && <PlayButton playing={current && playing} size={size.playSmall}
     accessibilityLabel={t(current && playing ? 'pause' : 'play') + ' · ' + item.name} onPress={toggle} />
   return full
     ? <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}>
         <PlaylistRow title={item.name} cover={item.img} subtitle={subtitle}
           onPress={open} onLongPress={open} /></View>{control}</View>
-    : <View><CoverCard title={item.name} uri={item.img} subtitle={subtitle} shape="square" size={size.shelfCard} onPress={open} />
-        {control}</View>
+    : <View>
+        <CoverCard title={item.name} uri={item.img} subtitle={subtitle} shape="square" size={size.shelfCard} onPress={open} />
+        {control && <View pointerEvents="box-none" style={styles.coverControl}>{control}</View>}
+      </View>
 }
+
+const styles = StyleSheet.create({
+  coverControl: {
+    position: 'absolute',
+    top: 0,
+    right: space.tiny,
+    height: size.shelfCard,
+    justifyContent: 'flex-end',
+    paddingBottom: space.tiny,
+  },
+})
