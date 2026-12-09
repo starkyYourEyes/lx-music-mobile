@@ -1,5 +1,6 @@
 import { setNavActiveId } from '@/core/common'
 import Event from './Event'
+import { getLoadedArchiveEntry } from '@/plugins/player/playList'
 import commonState from '@/store/common/state'
 import { type Source as SonglistSource } from '@/store/songlist/state'
 import { type SearchType } from '@/store/search/state'
@@ -40,8 +41,8 @@ export class AppEvent extends Event {
   /**
    * 音乐信息切换
    */
-  musicToggled() {
-    this.emit('musicToggled')
+  musicToggled(departing = getLoadedArchiveEntry()) {
+    this.emit('musicToggled', departing)
   }
 
   /**
@@ -98,8 +99,8 @@ export class AppEvent extends Event {
   //   this.emit('playerStop')
   // }
 
-  playerEnded() {
-    this.emit('playerEnded')
+  playerEnded(departing = getLoadedArchiveEntry()) {
+    this.emit('playerEnded', departing)
   }
 
   playerError() {

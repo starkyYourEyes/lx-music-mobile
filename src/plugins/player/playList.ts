@@ -9,10 +9,9 @@ import type { PlayerResource, PlayerResourceInput } from './utils'
 
 
 const list: LX.Player.Track[] = []
-let loadedMusicIdentity = ''
-let loadedResource: PlayerResource | undefined
-export const getLoadedPlaybackSessionId = () => loadedResource?.sessionId
-export const getLoadedPlaceholderKey = () => loadedResource && isPlaceholderUrl(loadedResource.url) ? loadedResource.cacheKey : null
+let loaded: { identity: string, musicInfo: LX.Player.PlayMusic, resource: PlayerResource } | undefined
+export const getLoadedPlaybackSessionId = () => loaded?.resource.sessionId
+export const getLoadedPlaceholderKey = () => loaded && isPlaceholderUrl(loaded.resource.url) ? loaded.resource.cacheKey : null
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(data:image\/|https?:\/\/.+|\/.+)/
@@ -127,10 +126,17 @@ export const getCurrentTrack = async() => {
   return currentTrackIndex == null ? undefined : await TrackPlayer.getTrack(currentTrackIndex) as LX.Player.Track
 }
 
-export const getLoadedMusicIdentity = () => loadedMusicIdentity
+export const getLoadedMusicIdentity = () => loaded?.identity ?? ''
+export const getLoadedArchiveEntry = () => {
+  if (!loaded?.resource.cacheKey) return null
+  const song = loaded.musicInfo
+  const musicInfo = 'progress' in song ? song.metadata.musicInfo : song
+  const quality = loaded.resource.quality ?? loaded.resource.availableQuality
+  if (!quality || musicInfo.source == 'local' || musicInfo.source == 'webdav') return null
+  return { key: loaded.resource.cacheKey, musicInfo, quality }
+}
 export const resetLoadedMusicIdentity = () => {
-  loadedMusicIdentity = ''
-  loadedResource = undefined
+  loaded = undefined
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, lyric?: string, force = false) => {
@@ -170,8 +176,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
     if (!current()) return
     await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
     if (!current()) return
-    loadedMusicIdentity = musicIdentity
-    loadedResource = normalizeResource(resource)
+    loaded = { identity: musicIdentity, musicInfo, resource: normalizeResource(resource) }
 
     if (currentTrackIndex == null) {
       if (!isTempTrack(track.id as string)) {
@@ -209,7 +214,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
       const indices = queue.flatMap((item, index) => ids.has(item.id) ? [index] : [])
       if (indices.length) await TrackPlayer.remove(indices)
       for (let index = list.length - 1; index >= 0; index--) if (ids.has(list[index].id)) list.splice(index, 1)
-      if (loadedMusicIdentity == musicIdentity) resetLoadedMusicIdentity()
+      if (loaded?.identity == musicIdentity) resetLoadedMusicIdentity()
     }
   }
 }
@@ -217,7 +222,7 @@ let playPromise = Promise.resolve()
 export const clearAudioCache = async() => {
   // Read the loaded key after any pending native skip and before the next queue change.
   const clearing = playPromise.then(async() => {
-    const key = loadedResource?.cacheKey
+    const key = loaded?.resource.cacheKey
     await audioCache.clear(key ? [key] : [])
   })
   playPromise = clearing.catch(() => {})

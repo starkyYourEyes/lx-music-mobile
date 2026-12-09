@@ -145,6 +145,7 @@ test('placeholder playback error falls back to normal resolution', async() => {
       },
     })
     const initEvents = load('src/core/init/player/playerEvent.ts', {
+      '@/core/music/audioArchive': {},
       '@/core/music/playbackSession': { playbackCoordinator: f.coordinator },
       '@/core/player/player': f.player, '@/store/player/state': f.state, '@/store/setting/state': { setting: f.settings },
       '@/store/listeningTime/action': { getCurrentListeningSessionId: () => 'fixture-session' },

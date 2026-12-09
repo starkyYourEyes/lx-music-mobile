@@ -18,6 +18,7 @@ export interface PlayerResource {
   cacheKey?: string | null
   cacheWrite?: boolean
   quality?: LX.Quality | null
+  availableQuality?: LX.Quality
   validated?: boolean
   signal?: AbortSignal
   sessionId?: string

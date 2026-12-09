@@ -1,5 +1,6 @@
 import settingState from '@/store/setting/state'
 import { acceptCurrentListeningSession, getCurrentListeningSessionId } from '@/store/listeningTime/action'
+import { archiveIfComplete } from '@/core/music/audioArchive'
 import { getLoadedPlaceholderKey, getLoadedPlaybackSessionId } from '@/plugins/player/playList'
 import { setMusicInfo } from '@/core/player/playInfo'
 import { playbackCoordinator } from '@/core/music/playbackSession'
@@ -158,6 +159,11 @@ export default () => {
   // }
 
 
+  // App events run on the next turn, after the native queue may already have changed.
+  const archiveLoadedMusic: typeof global.app_event.musicToggled = (departing) => {
+    if (departing) void archiveIfComplete(departing).catch(err => { console.warn('Audio cache archive failed', err) })
+  }
+
   global.app_event.on('playerLoadstart', handleLoadstart)
   // global.app_event.on('playerLoadeddata', handleLoadeddata)
   // global.app_event.on('playerCanplay', handleCanplay)
@@ -165,6 +171,8 @@ export default () => {
   global.app_event.on('playerWaiting', handleWating)
   global.app_event.on('playerEmptied', handleEmpied)
   global.app_event.on('playerError', handleError)
+  global.app_event.on('musicToggled', archiveLoadedMusic)
+  global.app_event.on('playerEnded', archiveLoadedMusic)
   global.app_event.on('musicToggled', handleSetPlayInfo)
   global.app_event.on('stop', handleSetPlayInfo)
 }

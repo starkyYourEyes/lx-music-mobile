@@ -71,6 +71,7 @@ function sources(clock = { now: Date.now, setTimeout, clearTimeout }) {
 
 function listenForErrors(f, native = {}, placeholder = null) {
   load('src/core/init/player/playerEvent.ts', {
+    '@/core/music/audioArchive': {},
     '@/core/music/playbackSession': { playbackCoordinator: f.coordinator },
     '@/core/player/player': f.player, '@/store/player/state': f.state, '@/store/setting/state': { setting: f.settings },
     '@/store/listeningTime/action': { getCurrentListeningSessionId: () => 'fixture-session' },
