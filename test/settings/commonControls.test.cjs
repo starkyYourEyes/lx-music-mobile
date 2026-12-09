@@ -8,6 +8,7 @@ const directory = 'src/screens/Home/Views/Setting/'
 const native = { Platform: { OS: 'android' }, StyleSheet: { create: styles => styles }, View: 'View', TouchableOpacity: 'Button', Pressable: 'Press', Switch: 'Switch' }
 const theme = { useTheme: () => ({}) }
 const tokens = load('src/components/ui/tokens.ts')
+const toggleSwitch = load('src/components/ui/ToggleSwitch.tsx', { 'react-native': native, '@/store/theme/hook': theme })
 
 function render(element) {
   const renderer = new Renderer()
@@ -19,7 +20,7 @@ test('switch help opens its explanation inside the setting row without changing 
   let dialog
   const changes = []
   const ui = { 'react-native': native, './tokens': tokens, '@/store/theme/hook': theme, '@/components/common/Icon': { Icon: 'Icon' } }
-  const { SettingRow } = load('src/components/ui/SettingRow.tsx', { ...ui, './Text': 'Text', './ActionSheet': {} })
+  const { SettingRow } = load('src/components/ui/SettingRow.tsx', { ...ui, './ToggleSwitch': toggleSwitch, './Text': 'Text', './ActionSheet': {} })
   const { IconButton } = load('src/components/ui/IconButton.tsx', ui)
   const CheckBoxItem = load(directory + 'components/CheckBoxItem.tsx', {
     '@/components/ui': { SettingRow, IconButton },
@@ -37,7 +38,7 @@ test('switch help opens its explanation inside the setting row without changing 
   help.props.onPress()
   assert.equal(dialog.message, 'Explanation')
   assert.deepEqual(changes, [])
-  toggle.props.onValueChange(true)
+  render(toggle).props.onValueChange(true)
   assert.deepEqual(changes, [true])
 })
 
@@ -65,7 +66,7 @@ test('language row opens a sheet with the saved locale checked and changes langu
   let sheet
   let locale = 'zh_tw'
   const { SettingRow } = load('src/components/ui/SettingRow.tsx', {
-    'react-native': native, './Text': 'Text', '@/components/common/Icon': { Icon: 'Icon' },
+    'react-native': native, './Text': 'Text', './ToggleSwitch': toggleSwitch, '@/components/common/Icon': { Icon: 'Icon' },
     '@/store/theme/hook': theme, './tokens': tokens, './ActionSheet': { ActionSheet: { show: options => { sheet = options } } },
   })
   const Language = load(directory + 'settings/Basic/Language.tsx', {

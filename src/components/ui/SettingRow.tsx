@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Platform, Pressable, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
+import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native'
 import Text from './Text'
 import { Icon } from '@/components/common/Icon'
 import { useTheme } from '@/store/theme/hook'
 import { ActionSheet } from './ActionSheet'
+import { ToggleSwitch } from './ToggleSwitch'
 import { font, radius, size, space } from './tokens'
 
 interface Choice<T extends string> {
@@ -52,15 +53,11 @@ export function SettingRow<T extends string = string>({ title, description, cont
     </View>
   }
   if (control.type === 'switch') {
-    // The default iOS thumb is white and keeps its native shadow while untinted.
-    const whiteThumb = Platform.OS === 'ios' ? undefined : '#FFFFFF'
     return <Pressable style={({ pressed }) => [style, styles.inline, styles.switchRow, pressed && styles.pressed]} disabled={disabled}
       accessible={false} focusable={false} importantForAccessibility="no" onPress={() => { control.onChange(!control.value) }}>
       {label}
-      <Switch accessibilityLabel={title} accessibilityHint={description} accessibilityState={{ checked: control.value, disabled }}
-        disabled={disabled} value={control.value} onValueChange={control.onChange}
-        trackColor={{ false: theme['c-surface-2'], true: theme['c-accent'] }} ios_backgroundColor={theme['c-surface-2']}
-        thumbColor={!control.value && theme.isDark ? '#B3B3B3' : whiteThumb} />
+      <ToggleSwitch accessibilityLabel={title} accessibilityHint={description} accessibilityState={{ checked: control.value, disabled }}
+        disabled={disabled} value={control.value} onValueChange={control.onChange} />
     </Pressable>
   }
   const selection = control.type === 'select' ? control.options.find(option => option.id === control.value) : undefined

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react'
-import { FlatList, Modal, Pressable, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
+import { FlatList, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native'
 import Button from '@/components/common/ButtonPrimary'
 import { Icon } from '@/components/common/Icon'
 import Input from '@/components/common/Input'
@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { SettingRow } from '@/components/ui/SettingRow'
 import Text from '@/components/ui/Text'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { font, radius, size, space } from '@/components/ui/tokens'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
@@ -96,7 +97,7 @@ export default memo(() => {
                   {adding && <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={size.icon} color={theme[checked ? 'c-accent' : 'c-text-sub']} />}
                   <Text size={font.title} numberOfLines={1} ellipsizeMode="middle" style={styles.grow} color={theme['c-text']}>{label}</Text>
                   {!adding && <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-                    <Switch value={checked} trackColor={{ false: theme['c-surface-2'], true: theme['c-accent'] }} thumbColor={theme[checked ? 'c-on-accent' : 'c-text-sub']} />
+                    <ToggleSwitch value={checked} />
                   </View>}
                 </TouchableOpacity>
                 {!adding && <IconButton icon="dots-vertical" accessibilityLabel={label + ' · ' + t('ui_open_menu')}
