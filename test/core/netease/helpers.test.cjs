@@ -183,8 +183,8 @@ test('recent play and listening stats discard malformed persisted values', () =>
 
 test('listening time accumulates total daily and song stats', () => {
   const stats = createDefaultListeningTimeStats()
-  addListeningTime(stats, 65, { id: '1', source: 'wy', name: 'A', singer: 'S' }, new Date('2026-05-31T09:00:00+08:00'))
-  addListeningTime(stats, 5, { id: '1', source: 'wy', name: 'A2', singer: 'S2' }, new Date('2026-05-31T09:01:00+08:00'))
+  addListeningTime(stats, 65, { id: '1', source: 'wy', name: 'A', singer: 'S' }, new Date(2026, 4, 31, 9, 0, 0))
+  addListeningTime(stats, 5, { id: '1', source: 'wy', name: 'A2', singer: 'S2' }, new Date(2026, 4, 31, 9, 1, 0))
   assert.equal(stats.totalSeconds, 70)
   assert.equal(stats.daily['2026-05-31'], 70)
   assert.equal(stats.songs['wy:1'].seconds, 70)
