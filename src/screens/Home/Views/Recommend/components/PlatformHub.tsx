@@ -6,19 +6,20 @@ import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import {
-  assertGeneration, cancelPlatformLogin, checkKugouLoginQr, createKugouLoginQr, generation,
-  getAccountRevision, getPlatformRecommendation, getPlatformStatus, initPlatformAccount,
-  loginQQ, logoutPlatform, platformFeedback, providers, recommendationModules, subscribeAccounts,
-  type Provider, type Recommendation,
+  cancelPlatformLogin, checkKugouLoginQr, createKugouLoginQr, generation,
+  getAccountRevision, getPlatformStatus, initPlatformAccount,
+  loginQQ, logoutPlatform, providers, subscribeAccounts,
+  type Provider,
 } from '@/core/platform'
 import { cachedPlatformPlaylists, cachedPlatformSongs, refreshPlatformPlaylists, refreshPlatformSongs } from '@/core/platform/catalog'
 import { playlistIdentity } from '@/core/platform/session'
-import { addListMusics, createList, setTempList } from '@/core/list'
+import { createList, setTempList } from '@/core/list'
 import { applyListProfiles } from '@/core/listProfile'
 import { playList } from '@/core/player/player'
-import { enterPlatformRadio, exitPlatformRadio } from '@/store/privateFm/action'
+import { exitPlatformRadio } from '@/store/privateFm/action'
 import { LIST_IDS } from '@/config/constant'
-import settingState from '@/store/setting/state'
+import { PlatformSwitcher } from './AccountHeader'
+import { rememberList } from '@/store/recommend/recentLists'
 import LoginQrModal, { QrCodeMatrix } from './LoginQrModal'
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
@@ -27,11 +28,6 @@ const Action = ({ label, onPress, disabled = false }: { label: string, onPress: 
   const theme = useTheme()
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.action, { borderColor: theme['c-border-background'], opacity: disabled ? 0.5 : 1 }]}><Text size={13}>{label}</Text></TouchableOpacity>
 }
-export const PlatformSwitcher = ({ value, onChange }: { value: Provider, onChange: (provider: Provider) => void }) => {
-  const theme = useTheme()
-  return <View style={[styles.tabs, { backgroundColor: theme['c-primary-background'] }]}>{providers.map(provider => <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: value == provider.id }} key={provider.id} onPress={() => { onChange(provider.id) }} style={[styles.tab, value == provider.id && { backgroundColor: theme['c-content-background'] }]}><Text size={14} style={{ fontWeight: value == provider.id ? '600' : '400' }} color={value == provider.id ? theme['c-primary-font'] : theme['c-font-label']}>{provider.name}</Text></TouchableOpacity>)}</View>
-}
-
 export const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone: () => void }) => {
   const t = useI18n()
   const theme = useTheme()
@@ -95,6 +91,11 @@ export const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone
 }
 
 export const PlatformPlaylistDetail = ({ provider, playlist, onClose }: { provider: Provider, playlist: { id: string, name: string, img?: string }, onClose: () => void }) => {
+  useEffect(() => {
+    const source = provider == 'netease' ? 'wy' : provider == 'qq_music' ? 'tx' : 'kg'
+    const account = getPlatformStatus(provider).profile?.id ?? 'public'
+    rememberList({ ...playlist, source, author: '', platformDetail: true }, source + ':' + account)
+  }, [provider, playlist])
   const theme = useTheme()
   const [list, setList] = useState<LX.Music.MusicInfo[]>([])
   const [loading, setLoading] = useState(false)
@@ -161,52 +162,7 @@ const CatalogSection = ({ provider, kind, onOpen }: { provider: Provider, kind: 
   </View>
 }
 
-const RecommendSection = ({ provider, module, onOpen }: { provider: Provider, module: ReturnType<typeof recommendationModules>[number], onOpen: (playlist: { id: string, name: string, img?: string }) => void }) => {
-  const theme = useTheme()
-  const [data, setData] = useState<Recommendation>({ songs: [], playlists: [] })
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [refresh, setRefresh] = useState(0)
-  const [expanded, setExpanded] = useState(false)
-  useEffect(() => {
-    let cancelled = false
-    setBusy(true)
-    void getPlatformRecommendation(provider, module.id).then(value => { if (!cancelled) { setData(value); setMessage(value.songs.length || value.playlists.length ? '' : '暂无内容') } }).catch(error => { if (!cancelled) setMessage(errorText(error)) }).finally(() => { if (!cancelled) setBusy(false) })
-    return () => { cancelled = true }
-  }, [provider, module.id, refresh])
-  const play = async(index: number, radio = false) => {
-    if (radio) {
-      const expected = generation(provider)
-      await enterPlatformRadio({
-        provider,
-        current: () => generation(provider) == expected,
-        load: async() => {
-          assertGeneration(provider, expected)
-          const next = await getPlatformRecommendation(provider, module.id, true)
-          return next.songs as LX.Music.MusicInfoOnline[]
-        },
-        dislike: async song => platformFeedback(provider, song, true),
-      }, data.songs as LX.Music.MusicInfoOnline[])
-    } else { await setTempList(`platform_${provider}_${module.id}`, data.songs); await playList(LIST_IDS.TEMP, index) }
-  }
-  const feedback = async(song: LX.Music.MusicInfo, dislike: boolean) => {
-    if (!dislike) await addListMusics(LIST_IDS.LOVE, [song], settingState.setting['list.addMusicLocationType'])
-    try { await platformFeedback(provider, song, dislike); setMessage(dislike ? '已提交不感兴趣' : '已收藏并同步到 QQ 音乐'); if (dislike) setData(value => ({ ...value, songs: value.songs.filter(item => item.id != song.id) })) } catch (error) { setMessage(`${dislike ? '' : '本地收藏已保存；平台同步失败：'}${errorText(error)}`) }
-  }
-  return <View style={styles.section}>
-    <View style={styles.heading}><Text size={16} style={styles.flex}>{module.title}</Text><Action label={busy ? '加载中' : '刷新'} disabled={busy} onPress={() => { setRefresh(value => value + 1) }} /></View>
-    {message ? <Text size={12} style={styles.message}>{message}</Text> : null}
-    {data.songs.length ? <View style={styles.actions}><Action label="播放全部" onPress={() => { void play(0).catch(error => { setMessage(errorText(error)) }) }} />{module.continuous ? <Action label="连续播放" onPress={() => { void play(0, true).catch(error => { setMessage(errorText(error)) }) }} /> : null}<Action label={expanded ? '收起' : `查看 ${data.songs.length} 首`} onPress={() => { setExpanded(value => !value) }} /></View> : null}
-    {data.songs.slice(0, expanded ? data.songs.length : 6).map((song, index) => <View key={song.id} style={styles.song}>
-      <TouchableOpacity style={styles.songMain} onPress={() => { void play(index).catch(error => { setMessage(errorText(error)) }) }}><Image url={song.meta.picUrl} style={styles.cover} /><View style={styles.flex}><Text size={14} numberOfLines={1}>{song.name}</Text><Text size={12} color={theme['c-font-label']} numberOfLines={1}>{song.singer}</Text></View></TouchableOpacity>
-      {provider == 'qq_music' ? <><Action label="收藏" onPress={() => { void feedback(song, false) }} /><Action label="不感兴趣" onPress={() => { void feedback(song, true) }} /></> : null}
-    </View>)}
-    {data.playlists.slice(0, expanded ? data.playlists.length : 6).map(playlist => <TouchableOpacity key={playlist.id} style={styles.song} onPress={() => { onOpen(playlist) }}><Image url={playlist.img} style={styles.cover} /><Text size={14} style={styles.flex} numberOfLines={2}>{playlist.name}</Text></TouchableOpacity>)}
-    {data.playlists.length > 6 ? <Action label={expanded ? '收起歌单' : `查看全部 ${data.playlists.length} 个歌单`} onPress={() => { setExpanded(value => !value) }} /> : null}
-  </View>
-}
-
-export const PlatformHub = memo(({ provider, playlistsOnly = false }: { provider: Provider, playlistsOnly?: boolean }) => {
+const PlatformCatalog = memo(({ provider }: { provider: Provider }) => {
   const theme = useTheme()
   const revision = useSyncExternalStore(subscribeAccounts, getAccountRevision)
   const [message, setMessage] = useState('')
@@ -229,7 +185,6 @@ export const PlatformHub = memo(({ provider, playlistsOnly = false }: { provider
       {status.unavailable ? <Text size={12}>此设备无法解密旧凭据，请重新登录。</Text> : null}
       {message ? <Text size={12} style={styles.message}>{message}</Text> : null}
     </View>
-    {!playlistsOnly ? recommendationModules(provider).filter(module => !module.private || status.loggedIn).map(module => <RecommendSection key={`${accountId}:${module.id}`} provider={provider} module={module} onOpen={setDetail} />) : null}
     {status.loggedIn ? <><CatalogSection key={`${accountId}:created`} provider={provider} kind="created" onOpen={setDetail} /><CatalogSection key={`${accountId}:collected`} provider={provider} kind="collected" onOpen={setDetail} /></> : <Text size={13} style={styles.message} color={theme['c-font-label']}>登录后可读取创建和收藏的歌单。</Text>}
     {detail ? <PlatformPlaylistDetail provider={provider} playlist={detail} onClose={() => { setDetail(null) }} /> : null}
   </ScrollView>
@@ -239,21 +194,18 @@ export const PlatformPlaylistsEntry = () => {
   const theme = useTheme()
   const [visible, setVisible] = useState(false)
   const [provider, setProvider] = useState<Provider>('netease')
-  return <View><Action label="平台歌单 · 网易云 / QQ / 酷狗" onPress={() => { setVisible(true) }} /><Modal visible={visible} animationType="slide" onRequestClose={() => { setVisible(false) }}><View style={[styles.full, { backgroundColor: theme['c-content-background'] }]}><View style={styles.heading}><Text size={18} style={styles.flex}>我的平台歌单</Text><Action label="返回" onPress={() => { setVisible(false) }} /></View><PlatformSwitcher value={provider} onChange={setProvider} />{visible ? <PlatformHub key={provider} provider={provider} playlistsOnly /> : null}</View></Modal></View>
+  return <View><Action label="平台歌单 · 网易云 / QQ / 酷狗" onPress={() => { setVisible(true) }} /><Modal visible={visible} animationType="slide" onRequestClose={() => { setVisible(false) }}><View style={[styles.full, { backgroundColor: theme['c-content-background'] }]}><View style={styles.heading}><Text size={18} style={styles.flex}>我的平台歌单</Text><Action label="返回" onPress={() => { setVisible(false) }} /></View><PlatformSwitcher value={provider} onChange={setProvider} />{visible ? <PlatformCatalog key={provider} provider={provider} /> : null}</View></Modal></View>
 }
 
 const styles = createStyle({
   full: { flex: 1 },
   flex: { flex: 1 },
-  tabs: { flexDirection: 'row', marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 4, borderRadius: 16, gap: 4 },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   section: { padding: 20 },
   heading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingVertical: 4 },
   action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderRadius: 12, margin: 3 },
   message: { marginHorizontal: 12, marginVertical: 6 },
   song: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingVertical: 5, paddingHorizontal: 6 },
-  songMain: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   cover: { width: 44, height: 44, borderRadius: 10, marginRight: 10 },
   mask: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   loginPanel: { width: '100%', maxWidth: 380, padding: 16, borderRadius: 12, alignItems: 'center' },

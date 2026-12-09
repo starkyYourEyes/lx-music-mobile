@@ -29,6 +29,7 @@ export enum COMPONENT_IDS {
   setting = 'setting',
   browse = 'browse',
   recentPlay = 'recentPlay',
+  homeShelf = 'homeShelf',
 }
 
 export enum NAV_SHEAR_NATIVE_IDS {

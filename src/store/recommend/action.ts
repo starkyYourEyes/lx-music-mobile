@@ -55,6 +55,7 @@ const mergeRecommendHome = (partial: Partial<LX.Netease.HomeRecommendation>) => 
     ...partial,
     updatedAt: Date.now(),
   }
+  if (hasHomeContent(state.homeRecommendation)) state.homeRecommendationError = null
   emitRecommendHome()
 }
 
@@ -79,61 +80,82 @@ export const setRecommendHomeScrollPosition = (position: number) => {
   state.scrollPosition = Math.max(0, position)
 }
 
-const loadRecommendHomeSection = async(section: LX.RecommendHomeSectionId, forceRefresh: boolean, requestId: number) => {
-  setSectionLoading(section, true)
-  try {
-    const data = await getHomeRecommendation({ forceRefresh, sections: [section] })
-    if (requestId != state.requestId) return
-    state.loadedSections = {
-      ...state.loadedSections,
-      [section]: true,
-    }
-    mergeRecommendHome(getSectionPatch(section, data))
-  } catch (err: any) {
-    if (requestId != state.requestId) return
-    state.homeRecommendationError ||= err.message ?? String(err)
-  } finally {
-    if (requestId == state.requestId) setSectionLoading(section, false)
-  }
+let pageRequest: Promise<void> | undefined
+let refreshingPage = false
+const sectionRequests = new Map<LX.RecommendHomeSectionId, Promise<void>>()
+
+export const selectRecommendAccount = (account: string) => {
+  if (state.account == account) return
+  state.account = account
+  state.requestId++
+  state.homeRecommendation = null
+  state.homeRecommendationError = null
+  state.sectionErrors = {}
+  state.loadingSections = {}
+  state.loadedSections = {}
+  state.isLoadingHomeRecommendation = false
+  state.scrollPosition = 0
+  pageRequest = undefined
+  sectionRequests.clear()
+  emitRecommendHome()
 }
 
-const loadRecommendHomeSectionsLazy = async(sections: LX.RecommendHomeSectionId[], forceRefresh: boolean, requestId: number) => {
-  for (const section of sections) {
-    if (requestId != state.requestId) return
-    await waitLazyTick()
-    await loadRecommendHomeSection(section, forceRefresh, requestId)
+const loadSection = async(section: LX.RecommendHomeSectionId, forceRefresh: boolean) => {
+  const pending = sectionRequests.get(section)
+  if (pending) return pending
+  const requestId = state.requestId
+  const task = async() => {
+    delete state.sectionErrors[section]
+    setSectionLoading(section, true)
+    try {
+      const data = await getHomeRecommendation({ forceRefresh, sections: [section] })
+      if (requestId != state.requestId) return
+      mergeRecommendHome(getSectionPatch(section, data))
+    } catch (error) {
+      if (requestId == state.requestId) state.sectionErrors[section] = String(error)
+    } finally {
+      if (requestId == state.requestId) {
+        state.loadedSections[section] = true
+        sectionRequests.delete(section)
+        setSectionLoading(section, false)
+      }
+    }
   }
+  const request = task()
+  sectionRequests.set(section, request)
+  return request
 }
+
+export const refreshRecommendHomeSection = async(section: LX.RecommendHomeSectionId) => loadSection(section, true)
 
 export const loadRecommendHome = async(forceRefresh = false) => {
-  if (state.isLoadingHomeRecommendation && !forceRefresh) return state.homeRecommendation
-  const sections = forceRefresh
-    ? [...RECOMMEND_HOME_SECTION_IDS]
-    : RECOMMEND_HOME_SECTION_IDS.filter(section => !state.loadedSections[section])
-  if (state.homeRecommendation && !sections.length && !forceRefresh) return state.homeRecommendation
-
-  state.requestId += 1
+  if (pageRequest) {
+    if (!forceRefresh || refreshingPage) return pageRequest
+    const accountRequestId = state.requestId
+    await pageRequest
+    if (accountRequestId == state.requestId) await loadRecommendHome(true)
+    return
+  }
+  const sections = RECOMMEND_HOME_SECTION_IDS.filter(section => forceRefresh || !state.loadedSections[section])
+  if (!sections.length) return
   const requestId = state.requestId
+  refreshingPage = forceRefresh
   state.isLoadingHomeRecommendation = true
   state.homeRecommendationError = null
-  state.loadedSections = forceRefresh ? {} : { ...state.loadedSections }
   if (!state.homeRecommendation) state.homeRecommendation = createEmptyHomeRecommendation()
   emitRecommendHome()
 
-  void loadRecommendHomeSectionsLazy(sections, forceRefresh, requestId).finally(() => {
+  pageRequest = (async() => {
+    for (const section of sections) {
+      await waitLazyTick()
+      if (requestId != state.requestId) return
+      await loadSection(section, forceRefresh)
+    }
     if (requestId != state.requestId) return
     state.isLoadingHomeRecommendation = false
-    if (!hasHomeContent(state.homeRecommendation) && state.homeRecommendationError == null) {
-      state.homeRecommendationError = 'Failed to load recommendations'
-    }
+    if (!hasHomeContent(state.homeRecommendation)) state.homeRecommendationError = Object.values(state.sectionErrors)[0] ?? global.i18n.t('home_load_failed')
+    pageRequest = undefined
     emitRecommendHome()
-  })
-
-  return state.homeRecommendation
-}
-
-export default {
-  loadRecommendHome,
-  setRecommendHome,
-  setRecommendHomeScrollPosition,
+  })()
+  return pageRequest
 }

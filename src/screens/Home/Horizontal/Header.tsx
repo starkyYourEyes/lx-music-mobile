@@ -71,7 +71,10 @@ const RightHeader = () => {
 }
 
 const Header = () => {
+  const id = useNavActiveId()
+  const inset = useStatusbarHeight()
   const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
+  if (id == 'nav_home') return <><StatusBar /><View style={{ height: inset }} /></>
 
   return (
     <>

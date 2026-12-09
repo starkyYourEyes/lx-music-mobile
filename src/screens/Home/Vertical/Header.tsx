@@ -16,6 +16,7 @@ export default () => {
   const id = useNavActiveId()
   const statusBarHeight = useStatusbarHeight()
   const drawerPosition = useSettingValue('common.drawerLayoutPosition')
+  if (id == 'nav_home') return <><StatusBar /><View style={{ height: statusBarHeight }} /></>
   const openMenu = () => { global.app_event.changeMenuVisible(true) }
   const menu = (
     <TouchableOpacity

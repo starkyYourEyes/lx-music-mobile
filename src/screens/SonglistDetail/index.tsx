@@ -8,10 +8,13 @@ import { COMPONENT_IDS } from '@/config/constant'
 import { type ListInfoItem } from '@/store/songlist/state'
 import MiniPlayer from '@/components/player/PlayerBar'
 import { ListInfoContext } from './state'
+import { rememberList } from '@/store/recommend/recentLists'
 
 
 export default ({ componentId, info }: { componentId: string, info: ListInfoItem }) => {
   useEffect(() => { setComponentId(COMPONENT_IDS.songlistDetail, componentId) }, [componentId])
+  // Recently opened playlists feed the home quick grid.
+  useEffect(() => { rememberList(info) }, [info])
 
   return (
     <PageContent>

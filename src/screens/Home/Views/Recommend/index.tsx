@@ -1,144 +1,214 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshControl, ScrollView, View } from 'react-native'
-import { useTheme } from '@/store/theme/hook'
-import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
-import Text from '@/components/common/Text'
-import ButtonPrimary from '@/components/common/ButtonPrimary'
-import { useSettingValue } from '@/store/setting/hook'
-import { navigations } from '@/navigation'
-import commonState from '@/store/common/state'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { View } from 'react-native'
+import { Navigation } from 'react-native-navigation'
+import { Provider as StoreProvider } from '@/store/Provider'
+import { EmptyState, font, radius, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
+import { getListMusics } from '@/core/list'
 import { normalizeRecommendHomeSectionOrder } from '@/core/netease/helpers'
-import { initNeteaseAccount } from '@/store/netease/action'
-import { loadRecommendHome, setRecommendHomeScrollPosition } from '@/store/recommend/action'
-import { getRecommendHomeState, useRecommendHomeState } from '@/store/recommend/hook'
+import { initPlatformAccount, type Provider } from '@/core/platform'
+import { pause, play } from '@/core/player/player'
+import { useI18n } from '@/lang'
+import { navigations } from '@/navigation'
+import StackPage from '@/screens/StackPage'
+import { useComponentIds } from '@/store/common/hook'
+import { DAILY_RECOMMEND_TEMP_LIST_ID, loadDailyRecommendSongs, playDailyRecommend } from '@/store/dailyRecommend/action'
+import listState from '@/store/list/state'
+import { useIsPlay, usePlayInfo } from '@/store/player/hook'
+import { enterPrivateFmMode, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
+import { usePrivateFmState } from '@/store/privateFm/hook'
+import { initRecentPlayList } from '@/store/recentPlay/action'
 import { useRecentPlayList } from '@/store/recentPlay/hook'
+import { loadRecommendHome, setRecommendHomeScrollPosition } from '@/store/recommend/action'
+import { useRecentLists, type RecentList } from '@/store/recommend/recentLists'
+import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
+import { toast } from '@/utils/tools'
+import { useDrawerAccounts } from '../../Vertical/DrawerAccount'
 import AccountHeader from './components/AccountHeader'
+import { PlatformLogin, PlatformPlaylistDetail } from './components/PlatformHub'
 import SpecialCards from './components/SpecialCards'
-import PlaylistRail from './components/PlaylistRail'
-import SongSection from './components/SongSection'
-import ChartRail from './components/ChartRail'
-import { PlatformHub, PlatformSwitcher } from './components/PlatformHub'
-import { type Provider } from '@/core/platform'
+import { buildQuickGrid, type QuickItem } from './quickGrid'
+import { HomeFeed, playSection, type HomeSection } from './homeShelf'
+import { useNeteaseHome } from './useNeteaseHome'
+import { usePlatformHome } from './usePlatformHome'
 
-const SectionLoading = memo(({ title }: { title: string }) => {
-  const theme = useTheme()
-  const t = useI18n()
-  return (
-    <View accessibilityState={{ busy: true }} style={styles.loadingSection}>
-      <Text size={16} style={styles.loadingTitle}>{title}</Text>
-      <Text size={12} color={theme['c-font-label']}>{t('recommend_loading')}</Text>
-      <View style={styles.skeletonRow} importantForAccessibility="no-hide-descendants">
-        {[0, 1, 2].map(item => <View key={item} style={[styles.skeleton, { backgroundColor: theme['c-primary-background'] }]} />)}
-      </View>
-    </View>
-  )
-})
-
-const NeteaseHome = memo(() => {
-  const theme = useTheme()
-  const t = useI18n()
-  const scrollRef = useRef<ScrollView>(null)
-  const recommendState = useRecommendHomeState()
-  const recentPlayList = useRecentPlayList()
-  const home = recommendState.homeRecommendation
-  const [specialRefreshKey, setSpecialRefreshKey] = useState(0)
-  const sectionOrder = useSettingValue('recommend.homeSectionOrder')
-  const normalizedOrder = useMemo(() => normalizeRecommendHomeSectionOrder(sectionOrder) as LX.RecommendHomeSectionId[], [sectionOrder])
-
-  useEffect(() => {
-    void initNeteaseAccount().catch(err => { console.log(err) })
-    void loadRecommendHome().catch(err => { console.log(err) })
-    requestAnimationFrame(() => {
-      const position = getRecommendHomeState().scrollPosition
-      if (position) scrollRef.current?.scrollTo({ y: position, animated: false })
-    })
-  }, [])
-
-  const refresh = () => {
-    setSpecialRefreshKey(value => value + 1)
-    void loadRecommendHome(true).catch(err => { console.log(err) })
+const sources = { netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const
+const report = (error: unknown) => { toast(String(error)) }
+const shelfScreen = 'lxm.HomeShelf'
+let registered = false
+interface PageProps { provider: Provider, componentId: string, selected?: string }
+function ShelfPage(props: PageProps & { title: string }) {
+  return <StoreProvider><StackPage componentId={props.componentId} name={COMPONENT_IDS.homeShelf} title={props.title}>
+    <HomePage {...props} />
+  </StackPage></StoreProvider>
+}
+function openShelf(componentId: string, provider: Provider, selected: string, title: string) {
+  if (!registered) {
+    Navigation.registerComponent(shelfScreen, () => ShelfPage)
+    registered = true
   }
-  const openRecommendSettings = useCallback(() => {
-    navigations.pushSettingScreen(commonState.componentIds.home!, 'recommend')
-  }, [])
+  void Navigation.push(componentId, {
+    component: {
+      name: shelfScreen,
+      passProps: { provider, selected, title },
+      options: { topBar: { visible: false, height: 0 }, statusBar: { drawBehind: true, backgroundColor: 'transparent' } },
+    },
+  })
+}
 
-  const renderSection = (sectionId: LX.RecommendHomeSectionId) => {
-    if (!home) return null
-    const isLoading = !!recommendState.loadingSections[sectionId]
-    switch (sectionId) {
-      case 'radarPlaylists':
-        if (!home.radarPlaylists.length && isLoading) return <SectionLoading key={sectionId} title={t('recommend_radar')} />
-        return <PlaylistRail key={sectionId} title={t('recommend_radar')} list={home.radarPlaylists} />
-      case 'styleSongs':
-        if (!home.styleSongs.length && isLoading) return <SectionLoading key={sectionId} title={home.styleSongsTitle || t('recommend_style_songs')} />
-        return <SongSection key={sectionId} id={sectionId} title={home.styleSongsTitle || t('recommend_style_songs')} list={home.styleSongs} onRefresh={refresh} />
-      case 'dailySongCategories':
-        if (!home.dailySongCategoryPlaylists.length && isLoading) return <SectionLoading key={sectionId} title={t('recommend_daily_categories')} />
-        return <PlaylistRail key={sectionId} title={t('recommend_daily_categories')} list={home.dailySongCategoryPlaylists} onSettingsPress={openRecommendSettings} />
-      case 'similarSongs':
-        if (!home.similarSongs.length && isLoading) return <SectionLoading key={sectionId} title={t('recommend_similar_songs')} />
-        return <SongSection key={sectionId} id={sectionId} title={t('recommend_similar_songs')} list={home.similarSongs} onRefresh={refresh} />
-      case 'recommendPlaylists':
-        if (!home.recommendPlaylists.length && isLoading) return <SectionLoading key={sectionId} title={t('recommend_playlists')} />
-        return <PlaylistRail key={sectionId} title={t('recommend_playlists')} list={home.recommendPlaylists} />
-      case 'charts':
-        if (!home.charts.length && isLoading) return <SectionLoading key={sectionId} title={t('recommend_charts')} />
-        return <ChartRail key={sectionId} title={t('recommend_charts')} list={home.charts} />
+function HomePage({ provider, componentId, selected }: PageProps) {
+  const status = useDrawerAccounts()[provider]
+  const profile = status.profile
+  const account = profile ? String('userId' in profile ? profile.userId : profile.id) : 'public'
+  return <AccountHome key={provider + ':' + account} provider={provider} componentId={componentId} selected={selected}
+    account={account} loggedIn={status.loggedIn} />
+}
+
+function AccountHome({ provider, componentId, selected, account, loggedIn }: PageProps & { account: string, loggedIn: boolean }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const wy = provider == 'netease'
+  const source = sources[provider]
+  const savedOrder = useSettingValue('recommend.homeSectionOrder')
+  const order = useMemo(() => normalizeRecommendHomeSectionOrder(savedOrder) as LX.RecommendHomeSectionId[], [savedOrder])
+  const netease = useNeteaseHome(wy, account, loggedIn, order, componentId)
+  const platform = usePlatformHome(provider, account, loggedIn, order)
+  const sections = wy ? netease.sections : platform.sections
+  const [detail, setDetail] = useState<RecentList | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
+  const recent = useRecentPlayList()
+  const history = useRecentLists(source, account)
+  const [dailyCover, setDailyCover] = useState<string>()
+  const fm = usePrivateFmState()
+  const playing = useIsPlay()
+  const playInfo = usePlayInfo()
+  const fmModule = provider == 'qq_music' ? 'guess' : 'fm'
+  const dailySection = sections.find(section => section.id == 'daily')
+
+  const loadLove = useCallback(async() => { setLove([...(await getListMusics(LIST_IDS.LOVE))]) }, [])
+  useEffect(() => {
+    void loadLove().catch(report)
+    const update = (ids: string[]) => { if (ids.includes(LIST_IDS.LOVE)) void loadLove().catch(report) }
+    global.app_event.on('myListMusicUpdate', update)
+    return () => { global.app_event.off('myListMusicUpdate', update) }
+  }, [loadLove])
+  useEffect(() => {
+    if (provider != 'netease') void initPlatformAccount(provider).catch(report)
+  }, [provider])
+  useEffect(() => {
+    let current = true
+    if (wy && loggedIn) {
+      void loadDailyRecommendSongs().then(songs => {
+        if (current) setDailyCover(songs[0]?.meta.picUrl ?? undefined)
+      }).catch(report)
+    }
+    return () => { current = false }
+  }, [wy, account, loggedIn])
+
+  const openPlaylist = (item: RecentList) => {
+    if (item.platformDetail) setDetail(item)
+    else navigations.pushSonglistDetailScreen(componentId, item)
+  }
+  const showAll = (section: Pick<HomeSection, 'id' | 'title'>) => {
+    if (section.id == 'recent_play') navigations.pushRecentPlayScreen(componentId)
+    else openShelf(componentId, provider, section.id, section.title)
+  }
+  const loveSection: HomeSection = { id: 'love', title: t('home_liked'), songs: love, onRefresh: () => { void loadLove().catch(report) } }
+  const refreshRecent = async() => {
+    const latest = await initRecentPlayList()
+    global.state_event.recentPlayListUpdated([...latest])
+  }
+  const recentSection: HomeSection = {
+    id: 'recent_play', title: t('recent_play'), songs: recent, onRefresh: () => { void refreshRecent().catch(report) },
+  }
+  const items = buildQuickGrid({
+    platform: source,
+    loggedIn,
+    hasDaily: wy || !!dailySection,
+    hasFm: wy || sections.some(section => section.id == fmModule),
+    loveCount: love.length,
+    recentLists: history.map(item => ({ id: item.id, name: item.name, cover: item.img })),
+  }).map(item => {
+    switch (item.kind) {
+      case 'daily': return { ...item, cover: wy ? dailyCover : dailySection?.songs?.[0]?.meta.picUrl ?? undefined }
+      case 'fm': return { ...item, cover: fm.privateFmList[0]?.source == source ? fm.privateFmList[0].meta.picUrl ?? undefined : undefined }
+      case 'love': return { ...item, cover: love[0]?.meta.picUrl ?? undefined }
+      case 'recent': return { ...item, cover: recent[0]?.meta.picUrl ?? undefined }
+      default: return item
+    }
+  })
+  const startFm = () => { void (wy ? enterPrivateFmMode() : platform.radio(fmModule)).catch(report) }
+  const openQuick = (item: QuickItem) => {
+    switch (item.kind) {
+      case 'fm': startFm(); break
+      case 'daily':
+        if (wy) openPlaylist({ source, id: DAILY_RECOMMEND_TEMP_LIST_ID, name: item.title, author: '', img: item.cover })
+        else if (dailySection) showAll(dailySection)
+        break
+      case 'recent': showAll(recentSection); break
+      case 'love': showAll(loveSection); break
+      case 'list': {
+        const list = history.find(list => list.id == item.id)
+        if (list) openPlaylist(list)
+        break
+      }
     }
   }
+  const current = (item: QuickItem) => {
+    if (playInfo.playerListId != LIST_IDS.TEMP) return false
+    if (item.kind == 'fm') return fm.isPrivateFmActive && fm.privateFmList[0]?.source == source && listState.tempListMeta.id == PRIVATE_FM_TEMP_LIST_ID
+    return item.kind == 'daily' && listState.tempListMeta.id == (wy ? DAILY_RECOMMEND_TEMP_LIST_ID : dailySection?.queueId)
+  }
+  const toggle = (item: QuickItem) => {
+    if (current(item)) {
+      if (playing) void pause()
+      else play()
+    } else if (item.kind == 'fm') startFm()
+    else if (wy) void playDailyRecommend().catch(report)
+    else if (dailySection) {
+      void platform.cache.load('daily').then(async() => {
+        const data = platform.cache.snapshot().daily
+        if (data.songs.length) await playSection({ ...dailySection, songs: data.songs }, 0)
+        else toast(data.error ?? t('no_item'))
+      }).catch(report)
+    }
+  }
+  const refresh = () => {
+    setRefreshing(true)
+    const daily = wy && loggedIn ? loadDailyRecommendSongs(true).then(songs => { setDailyCover(songs[0]?.meta.picUrl ?? undefined) }) : undefined
+    void Promise.allSettled([wy ? loadRecommendHome(true) : platform.refresh(), daily, loadLove(), refreshRecent()]).then(results => {
+      setRefreshing(false)
+      for (const result of results) if (result.status == 'rejected') report(result.reason)
+    })
+  }
+  const header = <>
+    <SpecialCards items={items} onOpen={openQuick} onToggle={toggle} isPlaying={item => playing && current(item)} />
+    {!loggedIn && <View style={{ margin: space.gutter, padding: space.medium, borderRadius: radius.card, backgroundColor: theme['c-surface-1'] }}>
+      <Text size={font.title}>{t('ui_sign_in_hint')}</Text>
+      <PlatformLogin provider={provider} onDone={() => { void initPlatformAccount(provider).catch(report) }} />
+    </View>}
+    {wy && netease.state.homeRecommendationError && <EmptyState icon="available_updates" title={t('home_load_failed')}
+      action={{ label: t('version_btn_failed'), onPress: refresh }} />}
+  </>
+  return <>
+    <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={selected == 'love' ? [loveSection] : [...sections, recentSection]}
+      refreshing={refreshing} onRefresh={refresh} onOpen={openPlaylist} onShowAll={showAll}
+      offset={wy ? netease.state.account == account ? netease.state.scrollPosition : 0 : platform.cache.offset}
+      saveOffset={wy ? setRecommendHomeScrollPosition : offset => { platform.cache.offset = offset }} />
+    {detail && <PlatformPlaylistDetail provider={provider} playlist={detail} onClose={() => { setDetail(null) }} />}
+  </>
+}
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
-      contentContainerStyle={{ paddingBottom: 12 }}
-      showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={recommendState.isLoadingHomeRecommendation} onRefresh={refresh} />}
-      scrollEventThrottle={500}
-      onScroll={event => { setRecommendHomeScrollPosition(event.nativeEvent.contentOffset.y) }}
-    >
-      <AccountHeader />
-      <SpecialCards recommendPlaylists={home?.recommendPlaylists ?? []} refreshKey={specialRefreshKey} />
-      <SongSection id="recent_play" title={t('recent_play')} list={recentPlayList} onViewAll={() => { navigations.pushRecentPlayScreen(commonState.componentIds.home!) }} />
-      {home
-        ? normalizedOrder.map(renderSection)
-        : recommendState.homeRecommendationError
-          ? <View style={styles.empty}>
-              <Text size={14} color={theme['c-font-label']} style={{ textAlign: 'center' }}>{recommendState.homeRecommendationError}</Text>
-              <ButtonPrimary onPress={refresh}>{t('version_btn_failed')}</ButtonPrimary>
-            </View>
-          : <SectionLoading title={t('recommend_playlists')} />}
-    </ScrollView>
-  )
-})
-
-export default memo(() => {
-  const [provider, setProvider] = useState<Provider>('netease')
-  return <View style={{ flex: 1 }}><PlatformSwitcher value={provider} onChange={setProvider} />{provider == 'netease' ? <NeteaseHome /> : <PlatformHub key={provider} provider={provider} />}</View>
-})
-
-const styles = createStyle({
-  container: {
-    flex: 1,
-  },
-  empty: {
-    minHeight: 160,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-    gap: 16,
-  },
-  loadingSection: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    minHeight: 64,
-    justifyContent: 'center',
-  },
-  loadingTitle: {
-    fontWeight: '700',
-    paddingBottom: 6,
-  },
-  skeletonRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  skeleton: { flex: 1, height: 100, borderRadius: 14 },
-})
+let lastProvider: Provider = 'netease'
+export default function Recommend() {
+  const [provider, setProvider] = useState(lastProvider)
+  const theme = useTheme()
+  const { home } = useComponentIds()
+  return <View style={{ flex: 1, backgroundColor: theme['c-bg'] }}>
+    <AccountHeader value={provider} onChange={next => { lastProvider = next; setProvider(next) }} />
+    {home && <HomePage key={provider} provider={provider} componentId={home} />}
+  </View>
+}
