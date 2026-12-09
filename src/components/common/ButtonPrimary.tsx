@@ -9,21 +9,24 @@ export interface ButtonProps extends BtnProps {
   size?: number
 }
 
-export default memo(({ disabled, size = 14, onPress, children }: ButtonProps) => {
+export default memo(({ disabled, size = 14, onPress, children, style, ...props }: ButtonProps) => {
   const theme = useTheme()
 
   return (
-    <Button style={{ ...styles.button, backgroundColor: theme['c-button-background'] }} onPress={onPress} disabled={disabled}>
-      <Text size={size} color={theme['c-button-font']}>{children}</Text>
+    <Button {...props} style={[styles.button, { backgroundColor: theme['c-button-background'] }, style]} onPress={onPress} disabled={disabled}>
+      <Text size={size} style={{ fontWeight: '500', textAlign: 'center' }} color={theme['c-button-font']}>{children}</Text>
     </Button>
   )
 })
 
 const styles = createStyle({
   button: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 4,
-    marginRight: 10,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    marginRight: 8,
   },
 })

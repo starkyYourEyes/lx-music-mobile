@@ -16,7 +16,7 @@ const ChartItem = memo(({ item }: { item: LX.Netease.HomeChart }) => {
   const theme = useTheme()
   return (
     <TouchableOpacity
-      style={{ ...styles.card, borderColor: theme['c-border-background'] }}
+      accessibilityRole="button" style={{ ...styles.card, backgroundColor: theme['c-primary-background'] }}
       onPress={() => {
         if (!commonState.componentIds.home) return
         navigations.pushSonglistDetailScreen(commonState.componentIds.home, {
@@ -32,9 +32,9 @@ const ChartItem = memo(({ item }: { item: LX.Netease.HomeChart }) => {
     >
       <Image url={item.img} style={styles.cover} />
       <View style={styles.texts}>
-        <Text size={13} numberOfLines={1} style={styles.name}>{item.name}</Text>
+        <Text size={14} numberOfLines={1} style={styles.name}>{item.name}</Text>
         {item.songs.slice(0, 3).map((song, index) => (
-          <Text key={`${item.id}_${index}`} size={10} numberOfLines={1} color={theme['c-font-label']}>
+          <Text key={`${item.id}_${index}`} size={12} numberOfLines={1} color={theme['c-font-label']}>
             {index + 1}. {song.name} - {song.singer}
           </Text>
         ))}
@@ -47,7 +47,7 @@ export default memo(({ title, list }: Props) => {
   if (!list.length) return null
   return (
     <View style={styles.section}>
-      <Text size={16} style={styles.title}>{title}</Text>
+      <Text size={18} style={styles.title}>{title}</Text>
       <FlatList
         horizontal
         data={list}
@@ -62,29 +62,29 @@ export default memo(({ title, list }: Props) => {
 
 const styles = createStyle({
   section: {
-    paddingBottom: 18,
+    paddingBottom: 28,
   },
   title: {
     fontWeight: '700',
-    paddingHorizontal: 14,
+    paddingHorizontal: 20,
     paddingBottom: 8,
   },
   list: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 20,
     gap: 10,
   },
   card: {
-    width: 220,
+    width: 268,
     minHeight: 92,
-    borderRadius: 8,
-    borderWidth: 1,
-    padding: 8,
+    borderRadius: 16,
+    borderWidth: 0,
+    padding: 12,
     flexDirection: 'row',
   },
   cover: {
     width: 74,
     height: 74,
-    borderRadius: 6,
+    borderRadius: 12,
   },
   texts: {
     flex: 1,

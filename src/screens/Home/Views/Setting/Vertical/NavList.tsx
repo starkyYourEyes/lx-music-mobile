@@ -6,7 +6,7 @@ import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 import { SETTING_SCREENS, type SettingScreenIds } from '../Main'
 import { useI18n } from '@/lang'
-import { BorderRadius, BorderWidths } from '@/theme'
+import { BorderWidths } from '@/theme'
 
 
 const ListItem = memo(({ id, activeId, onPress }: {
@@ -25,7 +25,7 @@ const ListItem = memo(({ id, activeId, onPress }: {
 
   return (
     <View style={{ ...styles.listItem, backgroundColor: active ? theme['c-primary-background-active'] : 'transparent' }}>
-      <TouchableOpacity style={styles.listName} onPress={handlePress}>
+      <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: active }} style={styles.listName} onPress={handlePress}>
         <Text numberOfLines={1} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_${id}`)}</Text>
       </TouchableOpacity>
     </View>
@@ -52,7 +52,7 @@ export default ({ onChangeId }: {
   }, [])
 
   return (
-    <ScrollView horizontal style={{ ...styles.container, borderBottomColor: theme['c-border-background'] }} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps={'always'}>
+    <ScrollView showsHorizontalScrollIndicator={false} horizontal style={{ ...styles.container, borderBottomColor: theme['c-border-background'] }} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps={'always'}>
       {
         SETTING_SCREENS.map(id => <ListItem key={id} id={id} activeId={activeId} onPress={handleChangeId} />)
       }
@@ -63,16 +63,18 @@ export default ({ onChangeId }: {
 
 const styles = createStyle({
   container: {
-    height: 50,
+    height: 56,
     flexGrow: 0,
     flexShrink: 0,
     borderBottomWidth: BorderWidths.normal,
-    opacity: 0.7,
+    opacity: 1,
   },
   contentContainer: {
     flexDirection: 'row',
     flexWrap: 'nowrap',
-    padding: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    gap: 8,
     // backgroundColor: 'rgba(0, 0, 0, 0.1)',
   },
   // listContainer: {
@@ -81,15 +83,15 @@ const styles = createStyle({
 
   listItem: {
     // width: '33.33%',
-    height: 40,
+    height: 44,
     paddingLeft: 15,
     paddingRight: 15,
     // height: 'auto',
     // flexDirection: 'row',
     // alignItems: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 16,
     // paddingVertical: 10,
-    borderRadius: BorderRadius.normal,
+    borderRadius: 14,
     marginBottom: 5,
     // backgroundColor: 'rgba(0,0,0,0.1)',
   },

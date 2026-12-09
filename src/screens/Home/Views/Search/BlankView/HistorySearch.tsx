@@ -24,7 +24,7 @@ const ListItem = ({ keyword, onSearch, onRemove }: {
       onPress={() => { onSearch(keyword) }}
       onLongPress={() => { onRemove(keyword) }}
     >
-      <Text color={theme['c-button-font']} size={13}>{keyword}</Text>
+      <Text color={theme['c-font']} size={14} numberOfLines={1}>{keyword}</Text>
     </Button>
   )
 }
@@ -79,9 +79,9 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
       ? (
           <View>
             <View style={styles.titleContent}>
-              <Text size={16}>{t('search_history_search')}</Text>
-              <TouchableOpacity onPress={handleClear} style={styles.titleBtn}>
-                <Icon name="eraser" color={theme['c-300']} size={14} />
+              <Text size={18}>{t('search_history_search')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_clear_input')} onPress={handleClear} style={styles.titleBtn}>
+                <Icon name="eraser" color={theme['c-font-label']} size={14} />
               </TouchableOpacity>
             </View>
             <View style={styles.list}>
@@ -104,11 +104,14 @@ const styles = createStyle({
   },
   title: {
     // paddingLeft: 15,
-    // paddingBottom: 5,
+    // paddingBottom: 10,
   },
   titleBtn: {
     marginLeft: 10,
-    padding: 5,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   list: {
     // paddingLeft: 15,
@@ -119,11 +122,14 @@ const styles = createStyle({
   },
   button: {
     textAlign: 'center',
-    paddingLeft: 10,
-    paddingRight: 10,
-    paddingTop: 5,
-    paddingBottom: 5,
-    borderRadius: 4,
+    paddingLeft: 14,
+    paddingRight: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderRadius: 20,
+    minHeight: 40,
+    justifyContent: 'center',
+    maxWidth: '100%',
     marginRight: 10,
     marginTop: 8,
   },

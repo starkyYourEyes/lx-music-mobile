@@ -18,8 +18,8 @@ const defaultSetting: LX.AppSetting = {
   'common.useSystemFileSelector': true,
   'common.alwaysKeepStatusbarHeight': false,
 
-  'playBar.backgroundOpacity': 40,
-  'playBar.borderRadius': 8,
+  'playBar.backgroundOpacity': 100,
+  'playBar.borderRadius': 16,
   'playBar.marginHorizontal': 2,
 
   'player.startupAutoPlay': false,

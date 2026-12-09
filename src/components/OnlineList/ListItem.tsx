@@ -61,25 +61,25 @@ export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu
 
   return (
     <View style={{ ...styles.listItem, width: rowInfo.rowWidth, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }}>
-      <TouchableOpacity style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
-        <Text style={styles.sn} size={13} color={theme['c-300']}>{index + 1}</Text>
-        <TrackArtwork musicInfo={item} size={scaleSizeH(34)} />
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${item.name} · ${item.singer}`} style={styles.listItemLeft} onPress={() => { onPress(item, index) }} onLongPress={() => { onLongPress(item, index) }}>
+        <Text style={styles.sn} size={13} color={theme['c-font-label']}>{index + 1}</Text>
+        <TrackArtwork musicInfo={item} size={scaleSizeH(44)} />
         <View style={[styles.itemInfo, { paddingLeft: 8 }]}>
           <Text numberOfLines={1}>{item.name}</Text>
           <View style={styles.listItemSingle}>
             { tagInfo.type ? <Badge type={tagInfo.type}>{tagInfo.text}</Badge> : null }
             { showSource ? <Badge type="tertiary">{item.source}</Badge> : null }
-            <Text style={styles.listItemSingleText} size={11} color={theme['c-500']} numberOfLines={1}>{singer}</Text>
+            <Text style={styles.listItemSingleText} size={12} color={theme['c-font-label']} numberOfLines={1}>{singer}</Text>
           </View>
         </View>
         {
           isShowInterval ? (
-            <Text size={12} color={theme['c-250']} numberOfLines={1}>{item.interval}</Text>
+            <Text size={12} color={theme['c-font-label']} numberOfLines={1}>{item.interval}</Text>
           ) : null
         }
       </TouchableOpacity>
-     <TouchableOpacity onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
-        <Icon name="dots-vertical" style={{ color: theme['c-350'] }} size={12} />
+     <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${global.i18n.t('ui_song_more')} · ${item.name}`} onPress={handleShowMenu} ref={moreButtonRef} style={styles.moreButton}>
+        <Icon name="dots-vertical" style={{ color: theme['c-font-label'] }} size={18} />
       </TouchableOpacity>
     </View>
   )
@@ -103,6 +103,7 @@ const styles = createStyle({
     // borderBottomWidth: BorderWidths.normal,
   },
   listItemLeft: {
+    height: '100%',
     flex: 1,
     flexGrow: 1,
     flexShrink: 1,
@@ -110,7 +111,7 @@ const styles = createStyle({
     alignItems: 'center',
   },
   sn: {
-    width: 38,
+    width: 32,
     // fontSize: 12,
     textAlign: 'center',
     // backgroundColor: 'rgba(0,0,0,0.2)',
@@ -146,7 +147,7 @@ const styles = createStyle({
     // paddingTop: 2,
     flexGrow: 0,
     flexShrink: 1,
-    fontWeight: '300',
+    fontWeight: '400',
   },
   listItemBadge: {
     // fontSize: 10,
@@ -161,7 +162,9 @@ const styles = createStyle({
     justifyContent: 'center',
   },
   moreButton: {
-    height: '80%',
+    height: '100%',
+    minWidth: 44,
+    alignItems: 'center',
     paddingLeft: 16,
     paddingRight: 16,
     // paddingTop: 10,

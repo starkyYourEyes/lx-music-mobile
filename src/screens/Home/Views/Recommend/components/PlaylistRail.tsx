@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { memo } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 import Image from '@/components/common/Image'
@@ -25,24 +26,26 @@ const PlaylistItem = memo(({ item }: { item: LX.Netease.Playlist }) => {
   }
 
   return (
-    <TouchableOpacity style={styles.item} onPress={handlePress}>
+    <TouchableOpacity accessibilityRole="button" style={styles.item} onPress={handlePress}>
       <Image url={item.img} style={styles.cover} />
-      <Text size={12} numberOfLines={2} style={styles.itemTitle}>{item.name}</Text>
-      <Text size={10} numberOfLines={1} color={theme['c-font-label']}>{item.play_count}</Text>
+      <Text size={14} numberOfLines={2} style={styles.itemTitle}>{item.name}</Text>
+      <Text size={12} numberOfLines={1} color={theme['c-font-label']}>{item.play_count}</Text>
     </TouchableOpacity>
   )
 })
 
 export default memo(({ title, list, onSettingsPress }: Props) => {
   const theme = useTheme()
+  const t = useI18n()
   if (!list.length) return null
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <Text size={16} style={styles.title}>{title}</Text>
+        <Text size={18} style={styles.title}>{title}</Text>
         {onSettingsPress
           ? (
               <TouchableOpacity
+                accessibilityRole="button" accessibilityLabel={t('ui_recommend_preferences')}
                 style={{ ...styles.settingsBtn, backgroundColor: theme['c-primary-light-900-alpha-200'] }}
                 onPress={onSettingsPress}
               >
@@ -65,11 +68,11 @@ export default memo(({ title, list, onSettingsPress }: Props) => {
 
 const styles = createStyle({
   section: {
-    paddingBottom: 14,
+    paddingBottom: 28,
   },
   header: {
-    minHeight: 34,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 20,
     paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
@@ -79,27 +82,27 @@ const styles = createStyle({
     fontWeight: '700',
   },
   settingsBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
   },
   list: {
-    paddingHorizontal: 12,
-    gap: 10,
+    paddingHorizontal: 20,
+    gap: 12,
   },
   item: {
-    width: 104,
+    width: 128,
   },
   cover: {
-    width: 104,
-    height: 104,
-    borderRadius: 6,
+    width: 128,
+    height: 128,
+    borderRadius: 14,
   },
   itemTitle: {
     paddingTop: 6,
-    minHeight: 38,
+    minHeight: 46,
   },
 })

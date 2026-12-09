@@ -24,11 +24,11 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : '
 const isPlayable = (song: LX.Music.MusicInfo) => song.source != 'kg' || !!song.meta.hash
 const Action = ({ label, onPress, disabled = false }: { label: string, onPress: () => void, disabled?: boolean }) => {
   const theme = useTheme()
-  return <TouchableOpacity disabled={disabled} onPress={onPress} style={[styles.action, { borderColor: theme['c-border-background'], opacity: disabled ? 0.5 : 1 }]}><Text size={13}>{label}</Text></TouchableOpacity>
+  return <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.action, { borderColor: theme['c-border-background'], opacity: disabled ? 0.5 : 1 }]}><Text size={13}>{label}</Text></TouchableOpacity>
 }
 export const PlatformSwitcher = ({ value, onChange }: { value: Provider, onChange: (provider: Provider) => void }) => {
   const theme = useTheme()
-  return <View style={styles.tabs}>{providers.map(provider => <TouchableOpacity key={provider.id} onPress={() => { onChange(provider.id) }} style={[styles.tab, value == provider.id && { backgroundColor: theme['c-primary-light-900-alpha-200'] }]}><Text size={14} color={value == provider.id ? theme['c-primary-font'] : theme['c-font-label']}>{provider.name}</Text></TouchableOpacity>)}</View>
+  return <View style={[styles.tabs, { backgroundColor: theme['c-primary-background'] }]}>{providers.map(provider => <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: value == provider.id }} key={provider.id} onPress={() => { onChange(provider.id) }} style={[styles.tab, value == provider.id && { backgroundColor: theme['c-content-background'] }]}><Text size={14} style={{ fontWeight: value == provider.id ? '600' : '400' }} color={value == provider.id ? theme['c-primary-font'] : theme['c-font-label']}>{provider.name}</Text></TouchableOpacity>)}</View>
 }
 
 const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone: () => void }) => {
@@ -243,16 +243,16 @@ export const PlatformPlaylistsEntry = () => {
 const styles = createStyle({
   full: { flex: 1 },
   flex: { flex: 1 },
-  tabs: { flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 6 },
-  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
-  section: { padding: 12 },
+  tabs: { flexDirection: 'row', marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 4, borderRadius: 16, gap: 4 },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  section: { padding: 20 },
   heading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingVertical: 4 },
-  action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderRadius: 6, margin: 3 },
+  action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderRadius: 12, margin: 3 },
   message: { marginHorizontal: 12, marginVertical: 6 },
   song: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingVertical: 5, paddingHorizontal: 6 },
   songMain: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  cover: { width: 44, height: 44, borderRadius: 5, marginRight: 10 },
+  cover: { width: 44, height: 44, borderRadius: 10, marginRight: 10 },
   mask: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   loginPanel: { width: '100%', maxWidth: 380, padding: 16, borderRadius: 12, alignItems: 'center' },
   qr: { paddingVertical: 16 },

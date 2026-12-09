@@ -38,8 +38,8 @@ export default () => {
     <ScrollView style={styles.container} keyboardShouldPersistTaps={'always'} horizontal={true}>
       {
         list.map(t => (
-          <TouchableOpacity style={styles.button} onPress={() => { handleTypeChange(t.id) }} key={t.id}>
-            <Text style={{ ...styles.buttonText, borderBottomColor: type == t.id ? theme['c-primary-background-active'] : 'transparent' }} color={type == t.id ? theme['c-primary-font-active'] : theme['c-font']}>{t.label}</Text>
+          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: type == t.id }} style={styles.button} onPress={() => { handleTypeChange(t.id) }} key={t.id}>
+            <Text style={{ ...styles.buttonText, borderBottomColor: type == t.id ? theme['c-primary-background-active'] : 'transparent' }} color={type == t.id ? theme['c-primary-font'] : theme['c-font']}>{t.label}</Text>
           </TouchableOpacity>
         ))
       }
@@ -49,7 +49,7 @@ export default () => {
 
 const styles = createStyle({
   container: {
-    height: '100%',
+    height: 44,
     flexGrow: 0,
     flexShrink: 1,
     // paddingLeft: 5,

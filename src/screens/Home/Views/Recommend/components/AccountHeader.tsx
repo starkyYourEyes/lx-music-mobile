@@ -2,12 +2,10 @@ import { memo, useState } from 'react'
 import { TouchableOpacity, View } from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/common/Text'
-import { Icon } from '@/components/common/Icon'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { useNeteaseAccountStatus } from '@/store/netease/hook'
-import { setNavActiveId } from '@/core/common'
 import LoginQrModal from './LoginQrModal'
 
 export default memo(() => {
@@ -20,6 +18,7 @@ export default memo(() => {
   return (
     <View style={styles.container}>
       <TouchableOpacity
+        accessibilityRole="button" accessibilityLabel={t('netease_login')} disabled={status.isLoggedIn}
         style={{ ...styles.avatarBtn, backgroundColor: theme['c-primary-light-900-alpha-200'] }}
         onPress={() => { if (!status.isLoggedIn) setLoginVisible(true) }}
       >
@@ -28,25 +27,20 @@ export default memo(() => {
           : <Text size={15} color={theme['c-primary-font']}>LX</Text>}
       </TouchableOpacity>
       <View style={styles.texts}>
-        <Text size={19} numberOfLines={1} style={styles.name}>
-          {profile?.nickname ?? t('recommend_title')}
+        <Text size={21} numberOfLines={1} style={styles.name}>
+          {profile?.nickname ?? t('ui_discover_title')}
         </Text>
         <Text size={12} numberOfLines={1} color={theme['c-font-label']}>
-          {status.isLoggedIn ? t('netease_logged_in') : t('netease_login_tip')}
+          {status.isLoggedIn ? t('netease_logged_in') : t('ui_sign_in_hint')}
         </Text>
       </View>
       <View style={styles.actions}>
         {!status.isLoggedIn
-          ? <TouchableOpacity style={{ ...styles.loginBtn, borderColor: theme['c-border-background'] }} onPress={() => { setLoginVisible(true) }}>
+          ? <TouchableOpacity accessibilityRole="button" style={{ ...styles.loginBtn, borderColor: theme['c-border-background'] }} onPress={() => { setLoginVisible(true) }}>
               <Text size={12}>{t('netease_login')}</Text>
             </TouchableOpacity>
           : null}
-        <TouchableOpacity
-          style={{ ...styles.searchBtn, backgroundColor: theme['c-primary-light-900-alpha-200'] }}
-          onPress={() => { setNavActiveId('nav_search') }}
-        >
-          <Icon name="search-2" size={18} color={theme['c-primary-font']} />
-        </TouchableOpacity>
+
       </View>
       <LoginQrModal visible={loginVisible} onClose={() => { setLoginVisible(false) }} />
     </View>
@@ -56,10 +50,10 @@ export default memo(() => {
 const styles = createStyle({
   container: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    paddingBottom: 10,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 24,
   },
   avatarBtn: {
     width: 44,
@@ -89,18 +83,10 @@ const styles = createStyle({
     paddingTop: 0,
   },
   loginBtn: {
-    height: 32,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchBtn: {
-    width: 36,
-    height: 36,
-    marginLeft: 8,
-    borderRadius: 18,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },

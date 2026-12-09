@@ -4,6 +4,7 @@ import { Icon } from '@/components/common/Icon'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { setSpText } from '@/utils/pixelRatio'
+import { useI18n } from '@/lang'
 
 const styles = createStyle({
   content: {
@@ -35,9 +36,9 @@ const styles = createStyle({
     flexShrink: 0,
   },
   clearBtn: {
-    height: '70%',
-    paddingLeft: 5,
-    paddingRight: 5,
+    minHeight: 44,
+    width: 44,
+    alignItems: 'center',
     justifyContent: 'center',
     // backgroundColor: 'rgba(0,0,0,0.2)',
   },
@@ -61,6 +62,7 @@ export interface InputType {
 export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, clearBtn, style, size = 14, ...props }, ref) => {
   const inputRef = useRef<TextInput>(null)
   const theme = useTheme()
+  const t = useI18n()
   // const scaleClearBtn = useRef(new Animated.Value(0)).current
 
   useImperativeHandle(ref, () => ({
@@ -116,15 +118,15 @@ export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, c
         onChangeText={changeText}
         autoComplete="off"
         style={StyleSheet.compose({ ...styles.input, color: theme['c-font'], fontSize: setSpText(size) }, style)}
-        placeholderTextColor={theme['c-primary-dark-100-alpha-600']}
+        placeholderTextColor={theme['c-font-label']}
         selectionColor={theme['c-primary-light-100-alpha-300']}
         ref={inputRef} {...props} />
       {/* <View style={styles.clearBtnContent}>
       <Animated.View style={{ ...styles.clearBtnContent, transform: [{ scale: scaleClearBtn }] }}> */}
         {clearBtn
           ? <View style={styles.clearBtnContent}>
-              <TouchableOpacity style={styles.clearBtn} onPress={clearText}>
-                <Icon name="remove" color={theme['c-primary-dark-100-alpha-500']} size={11} />
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_clear_input')} style={styles.clearBtn} onPress={clearText}>
+                <Icon name="remove" color={theme['c-font-label']} size={14} />
               </TouchableOpacity>
             </View>
           : null

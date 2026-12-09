@@ -33,9 +33,11 @@ export default forwardRef<BtnType, BtnProps>(({ ripple: propsRipple = {}, disabl
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       android_ripple={ripple}
       disabled={disabled}
-      style={StyleSheet.compose({ opacity: disabled ? 0.3 : 1 }, style)}
+      style={({ pressed }) => StyleSheet.compose({ opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }, style)}
       {...props}
       ref={btnRef}
     >

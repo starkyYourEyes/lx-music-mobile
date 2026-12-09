@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 import { Icon } from '@/components/common/Icon'
@@ -18,9 +19,10 @@ const handlePlayNext = () => {
 
 const PlayPrevBtn = () => {
   const theme = useTheme()
+  const t = useI18n()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayPrev}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('play_prev')} style={styles.cotrolBtn} activeOpacity={0.65} onPress={handlePlayPrev}>
       <Icon name='prevMusic' color={theme['c-button-font']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
@@ -28,9 +30,10 @@ const PlayPrevBtn = () => {
 
 const PlayNextBtn = () => {
   const theme = useTheme()
+  const t = useI18n()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={handlePlayNext}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('play_next')} style={styles.cotrolBtn} activeOpacity={0.65} onPress={handlePlayNext}>
       <Icon name='nextMusic' color={theme['c-button-font']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
@@ -39,21 +42,23 @@ const PlayNextBtn = () => {
 const TogglePlayBtn = () => {
   const isPlay = useIsPlay()
   const theme = useTheme()
+  const t = useI18n()
 
   return (
-    <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={togglePlay}>
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} size={BTN_SIZE} />
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(isPlay ? 'pause' : 'play')} style={[styles.cotrolBtn, { borderRadius: 24, backgroundColor: theme['c-primary-font'] }]} activeOpacity={0.65} onPress={togglePlay}>
+      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-content-background']} size={BTN_SIZE} />
     </TouchableOpacity>
   )
 }
 
 const QueueBtn = () => {
   const theme = useTheme()
+  const t = useI18n()
   const [visible, setVisible] = useState(false)
 
   return (
     <>
-      <TouchableOpacity style={styles.cotrolBtn} activeOpacity={0.5} onPress={() => { setVisible(true) }}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_play_queue')} style={styles.cotrolBtn} activeOpacity={0.65} onPress={() => { setVisible(true) }}>
         <Icon name='list-order' color={theme['c-button-font']} size={BTN_SIZE} />
       </TouchableOpacity>
       <PlayQueueModal visible={visible} onClose={() => { setVisible(false) }} />
@@ -83,8 +88,8 @@ export default () => {
 
 const styles = createStyle({
   cotrolBtn: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
 

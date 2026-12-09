@@ -150,8 +150,8 @@ export const initSetting = async() => {
   if (setting && compareVer(setting.version ?? '0', '2.4') < 0) {
     setting = {
       ...setting,
-      'playBar.backgroundOpacity': 40,
-      'playBar.borderRadius': 8,
+      'playBar.backgroundOpacity': 100,
+      'playBar.borderRadius': 16,
       'playBar.marginHorizontal': 2,
     }
   }

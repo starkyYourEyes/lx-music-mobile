@@ -4,6 +4,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
+import ButtonPrimary from '@/components/common/ButtonPrimary'
 import { useSettingValue } from '@/store/setting/hook'
 import { setNavActiveId } from '@/core/common'
 import { normalizeRecommendHomeSectionOrder } from '@/core/netease/helpers'
@@ -24,9 +25,12 @@ const SectionLoading = memo(({ title }: { title: string }) => {
   const theme = useTheme()
   const t = useI18n()
   return (
-    <View style={styles.loadingSection}>
+    <View accessibilityState={{ busy: true }} style={styles.loadingSection}>
       <Text size={16} style={styles.loadingTitle}>{title}</Text>
       <Text size={12} color={theme['c-font-label']}>{t('recommend_loading')}</Text>
+      <View style={styles.skeletonRow} importantForAccessibility="no-hide-descendants">
+        {[0, 1, 2].map(item => <View key={item} style={[styles.skeleton, { backgroundColor: theme['c-primary-background'] }]} />)}
+      </View>
     </View>
   )
 })
@@ -90,6 +94,8 @@ const NeteaseHome = memo(() => {
     <ScrollView
       ref={scrollRef}
       style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
+      contentContainerStyle={{ paddingBottom: 12 }}
+      showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={recommendState.isLoadingHomeRecommendation} onRefresh={refresh} />}
       scrollEventThrottle={500}
       onScroll={event => { setRecommendHomeScrollPosition(event.nativeEvent.contentOffset.y) }}
@@ -100,7 +106,12 @@ const NeteaseHome = memo(() => {
       {recentVisible ? <RecentPlay visible={recentVisible} onClose={() => { setRecentVisible(false) }} /> : null}
       {home
         ? normalizedOrder.map(renderSection)
-        : <View style={styles.empty}><Text size={13} color={theme['c-font-label']}>{t('recommend_loading')}</Text></View>}
+        : recommendState.homeRecommendationError
+          ? <View style={styles.empty}>
+              <Text size={14} color={theme['c-font-label']} style={{ textAlign: 'center' }}>{recommendState.homeRecommendationError}</Text>
+              <ButtonPrimary onPress={refresh}>{t('version_btn_failed')}</ButtonPrimary>
+            </View>
+          : <SectionLoading title={t('recommend_playlists')} />}
     </ScrollView>
   )
 })
@@ -118,9 +129,11 @@ const styles = createStyle({
     minHeight: 160,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 20,
+    gap: 16,
   },
   loadingSection: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 20,
     paddingBottom: 14,
     minHeight: 64,
     justifyContent: 'center',
@@ -129,4 +142,6 @@ const styles = createStyle({
     fontWeight: '700',
     paddingBottom: 6,
   },
+  skeletonRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  skeleton: { flex: 1, height: 100, borderRadius: 14 },
 })

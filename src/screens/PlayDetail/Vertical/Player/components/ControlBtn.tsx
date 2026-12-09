@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { useTheme } from '@/store/theme/hook'
@@ -11,33 +12,36 @@ import { useMemo } from 'react'
 
 const PrevBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
+  const t = useI18n()
   const handlePlayPrev = () => {
     void playPrev()
   }
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} activeOpacity={0.5} onPress={handlePlayPrev}>
-      <Icon name='prevMusic' color={theme['c-button-font']} rawSize={size * 0.7} />
+    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={t('play_prev')} activeOpacity={0.65} onPress={handlePlayPrev}>
+      <Icon name='prevMusic' color={theme['c-button-font']} rawSize={size * 0.48} />
     </TouchableOpacity>
   )
 }
 const NextBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
+  const t = useI18n()
   const handlePlayNext = () => {
     void playNext()
   }
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} activeOpacity={0.5} onPress={handlePlayNext}>
-      <Icon name='nextMusic' color={theme['c-button-font']} rawSize={size * 0.7} />
+    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} accessibilityRole="button" accessibilityLabel={t('play_next')} activeOpacity={0.65} onPress={handlePlayNext}>
+      <Icon name='nextMusic' color={theme['c-button-font']} rawSize={size * 0.48} />
     </TouchableOpacity>
   )
 }
 
 const TogglePlayBtn = ({ size }: { size: number }) => {
   const theme = useTheme()
+  const t = useI18n()
   const isPlay = useIsPlay()
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: size, height: size }} activeOpacity={0.5} onPress={togglePlay}>
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-button-font']} rawSize={size * 0.7} />
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(isPlay ? 'pause' : 'play')} style={{ ...styles.cotrolBtn, width: size, height: size, borderRadius: size / 2, backgroundColor: theme['c-primary-font'] }} activeOpacity={0.65} onPress={togglePlay}>
+      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-content-background']} rawSize={size * 0.48} />
     </TouchableOpacity>
   )
 }

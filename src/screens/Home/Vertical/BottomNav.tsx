@@ -27,25 +27,20 @@ const BottomNavItem = memo(({ id, icon, activeId }: {
   const t = useI18n()
   const active = activeId == id
   const color = active ? theme['c-primary-font'] : theme['c-font-label']
-  const label = id == 'nav_love' ? '\u6211\u7684' : t(id)
+  const label = id == 'nav_love' ? t('ui_my_music') : t(id)
 
   const handlePress = () => {
-    setNavActiveId(id)
+    if (!active) setNavActiveId(id)
   }
 
-  return active
-    ? (
-        <View style={styles.item}>
-          <Icon name={icon} size={20} color={color} />
-          <Text size={12} color={color} numberOfLines={1} style={styles.label}>{label}</Text>
-        </View>
-      )
-    : (
-        <TouchableOpacity style={styles.item} onPress={handlePress}>
-          <Icon name={icon} size={20} color={color} />
-          <Text size={12} color={color} numberOfLines={1} style={styles.label}>{label}</Text>
-        </TouchableOpacity>
-      )
+  return (
+    <TouchableOpacity accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }} style={styles.item} onPress={handlePress} activeOpacity={0.65}>
+      <View style={[styles.icon, { backgroundColor: active ? theme['c-primary-background'] : 'transparent' }]}>
+        <Icon name={icon} size={21} color={color} />
+      </View>
+      <Text size={11} color={color} numberOfLines={1} style={[styles.label, { fontWeight: active ? '700' : '400' }]}>{label}</Text>
+    </TouchableOpacity>
+  )
 })
 
 export default memo(() => {
@@ -69,21 +64,22 @@ export default memo(() => {
 const styles = createStyle({
   container: {
     width: '100%',
-    minHeight: 54,
-    paddingTop: 4,
-    paddingBottom: 4,
+    minHeight: 64,
+    paddingTop: 6,
+    paddingBottom: 6,
+    paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     borderTopWidth: BorderWidths.normal,
-    elevation: 12,
   },
   item: {
     flex: 1,
-    height: 46,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
-    paddingTop: 2,
+    paddingTop: 3,
   },
+  icon: { width: 52, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
 })

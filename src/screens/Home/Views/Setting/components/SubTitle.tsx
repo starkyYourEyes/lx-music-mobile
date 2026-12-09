@@ -19,11 +19,12 @@ export default memo(({ title, children }: {
 
 const styles = createStyle({
   container: {
-    paddingLeft: 25,
-    marginBottom: 18,
+    paddingLeft: 20,
+    marginBottom: 24,
   },
   title: {
-    marginLeft: -10,
+    marginLeft: 0,
+    fontWeight: '500',
     marginBottom: 10,
     // lineHeight: 16,
   },

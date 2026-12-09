@@ -56,5 +56,7 @@ const styles = StyleSheet.create({
   btns: {
     marginTop: 5,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
   },
 })

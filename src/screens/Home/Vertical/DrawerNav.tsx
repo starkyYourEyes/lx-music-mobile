@@ -21,13 +21,14 @@ const styles = createStyle({
     // padding: 10,
   },
   header: {
-    paddingTop: 40,
-    paddingBottom: 50,
+    paddingTop: 32,
+    paddingBottom: 32,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerText: {
+    fontWeight: '700',
     textAlign: 'center',
     marginLeft: 16,
   },
@@ -39,11 +40,15 @@ const styles = createStyle({
     paddingBottom: 10,
   },
   menuItem: {
+    minHeight: 52,
+    marginHorizontal: 12,
+    marginVertical: 2,
+    borderRadius: 14,
     flexDirection: 'row',
     paddingTop: 13,
     paddingBottom: 13,
-    paddingLeft: 25,
-    paddingRight: 25,
+    paddingLeft: 16,
+    paddingRight: 16,
     alignItems: 'center',
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
@@ -82,13 +87,13 @@ const MenuItem = ({ id, icon, onPress }: {
   const theme = useTheme()
 
   return activeId == id
-    ? <View style={styles.menuItem}>
+    ? <View accessibilityRole="tab" accessibilityState={{ selected: true }} accessibilityLabel={t(id)} style={[styles.menuItem, { backgroundColor: theme['c-primary-background'] }]}>
         <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-primary-font-active']} />
+          <Icon name={icon} size={20} color={theme['c-primary-font']} />
         </View>
         <Text style={styles.text} color={theme['c-primary-font']}>{t(id)}</Text>
       </View>
-    : <TouchableOpacity style={styles.menuItem} onPress={() => { onPress(id) }}>
+    : <TouchableOpacity accessibilityRole="button" style={styles.menuItem} onPress={() => { onPress(id) }}>
         <View style={styles.iconContent}>
           <Icon name={icon} size={20} color={theme['c-font-label']} />
         </View>

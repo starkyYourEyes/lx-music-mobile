@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
 import { usePlayerMusicInfo } from '@/store/player/hook'
@@ -13,6 +14,7 @@ import { createStyle } from '@/utils/tools'
 export default ({ isHome }: { isHome: boolean }) => {
   // const { t } = useTranslation()
   const musicInfo = usePlayerMusicInfo()
+  const t = useI18n()
   const downloadFileName = useSettingValue('download.fileName')
 
   const handlePress = () => {
@@ -34,11 +36,11 @@ export default ({ isHome }: { isHome: boolean }) => {
     ? musicInfo.singer
       ? downloadFileName.replace('歌手', musicInfo.singer).replace('歌名', musicInfo.name)
       : musicInfo.name
-    : ''
+    : t('ui_player_empty')
   // console.log(playMusicInfo)
   return (
-    <TouchableOpacity style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Text color="#000" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={title} accessibilityHint={t('ui_open_player')} disabled={!musicInfo.id} style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
+      <Text size={14} numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>{title}</Text>
       {musicInfo.qualityVerified && musicInfo.quality ? <Text size={11} style={{ marginLeft: 4, flexShrink: 0 }}>{musicInfo.quality}</Text> : null}
     </TouchableOpacity>
   )
@@ -70,6 +72,7 @@ const styles = createStyle({
     alignItems: 'center',
     width: '100%',
     paddingHorizontal: 2,
+    paddingVertical: 3,
     // paddingBottom: 4,
     // height: '50%',
     // backgroundColor: 'rgba(0, 0, 0, .1)',

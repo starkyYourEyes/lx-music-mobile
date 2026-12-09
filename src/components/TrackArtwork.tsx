@@ -28,5 +28,5 @@ export default memo(({ musicInfo, size = 40 }: { musicInfo: LX.Music.MusicInfo, 
     void request.then(value => { if (active) setLoaded({ key, url: value }) }).catch(() => {})
     return () => { active = false }
   }, [key, directUrl, musicInfo])
-  return <Image url={url} style={{ width: size, height: size, borderRadius: 5 }} />
+  return <Image url={url} style={{ width: size, height: size, borderRadius: 10 }} />
 })

@@ -70,8 +70,8 @@ const styles = createStyle({
   content: {
     // paddingTop: 15,
     paddingBottom: 15,
-    paddingLeft: 15,
-    paddingRight: 15,
+    paddingLeft: 20,
+    paddingRight: 20,
   },
   welcome: {
     flex: 1,

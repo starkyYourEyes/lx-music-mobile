@@ -1,3 +1,4 @@
+import { useI18n } from '@/lang'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 import Image from '@/components/common/Image'
@@ -41,33 +42,40 @@ const SpecialCard = memo(({
   isPlaying,
   onOpen,
   onTogglePlay,
+  featured = false,
 }: {
   item: RecommendCard
   isPlaying: boolean
   onOpen: (item: RecommendCard) => void
   onTogglePlay: (item: RecommendCard) => void
+  featured?: boolean
 }) => {
   const theme = useTheme()
+  const t = useI18n()
 
   return (
-    <View style={styles.card}>
-      <TouchableOpacity activeOpacity={0.86} onPress={() => { onOpen(item) }}>
-        <View style={{ ...styles.coverWrap, backgroundColor: theme['c-primary-light-900-alpha-200'] }}>
-          <Image url={item.img} style={styles.cover} />
+    <View style={featured ? [styles.featured, { backgroundColor: theme['c-primary-background'] }] : styles.card}>
+      <TouchableOpacity style={featured ? styles.featuredContent : undefined} accessibilityRole="button" accessibilityLabel={item.name} activeOpacity={0.86} onPress={() => { onOpen(item) }}>
+        <View style={[styles.coverWrap, featured && styles.featuredCover, { backgroundColor: theme['c-primary-light-900-alpha-200'] }]}>
+          <Image url={item.img} style={featured ? styles.featuredCover : styles.cover} />
           <View style={styles.coverShade} />
-          <Text size={11} numberOfLines={1} color={theme['c-primary-font']} style={styles.kicker}>
+          <Text size={11} numberOfLines={1} color="#fff" style={styles.kicker}>
             {item.isDailyRecommend ? 'Daily Mix' : item.isPrivateFm ? 'Private FM' : 'Radar'}
           </Text>
         </View>
-        <Text size={14} numberOfLines={2} style={styles.cardTitle}>{item.name}</Text>
-        <Text size={11} numberOfLines={1} color={theme['c-font-label']}>{item.desc ?? item.author}</Text>
+        <View style={featured ? styles.featuredTexts : undefined}>
+          <Text size={featured ? 17 : 14} numberOfLines={2} style={styles.cardTitle}>{item.name}</Text>
+          <Text size={12} numberOfLines={1} color={theme['c-font-label']}>{item.desc ?? item.author}</Text>
+        </View>
       </TouchableOpacity>
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`${t(isPlaying ? 'pause' : 'play')} · ${item.name}`}
         activeOpacity={0.85}
-        style={{
+        style={[{
           ...styles.playBtn,
-          backgroundColor: isPlaying ? theme['c-primary'] : theme['c-primary-light-500-alpha-700'],
-        }}
+          backgroundColor: theme['c-content-background'],
+        }, featured && styles.featuredPlay]}
         onPress={() => { onTogglePlay(item) }}
       >
         <Icon name={isPlaying ? 'pause' : 'play'} size={18} color={theme['c-primary-font']} />
@@ -171,6 +179,14 @@ export default memo(({ recommendPlaylists, refreshKey = 0 }: Props) => {
   }
 
   if (!cards.length) return null
+  if (cards.length == 1) {
+    const card = cards[0]
+    return (
+      <View style={styles.featuredSection}>
+        <SpecialCard item={card} featured isPlaying={isCardPlaying(card)} onOpen={handleOpen} onTogglePlay={handleTogglePlay} />
+      </View>
+    )
+  }
 
   return (
     <View style={styles.section}>
@@ -194,33 +210,39 @@ export default memo(({ recommendPlaylists, refreshKey = 0 }: Props) => {
 })
 
 const styles = createStyle({
+  featuredSection: { paddingHorizontal: 20, paddingBottom: 24 },
+  featured: { borderRadius: 18, overflow: 'hidden' },
+  featuredContent: { flexDirection: 'row', alignItems: 'center' },
+  featuredCover: { width: 124, height: 152, borderRadius: 16 },
+  featuredTexts: { flex: 1, paddingHorizontal: 16, paddingBottom: 44 },
+  featuredPlay: { top: undefined, bottom: 12, right: 12 },
   section: {
-    paddingBottom: 14,
+    paddingBottom: 28,
   },
   list: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 20,
     gap: 12,
   },
   card: {
-    width: 168,
+    width: 160,
   },
   coverWrap: {
-    width: 168,
-    height: 168,
-    borderRadius: 8,
+    width: 160,
+    height: 160,
+    borderRadius: 16,
     overflow: 'hidden',
   },
   cover: {
-    width: 168,
-    height: 168,
+    width: 160,
+    height: 160,
   },
   coverShade: {
     position: 'absolute',
     left: 0,
     right: 0,
     top: 0,
-    height: 54,
-    backgroundColor: 'rgba(0,0,0,0.24)',
+    height: 48,
+    backgroundColor: 'rgba(0,0,0,0.48)',
   },
   kicker: {
     position: 'absolute',
@@ -229,17 +251,17 @@ const styles = createStyle({
     fontWeight: '700',
   },
   cardTitle: {
-    paddingTop: 7,
-    minHeight: 42,
+    paddingTop: 10,
+    minHeight: 44,
     fontWeight: '700',
   },
   playBtn: {
     position: 'absolute',
     right: 10,
-    top: 124,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    top: 106,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

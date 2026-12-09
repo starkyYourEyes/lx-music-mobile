@@ -50,6 +50,8 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
         ...styles.container,
         backgroundColor: toAlphaColor(theme['c-content-background'], backgroundOpacity),
         borderRadius: Math.max(borderRadius, 0),
+        borderWidth: 0.6,
+        borderColor: theme['c-border-background'],
       }}>
         <Pic isHome={isHome} />
         <View style={styles.center}>
@@ -75,8 +77,8 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
 const styles = createStyle({
   wrapper: {
     width: '100%',
-    paddingTop: 4,
-    paddingBottom: 6,
+    paddingTop: 8,
+    paddingBottom: 8,
   },
   container: {
     // height: 100,
@@ -84,8 +86,8 @@ const styles = createStyle({
     // marginTop: -progressContentPadding,
     // backgroundColor: 'rgba(0, 0, 0, .1)',
     // borderTopWidth: BorderWidths.normal2,
-    paddingVertical: 5,
-    paddingLeft: 5,
+    paddingVertical: 8,
+    paddingLeft: 8,
     // backgroundColor: AppColors.primary,
     // backgroundColor: 'red',
     flexDirection: 'row',
@@ -101,8 +103,8 @@ const styles = createStyle({
     flexDirection: 'column',
     flexGrow: 1,
     flexShrink: 1,
-    paddingLeft: 5,
-    height: '100%',
+    paddingLeft: 8,
+    minWidth: 0,
     // justifyContent: 'space-evenly',
     // height: 48,
     // backgroundColor: 'rgba(0, 0, 0, .1)',
@@ -112,7 +114,7 @@ const styles = createStyle({
     alignItems: 'center',
     flexGrow: 0,
     flexShrink: 0,
-    paddingLeft: 5,
+    paddingLeft: 8,
     paddingRight: 5,
   },
   // row: {
