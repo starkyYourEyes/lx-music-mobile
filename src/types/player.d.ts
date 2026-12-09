@@ -6,6 +6,7 @@ declare global {
       interface MusicInfo {
         quality?: LX.Quality | null
         sourceId?: string | null
+        fromCache?: boolean
         qualityVerified?: boolean
         id: string | null
         pic: string | null | undefined

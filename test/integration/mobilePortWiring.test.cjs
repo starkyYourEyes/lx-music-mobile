@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const load = require('../helpers/load-ts-module.cjs')
 
 const read = relativePath => fs.readFileSync(path.join(__dirname, '../..', relativePath), 'utf8')
 
@@ -25,7 +26,27 @@ test('primary tabs and search expose the former navigation destinations', () => 
   const search = read('src/screens/Home/Views/Search/index.tsx')
   assert.match(bottom, /NAV_MENUS.map/)
   assert.match(bottom, /setNavActiveId\(id\)/)
-  for (const kind of ['leaderboard', 'songlist']) assert.ok(search.includes(`kind: '${kind}'`))
+  assert.match(search, /<BlankView\b/)
+  const pushed = []
+  const tokens = load('src/components/ui/tokens.ts')
+  const browse = load('src/screens/Home/Views/Search/BlankView/index.tsx', {
+    react: { useEffect() {}, useState: initial => [initial, () => {}], useMemo: fn => fn() },
+    'react-native': { FlatList: 'List', View: 'View', StyleSheet: { create: value => value } },
+    '@/components/ui': { ...tokens, BrowseTile: 'Tile', SectionHeader: 'Header' },
+    '@/core/songlist': {}, '@/lang': { useI18n: () => key => key },
+    '@/navigation': { navigations: { pushBrowseScreen: (...args) => pushed.push(args) } },
+    '@/store/common/state': { componentIds: { home: 'home-stack' } },
+    '@/store/leaderboard/state': { sources: ['kg'] }, '@/store/songlist/state': { sources: ['wy'] },
+    '@/store/setting/hook': { useSettingValue: () => false }, '@/utils/data': {},
+    '../browseTiles': load('src/screens/Home/Views/Search/browseTiles.ts'),
+    './HistorySearch': 'History', './HotSearch': 'Hot',
+  }).default
+  const { data, renderItem } = browse({ source: 'all', onSearch() {} }).props
+  for (const item of data) renderItem({ item }).props.children.props.onPress()
+  assert.deepEqual(pushed, [
+    ['home-stack', { kind: 'leaderboard', source: 'kg' }],
+    ['home-stack', { kind: 'songlist', source: 'wy', tagId: '' }],
+  ])
 })
 
 test('vertical settings renders every declared listening-time destination', () => {

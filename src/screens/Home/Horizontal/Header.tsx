@@ -10,12 +10,6 @@ import StatusBar from '@/components/common/StatusBar'
 import { useSettingValue } from '@/store/setting/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
-import { type InitState as CommonState } from '@/store/common/state'
-import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
-
-const headerComponents: Partial<Record<CommonState['navActiveId'], React.ReactNode>> = {
-  nav_search: <SearchTypeSelector />,
-}
 
 const HEADER_HEIGHT = _HEADER_HEIGHT * 0.8
 
@@ -38,9 +32,8 @@ const LeftHeader = () => {
       paddingTop: statusBarHeight,
     }}>
       <View style={styles.left}>
-        <Text style={styles.leftTitle} size={18}>{t(id)}</Text>
+        <Text style={[styles.leftTitle, id == 'nav_search' && styles.title]} size={id == 'nav_search' ? 22 : 18}>{t(id)}</Text>
       </View>
-      {headerComponents[id] ?? null}
 
       {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
         <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
@@ -68,9 +61,8 @@ const RightHeader = () => {
       paddingTop: statusBarHeight,
     }}>
       <View style={styles.left}>
-        <Text style={styles.rightTitle} size={18}>{t(id)}</Text>
+        <Text style={[styles.rightTitle, id == 'nav_search' && styles.title]} size={id == 'nav_search' ? 22 : 18}>{t(id)}</Text>
       </View>
-      {headerComponents[id] ?? null}
       {/* <TouchableOpacity style={styles.btn} onPress={openSetting}>
         <Icon style={{ ...styles.btnText, color: theme['c-font'] }} name="setting" size={styles.btnText.fontSize} />
       </TouchableOpacity> */}
@@ -127,6 +119,7 @@ const styles = createStyle({
     height: '100%',
     justifyContent: 'center',
   },
+  title: { fontWeight: '700' },
   leftTitle: {
     paddingLeft: 10,
     paddingRight: 16,

@@ -1,26 +1,21 @@
-import { useRef, useState, useMemo, forwardRef, useImperativeHandle } from 'react'
-import { FlatList, View, RefreshControl, type FlatListProps } from 'react-native'
-
-import ListItem from './ListItem'
-// import { navigations } from '@/navigation'
-import { type ListInfoItem } from '@/store/songlist/state'
-import { useLayout } from '@/utils/hooks'
-import { useTheme } from '@/store/theme/hook'
+import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type ReactElement } from 'react'
+import { FlatList, RefreshControl, StyleSheet, TouchableOpacity, useWindowDimensions, View, type ViewToken } from 'react-native'
+import { CoverCard, CoverVisible, PlaylistRow, font, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
-import { scaleSizeW } from '@/utils/pixelRatio'
-import { createStyle } from '@/utils/tools'
-import Text from '@/components/common/Text'
-
-type FlatListType = FlatListProps<ListInfoItem>
-
-// const MAX_WIDTH = scaleSizeW(110)
-const MIN_WIDTH = scaleSizeW(110)
-const GAP = scaleSizeW(20)
+import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
+import { useFontSize } from '@/store/common/hook'
+import { useSettingValue } from '@/store/setting/hook'
+import { type ListInfoItem } from '@/store/songlist/state'
+import { useTheme } from '@/store/theme/hook'
+import { useLayout } from '@/utils/hooks'
 
 export interface ListProps {
+  layout?: 'grid' | 'rows'
+  header?: ReactElement
   onRefresh: () => void
   onLoadMore: () => void
-  onOpenDetail: (item: ListInfoItem, index: number) => void
+  onOpenDetail: (item: ListInfoItem) => void
 }
 export type Status = 'loading' | 'refreshing' | 'end' | 'error' | 'idle'
 
@@ -29,189 +24,75 @@ export interface ListType {
   setStatus: (val: Status) => void
 }
 
-export default forwardRef<ListType, ListProps>(({ onRefresh, onLoadMore, onOpenDetail }, ref) => {
-  const flatListRef = useRef<FlatList>(null)
-  const [currentList, setList] = useState<ListInfoItem[]>([])
+const keyFor = (item: ListInfoItem) => item.source + '__' + item.id
+const visibility = { itemVisiblePercentThreshold: 0 }
+
+export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRefresh, onLoadMore, onOpenDetail }, ref) => {
+  const [items, setItems] = useState<ListInfoItem[]>([])
   const [showSource, setShowSource] = useState(false)
-  const [status, setStatus] = useState<Status>('idle')
-  const { onLayout, width } = useLayout()
+  const [status, setStatus] = useState<Status>('loading')
+  const statusRef = useRef<Status>('loading')
+  const [visible, setVisible] = useState<Set<string>>(() => new Set())
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    setVisible(new Set(viewableItems.map(item => item.key)))
+  }, [])
   const theme = useTheme()
-  // console.log('render songlist')
+  const t = useI18n()
+  const sourceNames = useSettingValue('common.sourceNameType')
+  const appFont = useFontSize()
+  const { fontScale } = useWindowDimensions()
+  const { width, onLayout } = useLayout()
+  const [headerHeight, setHeaderHeight] = useState(0)
+  const grid = layout == 'grid'
+  const coverSize = Math.max(0, Math.floor((width - space.gutter * 2 - space.medium) / 2))
+  const rowHeight = grid ? coverSize + Math.ceil((font.title + font.secondary) * appFont * fontScale * 1.5) + space.small + space.gutter : size.row
 
   useImperativeHandle(ref, () => ({
     setList(list, showSource = false) {
-      // rawListRef.current = list
-      setList(list)
+      setItems(list)
       setShowSource(showSource)
     },
-    setStatus(val) {
-      setStatus(val)
+    setStatus(value) {
+      statusRef.current = value
+      setStatus(value)
     },
-  }))
+  }), [])
 
-  const handleLoadMore = () => {
-    if (status != 'idle') return
-    onLoadMore()
+  const loadMore = () => {
+    if (statusRef.current == 'idle' && items.length > 0) onLoadMore()
   }
-
-  const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
-    <ListItem
-      item={item}
-      index={index}
-      width={rowInfo.width}
-      showSource={showSource}
-      onPress={onOpenDetail}
-    />
-  )
-  const getkey: FlatListType['keyExtractor'] = item => item.id
-  // const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-  //   return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-  // }
-  const refreshControl = useMemo(() => (
-    <RefreshControl
-      colors={[theme['c-primary']]}
-      // progressBackgroundColor={theme.primary}
-      refreshing={status == 'refreshing'}
-      onRefresh={onRefresh} />
-  ), [status, onRefresh, theme])
-  const footerComponent = useMemo(() => {
-    let label: FooterLabel
-    switch (status) {
-      case 'refreshing': return null
-      case 'loading':
-        label = 'list_loading'
-        break
-      case 'end':
-        label = 'list_end'
-        break
-      case 'error':
-        label = 'list_error'
-        break
-      case 'idle':
-        label = null
-        break
-    }
-    return (
-      <View style={{ width: '100%' }}>
-        <Footer label={label} onLoadMore={onLoadMore} />
-      </View>
-    )
-  }, [onLoadMore, status])
-
-
-  // const itemWidth = useMemo(() => {
-  //   let itemWidth = Math.max(Math.trunc(width * 0.125), MAX_WIDTH)
-  //   // if (itemWidth < )
-  // }, [width])
-  // const computedItemWidth = useMemo(() => {
-  //   let w = width - GAP
-  //   let n = width / (MIN_WIDTH + GAP)
-  //   if (n > 10) n = 10
-  //   return Math.floor(w / n)
-  // }, [width])
-  // console.log(Math.trunc(width * 0.125), itemWidth)
-  // console.log(itemWidth, MIN_WIDTH, GAP, width)
-  const rowInfo = useMemo(() => {
-    let w = width - GAP
-    let n = width / (MIN_WIDTH + GAP)
-    if (n > 10) n = 10
-    let computedItemWidth = Math.floor(w / n)
-    const num = Math.max(Math.floor(width / computedItemWidth), 2)
-    return {
-      num,
-      width: (width - GAP) / num,
-    }
-  }, [width])
-  // console.log(rowNum)
-  const list = useMemo(() => {
-    const list = [...currentList]
-    let whiteItemNum = (list.length % rowInfo.num)
-    if (whiteItemNum > 0) whiteItemNum = rowInfo.num - whiteItemNum
-    for (let i = 0; i < whiteItemNum; i++) {
-      list.push({
-        id: `white__${i}`,
-        play_count: '',
-        author: '',
-        name: '',
-        img: '',
-        desc: '',
-        // @ts-expect-error
-        source: '',
-      })
-    }
-    return list
-  }, [currentList, rowInfo])
-  // console.log(listInfo.list.map((item) => item.id))
-
-  return (
-    <View style={styles.container} onLayout={onLayout}>
-      {
-        width == 0
-          ? null
-          : (
-              <FlatList
-                key={String(rowInfo.num)}
-                ref={flatListRef}
-                style={styles.list}
-                columnWrapperStyle={{ justifyContent: 'space-evenly' }}
-                numColumns={rowInfo.num}
-                data={list}
-                maxToRenderPerBatch={4}
-                // updateCellsBatchingPeriod={80}
-                windowSize={8}
-                removeClippedSubviews={true}
-                // initialNumToRender={12}
-                renderItem={renderItem}
-                keyExtractor={getkey}
-                // getItemLayout={getItemLayout}
-                // onRefresh={onRefresh}
-                // refreshing={refreshing}
-                onEndReachedThreshold={0.6}
-                onEndReached={handleLoadMore}
-                refreshControl={refreshControl}
-                ListFooterComponent={footerComponent}
-              />
-            )
-      }
-    </View>
-  )
+  const label = status == 'loading' ? 'list_loading' : status == 'end' ? (items.length ? 'list_end' : 'no_item') : null
+  const retry = <TouchableOpacity accessibilityRole="button" style={styles.footer} onPress={onLoadMore}>
+    <Text size={font.secondary} color={theme['c-text-sub']}>{t('list_error')}</Text>
+  </TouchableOpacity>
+  return <View style={styles.page} onLayout={onLayout}>
+    {width > 0 && <FlatList key={layout} data={items} keyExtractor={keyFor} extraData={visible}
+      numColumns={grid ? 2 : 1} columnWrapperStyle={grid ? styles.columns : undefined}
+      onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={visibility}
+      getItemLayout={(_, index) => ({ length: rowHeight, offset: headerHeight + rowHeight * index, index })}
+      ListHeaderComponent={header && <View onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>{header}</View>}
+      renderItem={({ item }) => {
+        const coverNativeID = NAV_SHEAR_NATIVE_IDS.songlistDetail_pic + '_from_' + item.id
+        const open = () => { onOpenDetail(item) }
+        const subtitle = [showSource && t(`source_${sourceNames}_${item.source}`), item.author].filter(Boolean).join(' · ')
+        return <CoverVisible.Provider value={visible.has(keyFor(item))}>
+          {grid
+            ? <View style={{ height: rowHeight, width: coverSize }}>
+                <CoverCard coverNativeID={coverNativeID} shape="square" size={coverSize} uri={item.img} title={item.name} subtitle={subtitle} onPress={open} />
+              </View>
+            : <PlaylistRow coverNativeID={coverNativeID} cover={item.img} title={item.name} subtitle={subtitle} onPress={open} onLongPress={open} />}
+        </CoverVisible.Provider>
+      }}
+      onEndReachedThreshold={0.6} onEndReached={loadMore}
+      refreshControl={<RefreshControl colors={[theme['c-accent']]} tintColor={theme['c-accent']} refreshing={status == 'refreshing'} onRefresh={onRefresh} />}
+      ListFooterComponent={status == 'error' ? retry : label ? <View style={styles.footer}>
+        <Text size={font.secondary} color={theme['c-text-sub']}>{t(label)}</Text>
+      </View> : null} />}
+  </View>
 })
 
-type FooterLabel = 'list_loading' | 'list_end' | 'list_error' | null
-const Footer = ({ label, onLoadMore }: {
-  label: FooterLabel
-  onLoadMore: () => void
-}) => {
-  const theme = useTheme()
-  const t = useI18n()
-  const handlePress = () => {
-    if (label != 'list_error') return
-    onLoadMore()
-  }
-  return (
-    label
-      ? (
-          <View>
-            <Text onPress={handlePress} style={styles.footer} color={theme['c-font-label']}>{t(label)}</Text>
-          </View>
-        )
-      : null
-  )
-}
-
-
-const styles = createStyle({
-  container: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  list: {
-    flex: 1,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-  footer: {
-    textAlign: 'center',
-    padding: 10,
-  },
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  columns: { paddingHorizontal: space.gutter, columnGap: space.medium },
+  footer: { minHeight: size.touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.gutter },
 })

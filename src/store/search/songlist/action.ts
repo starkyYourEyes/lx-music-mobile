@@ -30,22 +30,22 @@ const handleSortList = (list: ListInfoItem[], keyword: string) => {
 }
 
 
-let maxTotals: Partial<Record<LX.OnlineSource, number>> = {
-
-}
 const setLists = (results: SearchResult[], page: number, text: string): ListInfoItem[] => {
   let totals = []
   let limit = 0
   let list = []
+  if (page == 1) state.maxPages = {}
   for (const source of results) {
     list.push(...source.list)
     totals.push(source.total)
-    maxTotals[source.source] = source.total
     state.maxPages[source.source] = Math.ceil(source.total / source.limit)
     limit = Math.max(source.limit, limit)
   }
 
   let listInfo = state.listInfos.all
+  const platformPages = Object.entries(state.maxPages).filter(([source]) => source != 'all').map(([, pages]) => pages)
+  listInfo.maxPage = Math.max(0, ...platformPages)
+  state.maxPages.all = listInfo.maxPage
   const total = Math.max(0, ...totals)
   if (page == 1 || (total && list.length)) listInfo.total = total
   else listInfo.total = limit * page
@@ -64,6 +64,7 @@ const setList = (datas: SearchResult, page: number, text: string): ListInfoItem[
   else listInfo.total = datas.limit * page
   listInfo.page = page
   listInfo.limit = datas.limit
+  listInfo.maxPage = Math.ceil(datas.total / datas.limit)
   state.source = datas.source
   return listInfo.list
 }
@@ -77,6 +78,7 @@ export default {
     state.searchText = searchText
   },
   setListInfo(result: SearchResult | SearchResult[], page: number, text: string) {
+    state.searchText = text
     if (Array.isArray(result)) {
       return setLists(result, page, text)
     } else {
@@ -86,6 +88,7 @@ export default {
   clearListInfo(sourceId: Source) {
     let listInfo = state.listInfos[sourceId]!
     listInfo.page = 1
+    listInfo.maxPage = 0
     listInfo.limit = 20
     listInfo.total = 0
     listInfo.list = []

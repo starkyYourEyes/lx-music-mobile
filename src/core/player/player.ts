@@ -304,7 +304,7 @@ export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.Lis
     const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
     const placeholder = !!resource.cacheKey && isPlaceholderUrl(resource.url)
     if (placeholder) setStatusText(global.i18n.t('player__using_cached_audio'))
-    setMusicInfo({ sourceId: resource.sourceId ?? null, quality: resource.quality ?? null, qualityVerified: placeholder })
+    setMusicInfo({ sourceId: resource.sourceId ?? null, fromCache: placeholder, quality: resource.quality ?? null, qualityVerified: placeholder })
     setResource(musicInfo, resource, {
       startTime: normalizedOptions.startTime,
     })

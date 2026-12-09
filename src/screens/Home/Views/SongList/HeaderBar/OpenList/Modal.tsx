@@ -1,143 +1,66 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Text from '@/components/common/Text'
-import { View } from 'react-native'
-import Input, { type InputType } from '@/components/common/Input'
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import Input from '@/components/common/Input'
+import Text from '@/components/ui/Text'
+import { font, size, space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
-// import SourceSelector, { type SourceSelectorProps, type SourceSelectorType } from '../SourceSelector'
-import { type Source } from '@/store/songlist/state'
+import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
+import musicSdk from '@/utils/musicSdk'
+import { toast } from '@/utils/tools'
 
-interface IdInputType {
-  setText: (text: string) => void
-  getText: () => string
-  focus: () => void
-}
-const IdInput = forwardRef<IdInputType, {}>((props, ref) => {
-  const theme = useTheme()
+export interface ModalType { show: (source: LX.OnlineSource) => void }
+interface Props { onOpenId: (id: string, source: LX.OnlineSource) => void }
+
+export default forwardRef<ModalType, Props>(({ onOpenId }, ref) => {
   const t = useI18n()
+  const theme = useTheme()
+  const sourceNames = useSettingValue('common.sourceNameType')
+  const alert = useRef<ConfirmAlertType>(null)
+  const pending = useRef<symbol>()
+  const [source, setSource] = useState<LX.OnlineSource>('kw')
   const [text, setText] = useState('')
-  const inputRef = useRef<InputType>(null)
-
   useImperativeHandle(ref, () => ({
-    getText() {
-      return text.trim()
+    show(platform) {
+      pending.current = undefined
+      setSource(platform)
+      setText('')
+      alert.current?.setVisible(true)
     },
-    setText(text) {
-      setText(text)
-    },
-    focus() {
-      inputRef.current?.focus()
-    },
-  }))
+  }), [])
 
-  return (
-    <Input
-      ref={inputRef}
-      placeholder={t('songlist_open_input_placeholder')}
-      value={text}
-      onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
-    />
-  )
-})
-
-
-export interface ModalProps {
-  onOpenId: (id: string) => void
-  // onSourceChange: SourceSelectorProps['onSourceChange']
-}
-export interface ModalType {
-  show: (source: Source) => void
-}
-
-export default forwardRef<ModalType, ModalProps>(({ onOpenId }, ref) => {
-  const alertRef = useRef<ConfirmAlertType>(null)
-  // const sourceSelectorRef = useRef<SourceSelectorType>(null)
-  const inputRef = useRef<IdInputType>(null)
-  const [visible, setVisible] = useState(false)
-  const theme = useTheme()
-  const t = useI18n()
-
-  const handleShow = (source: Source) => {
-    alertRef.current?.setVisible(true)
-    requestAnimationFrame(() => {
-      inputRef.current?.setText('')
-      // sourceSelectorRef.current?.setSource(source)
-      setTimeout(() => {
-        inputRef.current?.focus()
-      }, 300)
-    })
-  }
-  useImperativeHandle(ref, () => ({
-    show(source) {
-      if (visible) handleShow(source)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShow(source)
-        })
-      }
-    },
-  }))
-
-  const handleConfirm = () => {
-    let id = inputRef.current?.getText() ?? ''
-    if (!id.length) return
-    if (id.length > 500) id = id.substring(0, 500)
-    alertRef.current?.setVisible(false)
-    onOpenId(id)
+  const confirm = async() => {
+    const raw = text.trim().slice(0, 500)
+    if (!raw || pending.current) return
+    const request = Symbol('open playlist')
+    pending.current = request
+    try {
+      // NetEase's authenticated detail endpoint expects a playlist ID, including for shared links.
+      const id: string = source == 'wy' && /^https?:\/\//i.test(raw) ? (await musicSdk.wy.songList.getListId(raw)).id : raw
+      if (pending.current != request) return
+      alert.current?.setVisible(false)
+      onOpenId(id, source)
+    } catch {
+      if (pending.current == request) toast(t('load_failed'))
+    } finally {
+      if (pending.current == request) pending.current = undefined
+    }
   }
 
-  return (
-    visible
-      ? <ConfirmAlert
-          ref={alertRef}
-          onConfirm={handleConfirm}
-        >
-          <View style={styles.content}>
-            <View style={styles.col}>
-              {/* <SourceSelector style={{ ...styles.selector, backgroundColor: theme['c-primary-input-background'] }} ref={sourceSelectorRef} onSourceChange={onSourceChange} /> */}
-              <IdInput ref={inputRef} />
-            </View>
-            <Text style={styles.inputTipText} size={13} color={theme['c-600']}>{t('songlist_open_input_tip')}</Text>
-          </View>
-        </ConfirmAlert>
-      : null
-  )
+  return <ConfirmAlert ref={alert} title={t('ui_open_playlist_id')} disabledConfirm={!text.trim()}
+    onConfirm={() => { void confirm() }} onHide={() => { pending.current = undefined }}>
+    <View style={styles.content}>
+      <Text size={font.title} color={theme['c-text']}>{t(`source_${sourceNames}_${source}`)}</Text>
+      <Input autoFocus clearBtn value={text} onChangeText={setText}
+        placeholder={t('songlist_open_input_placeholder')} accessibilityLabel={t('songlist_open_input_placeholder')}
+        style={[styles.input, { backgroundColor: theme['c-surface-2'] }]} returnKeyType="go" onSubmitEditing={() => { void confirm() }} />
+      <Text size={font.secondary} color={theme['c-text-sub']}>{t('songlist_open_input_tip')}</Text>
+    </View>
+  </ConfirmAlert>
 })
 
-
-const styles = createStyle({
-  content: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'column',
-  },
-  col: {
-    flexDirection: 'row',
-    height: 38,
-  },
-  // selector: {
-  //   borderTopLeftRadius: 4,
-  //   borderBottomLeftRadius: 4,
-  // },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 290,
-    // borderRadius: 4,
-    // borderTopRightRadius: 4,
-    // borderBottomRightRadius: 4,
-    // paddingTop: 2,
-    // paddingBottom: 2,
-    height: '100%',
-  },
-  inputTipText: {
-    marginTop: 15,
-    // lineHeight: 18,
-  },
+const styles = StyleSheet.create({
+  content: { gap: space.medium },
+  input: { minHeight: size.touch, paddingHorizontal: space.small },
 })
-
-

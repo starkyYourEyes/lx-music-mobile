@@ -9,7 +9,6 @@ import StatusBar from '@/components/common/StatusBar'
 import { useSettingValue } from '@/store/setting/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
 import { HEADER_HEIGHT } from '@/config/constant'
-import SearchTypeSelector from '@/screens/Home/Views/Search/SearchTypeSelector'
 
 export default () => {
   const theme = useTheme()
@@ -38,7 +37,6 @@ export default () => {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_open_menu')} style={styles.titleButton} onPress={openMenu}>
           <Text numberOfLines={1} size={22} color={theme['c-text']} style={styles.title}>{t(id)}</Text>
         </TouchableOpacity>
-        {id == 'nav_search' ? <SearchTypeSelector /> : null}
         {drawerPosition == 'right' ? menu : null}
       </View>
     </>

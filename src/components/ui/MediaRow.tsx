@@ -6,6 +6,7 @@ import { size, space } from './tokens'
 interface Props {
   leading: ReactNode
   label: string
+  selected?: boolean
   onPress: () => void
   onLongPress: () => void
   onMore?: () => void
@@ -13,10 +14,10 @@ interface Props {
   children: ReactNode
 }
 
-export function MediaRow({ leading, label, onPress, onLongPress, onMore, moreLabel, children }: Props) {
+export function MediaRow({ leading, label, selected, onPress, onLongPress, onMore, moreLabel, children }: Props) {
   return (
     <View style={styles.row}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} style={styles.body} onPress={onPress} onLongPress={onLongPress}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.body} onPress={onPress} onLongPress={onLongPress}>
         {leading}
         <View style={styles.details}>{children}</View>
       </TouchableOpacity>

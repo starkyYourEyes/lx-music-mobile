@@ -1,141 +1,73 @@
-import { useRef, useEffect } from 'react'
-import { type LayoutChangeEvent, TouchableOpacity, View } from 'react-native'
-
-// import music from '@/utils/musicSdk'
-// import InsetShadow from 'react-native-inset-shadow'
-// import TipList from './components/TipList'
-// import MusicList from './components/MusicList'
-import HeaderBar, { type HeaderBarProps, type HeaderBarType } from './HeaderBar'
-import searchState, { type SearchType } from '@/store/search/state'
-import searchMusicState from '@/store/search/music/state'
+import { useEffect, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { type InputType } from '@/components/common/Input'
+import { addHistoryWord, setSearchText } from '@/core/search/search'
+import searchMusicState, { type Source } from '@/store/search/music/state'
 import searchSonglistState from '@/store/search/songlist/state'
+import searchState, { type SearchType } from '@/store/search/state'
 import { getSearchSetting, saveSearchSetting } from '@/utils/data'
-import { createStyle } from '@/utils/tools'
-import TipList, { type TipListType } from './TipList'
-import List, { type ListType } from './List'
-import { addHistoryWord } from '@/core/search/search'
+import BlankView from './BlankView'
+import HeaderBar from './HeaderBar'
+import List from './List'
+import TipList from './TipList'
 
+const sourcesFor = (type: SearchType) => type == 'music' ? searchMusicState.sources : searchSonglistState.sources
 
-import { navigations } from '@/navigation'
-import { useI18n } from '@/lang'
-import Text from '@/components/common/Text'
-import commonState from '@/store/common/state'
-
-interface SearchInfo {
-  temp_source: LX.OnlineSource
-  source: LX.OnlineSource | 'all'
-  searchType: 'music' | 'songlist'
-}
-
-export default () => {
-  const t = useI18n()
-  const headerBarRef = useRef<HeaderBarType>(null)
-  const searchTipListRef = useRef<TipListType>(null)
-  const listRef = useRef<ListType>(null)
-  const layoutHeightRef = useRef<number>(0)
-  const searchInfo = useRef<SearchInfo>({ temp_source: 'kw', source: 'kw', searchType: 'music' })
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+export default function Search() {
+  const input = useRef<InputType>(null)
+  const [text, setText] = useState(searchState.searchText)
+  const [submitted, setSubmitted] = useState(searchState.searchText)
+  const [focused, setFocused] = useState(false)
+  const [filters, setFilters] = useState<Awaited<ReturnType<typeof getSearchSetting>>>()
+  const keyword = text.trim()
 
   useEffect(() => {
-    void getSearchSetting().then(info => {
-      // info.type = 'music'
-      searchInfo.current.temp_source = info.temp_source
-      searchInfo.current.source = info.source
-      searchInfo.current.searchType = info.type
-      switch (info.type) {
-        case 'music':
-          headerBarRef.current?.setSourceList(searchMusicState.sources, info.source)
-          break
-        case 'songlist':
-          headerBarRef.current?.setSourceList(searchSonglistState.sources, info.source)
-          break
-      }
-      headerBarRef.current?.setText(searchState.searchText)
-      listRef.current?.loadList(searchState.searchText, searchInfo.current.source, searchInfo.current.searchType)
+    let active = true
+    void getSearchSetting().then(saved => {
+      if (active) setFilters({ ...saved, source: sourcesFor(saved.type).includes(saved.source) ? saved.source : 'all' })
     })
-
-    const handleTypeChange = (type: SearchType) => {
-      searchInfo.current.searchType = type
-      void saveSearchSetting({ type })
-      listRef.current?.loadList(searchState.searchText, searchInfo.current.source, type)
-    }
-    global.app_event.on('searchTypeChanged', handleTypeChange)
-
-    return () => {
-      global.app_event.off('searchTypeChanged', handleTypeChange)
-    }
+    return () => { active = false }
   }, [])
 
-
-  const handleLayout = (e: LayoutChangeEvent) => {
-    layoutHeightRef.current = e.nativeEvent.layout.height
+  const submit = (value: string) => {
+    const query = value.trim()
+    setText(query)
+    setSubmitted(query)
+    setSearchText(query)
+    setFocused(false)
+    input.current?.blur()
+    void addHistoryWord(query)
   }
 
-  const handleSourceChange: HeaderBarProps['onSourceChange'] = (source) => {
-    searchInfo.current.source = source
-    void saveSearchSetting({ source })
-    listRef.current?.loadList(searchState.searchText, source, searchInfo.current.searchType)
-  }
-  const handleTipSearch: HeaderBarProps['onTipSearch'] = (text) => {
-    setTimeout(() => {
-      searchTipListRef.current?.search(text, layoutHeightRef.current)
-    }, 500)
-  }
-  const handleHideTipList = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
-    }
-    searchTipListRef.current?.hide()
-  }
-  const handleSearch: HeaderBarProps['onSearch'] = (text) => {
-    handleHideTipList()
-    searchTipListRef.current?.search(text, layoutHeightRef.current)
-    headerBarRef.current?.setText(text)
-    headerBarRef.current?.blur()
-    void addHistoryWord(text)
-    listRef.current?.loadList(text, searchInfo.current.source, searchInfo.current.searchType)
-  }
-  const handleShowTipList: HeaderBarProps['onShowTipList'] = () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    timeoutRef.current = setTimeout(() => {
-      searchTipListRef.current?.show(layoutHeightRef.current)
-    }, 500)
+  const chooseFilters = (type: SearchType, requested: Source) => {
+    if (!filters) return
+    const source = sourcesFor(type).includes(requested) ? requested : 'all'
+    const next = { type, source, temp_source: source == 'all' ? filters.temp_source : source }
+    setFilters(next)
+    void saveSearchSetting(next)
+    if (keyword) submit(keyword)
   }
 
-  return (
-    <View style={styles.container}>
-      <View style={{ flexDirection: 'row', paddingHorizontal: 8 }}>
-        <TouchableOpacity accessibilityRole="button" style={styles.browse} onPress={() => { navigations.pushBrowseScreen(commonState.componentIds.home!, { kind: 'leaderboard' }) }}>
-          <Text numberOfLines={1}>{t('nav_top')}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" style={styles.browse} onPress={() => { navigations.pushBrowseScreen(commonState.componentIds.home!, { kind: 'songlist' }) }}>
-          <Text numberOfLines={1}>{t('ui_browse_songlists')}</Text>
-        </TouchableOpacity>
-      </View>
-      <HeaderBar
-        ref={headerBarRef}
-        onSourceChange={handleSourceChange}
-        onTipSearch={handleTipSearch}
-        onSearch={handleSearch}
-        onHideTipList={handleHideTipList}
-        onShowTipList={handleShowTipList}
-      />
-      <View style={styles.content} onLayout={handleLayout}>
-        <TipList ref={searchTipListRef} onSearch={handleSearch} />
-        <List ref={listRef} onSearch={handleSearch} />
-      </View>
+  return <View style={styles.page}>
+    <HeaderBar ref={input} value={text} onChangeText={value => {
+      setText(value)
+      if (!value.trim()) {
+        setSubmitted('')
+        setSearchText('')
+      }
+    }} onSubmit={submit} onShowTips={() => { setFocused(true) }} onBlur={() => { setFocused(false) }}
+      filters={keyword && filters ? filters : undefined} sources={sourcesFor(filters?.type ?? 'music')}
+      onFiltersChange={chooseFilters} />
+    <View style={styles.page}>
+      {filters && (keyword
+        ? submitted == keyword && <List key={JSON.stringify([submitted, filters.type, filters.source])}
+            text={submitted} source={filters.source} type={filters.type} />
+        : <BlankView onSearch={submit} source={filters.source} />)}
+      {focused && keyword && filters ? <TipList key={keyword + ':' + filters.source} keyword={keyword}
+        source={filters.source == 'all' ? filters.temp_source : filters.source}
+        onDismiss={() => { setFocused(false) }} onSearch={submit} /> : null}
     </View>
-  )
+  </View>
 }
 
-const styles = createStyle({
-  container: {
-    width: '100%',
-    flex: 1,
-  },
-  browse: { minHeight: 44, flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: {
-    flex: 1,
-  },
-})
+const styles = StyleSheet.create({ page: { flex: 1 } })

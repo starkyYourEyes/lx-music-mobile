@@ -1,83 +1,60 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import Songlist, { type SonglistProps, type SonglistType } from './components/Songlist'
-import { clearList, getList, setList, setListInfo } from '@/core/songlist'
-import songlistState from '@/store/songlist/state'
-import { type Source } from '@/store/songlist/state'
+import { useCallback, useEffect, useRef, type ReactElement } from 'react'
+import { getList } from '@/core/songlist'
+import songlistState, { type ListInfoItem } from '@/store/songlist/state'
+import Songlist, { type SonglistType } from './components/Songlist'
 
-
-export interface ListType {
-  loadList: (source: Source, sortId: string, tagId: string) => void
+interface Props {
+  componentId: string
+  header: ReactElement
+  source: LX.OnlineSource
+  tagId: string
+  sortId: string
 }
 
-export default forwardRef<ListType, {}>((props, ref) => {
-  const listRef = useRef<SonglistType>(null)
-  const isUnmountedRef = useRef(false)
-  useImperativeHandle(ref, () => ({
-    async loadList(source, sortId, tagId) {
-      const listInfo = songlistState.listInfo
-      listRef.current?.setList([])
-      if (listInfo.tagId == tagId && listInfo.sortId == sortId && listInfo.source == source && listInfo.list.length) {
-        requestAnimationFrame(() => {
-          listRef.current?.setList(listInfo.list)
-        })
-      } else {
-        listRef.current?.setStatus('loading')
-        setListInfo(source, tagId, sortId)
-        const page = 1
-        return getList(source, tagId, sortId, page).then((info) => {
-          const result = setList(info, tagId, sortId, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            listRef.current?.setList(result.list)
-            listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          if (songlistState.listInfo.list.length && page == 1) clearList()
-          listRef.current?.setStatus('error')
-        })
+export default function List({ componentId, header, source, tagId, sortId }: Props) {
+  const list = useRef<SonglistType>(null)
+  const request = useRef<symbol>()
+  const pending = useRef(false)
+  const loaded = useRef<ListInfoItem[]>([])
+  const nextPage = useRef(1)
+
+  const load = useCallback(async(refresh = false) => {
+    if (pending.current && !refresh) return
+    pending.current = true
+    const ticket = Symbol('playlist page')
+    request.current = ticket
+    const page = refresh ? 1 : nextPage.current
+    list.current?.setStatus(refresh ? 'refreshing' : 'loading')
+    try {
+      // Some providers use numeric sort IDs in their request body.
+      const providerSort = songlistState.sortList[source]?.find(sort => String(sort.id) == sortId)?.id ?? sortId
+      const result = await getList(source, tagId, providerSort, page, refresh)
+      if (request.current != ticket) return
+      loaded.current = page == 1 ? result.list : [...loaded.current, ...result.list]
+      nextPage.current = page + 1
+      list.current?.setList(loaded.current)
+      const hasMore = result.list.length > 0 && page * Math.max(1, result.limit) < result.total
+      list.current?.setStatus(hasMore ? 'idle' : 'end')
+    } catch {
+      if (request.current == ticket) {
+        nextPage.current = page
+        list.current?.setStatus('error')
       }
-    },
-  }), [])
+    } finally {
+      if (request.current == ticket) pending.current = false
+    }
+  }, [source, tagId, sortId])
 
   useEffect(() => {
-    isUnmountedRef.current = false
+    nextPage.current = 1
+    loaded.current = []
+    list.current?.setList([])
+    void load()
     return () => {
-      isUnmountedRef.current = true
+      request.current = undefined
+      pending.current = false
     }
-  }, [])
+  }, [load])
 
-
-  const handleRefresh: SonglistProps['onRefresh'] = () => {
-    const page = 1
-    listRef.current?.setStatus('refreshing')
-    getList(songlistState.listInfo.source, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page, true).then((info) => {
-      const result = setList(info, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listInfo.list.length && page == 1) clearList()
-      listRef.current?.setStatus('error')
-    })
-  }
-  const handleLoadMore: SonglistProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const page = songlistState.listInfo.list.length ? songlistState.listInfo.page + 1 : 1
-    getList(songlistState.listInfo.source, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page).then((info) => {
-      const result = setList(info, songlistState.listInfo.tagId, songlistState.listInfo.sortId, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(songlistState.listInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listInfo.list.length && page == 1) clearList()
-      listRef.current?.setStatus('error')
-    })
-  }
-
-  return <Songlist
-    ref={listRef}
-    onRefresh={handleRefresh}
-    onLoadMore={handleLoadMore}
-   />
-})
-
+  return <Songlist ref={list} componentId={componentId} header={header} onRefresh={() => { void load(true) }} onLoadMore={() => { void load() }} />
+}

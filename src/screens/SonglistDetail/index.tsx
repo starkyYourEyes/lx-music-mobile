@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
-import MusicList, { type MusicListType } from './MusicList'
+import MusicList from './MusicList'
 import PageContent from '@/components/PageContent'
 import StatusBar from '@/components/common/StatusBar'
 import { setComponentId } from '@/core/common'
@@ -11,29 +11,13 @@ import { ListInfoContext } from './state'
 
 
 export default ({ componentId, info }: { componentId: string, info: ListInfoItem }) => {
-  const musicListRef = useRef<MusicListType>(null)
-  const isUnmountedRef = useRef(false)
-
-  useEffect(() => {
-    setComponentId(COMPONENT_IDS.songlistDetail, componentId)
-
-    isUnmountedRef.current = false
-
-    musicListRef.current?.loadList(info.source, info.id)
-
-
-    return () => {
-      isUnmountedRef.current = true
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
+  useEffect(() => { setComponentId(COMPONENT_IDS.songlistDetail, componentId) }, [componentId])
 
   return (
     <PageContent>
       <StatusBar />
       <ListInfoContext.Provider value={info}>
-        <MusicList ref={musicListRef} componentId={componentId} />
+        <MusicList componentId={componentId} />
       </ListInfoContext.Provider>
       <MiniPlayer componentId={componentId} />
     </PageContent>

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
 const settle = async() => new Promise(resolve => setImmediate(resolve))
 
-const fixture = (failInit) => {
+const fixture = (failInit, dialogTools = {}) => {
   let listener
   const native = new Map()
   const actions = []
@@ -22,6 +22,7 @@ const fixture = (failInit) => {
     '@/store/userApi': { state },
     '@/store/setting/state': { setting: { 'common.apiSource': 'A' } },
     '@/core/init/userApi/request': { fetchData: () => ({ request: Promise.resolve({ body: 'ok' }), abort() {} }) },
+    '@/utils/tools': dialogTools,
     'react-native-background-timer': { setTimeout, clearTimeout },
   })
   return { runtime, native, actions, state, emit: event => listener(event) }
@@ -89,4 +90,54 @@ test('runtime pool evicts only idle sources after disposal and remains bounded a
   await settle(); abort.abort()
   await assert.rejects(pending, /cancel request/)
   await f.runtime.invalidateSourceRuntimes()
+})
+
+test('update alerts show once per source and message per session', async t => {
+  const previousI18n = global.i18n
+  global.i18n = { t: key => key }
+  t.after(() => { global.i18n = previousI18n })
+  const messages = []
+  const urls = []
+  const dialogTools = {
+    confirmDialog: async({ message }) => { messages.push(message); return true },
+    tipDialog: async({ message }) => { messages.push(message) },
+    openUrl: async url => { urls.push(url) },
+  }
+  const f = fixture(undefined, dialogTools)
+  const emitAlert = (session, runtime, log, updateUrl) => {
+    session.emit({ runtimeId: runtime.id, action: 'showUpdateAlert', data: { log, updateUrl } })
+  }
+  const first = await f.runtime.getSourceRuntime('B')
+  const second = await f.runtime.getSourceRuntime('C')
+  const originalUrl = 'https://example.test/update'
+  emitAlert(f, first, 'Release', originalUrl)
+  await settle()
+  assert.deepEqual(messages, [])
+  for (const item of f.state.list) item.allowShowUpdateAlert = true
+  emitAlert(f, first, 'Release', originalUrl)
+  emitAlert(f, first, 'Release', originalUrl)
+  emitAlert(f, second, 'Release', originalUrl)
+  emitAlert(f, first, 'Release', 'https://example.test/mirror')
+  emitAlert(f, first, 'New release', originalUrl)
+  emitAlert(f, first, 'Notice')
+  emitAlert(f, first, 'Notice')
+  await f.runtime.getSourceRuntime('D')
+  assert.equal(f.native.has(first.id), false)
+  const reloaded = await f.runtime.getSourceRuntime('B')
+  emitAlert(f, reloaded, 'Release', originalUrl)
+  await settle()
+  assert.deepEqual(messages, ['B\nRelease', 'C\nRelease', 'B\nRelease', 'B\nNew release', 'B\nNotice'])
+  assert.deepEqual(urls, [originalUrl, originalUrl, 'https://example.test/mirror', originalUrl])
+
+  await f.runtime.invalidateSourceRuntimes(['B'])
+  f.state.list.find(item => item.id == 'B').version = '2'
+  emitAlert(f, await f.runtime.getSourceRuntime('B'), 'Release', originalUrl)
+  await settle()
+  assert.equal(messages.length, 6)
+
+  const freshSession = fixture(undefined, dialogTools)
+  freshSession.state.list.find(item => item.id == 'B').allowShowUpdateAlert = true
+  emitAlert(freshSession, await freshSession.runtime.getSourceRuntime('B'), 'Release', originalUrl)
+  await settle()
+  assert.equal(messages.length, 7)
 })

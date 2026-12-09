@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react'
-import { FlatList, type FlatListProps, RefreshControl, View } from 'react-native'
+import { useCallback, useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react'
+import { FlatList, type FlatListProps, RefreshControl, View, type ViewToken } from 'react-native'
 
 // import { useMusicList } from '@/store/list/hook'
-import ListItem, { ITEM_HEIGHT } from './ListItem'
+import ListItem, { ITEM_HEIGHT, SearchTrack } from './ListItem'
 import { createStyle, getRowInfo, type RowInfoType } from '@/utils/tools'
 import type { Position } from './ListMenu'
 import type { SelectMode } from './MultipleModeBar'
@@ -13,6 +13,9 @@ import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import { handlePlay } from './listAction'
 import { useSettingValue } from '@/store/setting/hook'
+import { usePlayMusicInfo, useIsPlay } from '@/store/player/hook'
+import { createPlayerMusicIdentity } from '@/core/player/helpers'
+import { size } from '@/components/ui/tokens'
 
 type FlatListType = FlatListProps<LX.Music.MusicInfoOnline>
 
@@ -21,7 +24,7 @@ export type {
 }
 
 export interface ListProps {
-  onShowMenu: (musicInfo: LX.Music.MusicInfoOnline, index: number, position: Position) => void
+  onShowMenu: (musicInfo: LX.Music.MusicInfoOnline, index: number, position?: Position, startSelection?: () => void) => void
   onMuiltSelectMode: () => void
   onSelectAll: (isAll: boolean) => void
   onRefresh: () => void
@@ -43,8 +46,16 @@ export interface ListType {
 }
 export type Status = 'loading' | 'refreshing' | 'end' | 'error' | 'idle'
 
+interface SearchRows {
+  currentKey: string
+  playing: boolean
+  sourceLabel: (source: LX.OnlineSource) => string | undefined
+  visibleKeys: Set<string>
+  onViewableItemsChanged: NonNullable<FlatListType['onViewableItemsChanged']>
+}
+const viewabilityConfig = { itemVisiblePercentThreshold: 0 }
 
-const List = forwardRef<ListType, ListProps>(({
+const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
   onShowMenu,
   onMuiltSelectMode,
   onSelectAll,
@@ -55,6 +66,7 @@ const List = forwardRef<ListType, ListProps>(({
   ListHeaderComponent,
   checkHomePagerIdle,
   rowType,
+  searchRows,
 }, ref) => {
   // const t = useI18n()
   const theme = useTheme()
@@ -114,8 +126,7 @@ const List = forwardRef<ListType, ListProps>(({
 
 
   const handleUpdateSelectedList = (newList: LX.Music.MusicInfoOnline[]) => {
-    if (selectedListRef.current.length && newList.length == currentList.length) onSelectAll(true)
-    else if (selectedListRef.current.length == currentList.length) onSelectAll(false)
+    onSelectAll(newList.length > 0 && newList.length == currentList.length)
     selectedListRef.current = newList
     setSelectedList(newList)
   }
@@ -180,8 +191,19 @@ const List = forwardRef<ListType, ListProps>(({
   }
 
 
-  const renderItem: FlatListType['renderItem'] = ({ item, index }) => (
-    <ListItem
+  const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
+    if (searchRows) {
+      const key = createPlayerMusicIdentity(item)
+      const startSelection = () => { handleLongPress(item, index) }
+      return <View style={{ width: rowInfo.current.rowWidth }}>
+        <SearchTrack item={item} isShowAlbumName={isShowAlbumName} isShowInterval={isShowInterval} sourceLabel={showSource ? searchRows.sourceLabel(item.source) : undefined}
+          active={key == searchRows.currentKey} playing={searchRows.playing} visible={searchRows.visibleKeys.has(key)}
+          selected={visibleMultiSelect ? selectedList.includes(item) : undefined}
+          onPress={() => { handlePress(item, index) }} onLongPress={startSelection}
+          onMore={() => { onShowMenu(item, index, undefined, visibleMultiSelect ? undefined : startSelection) }} />
+      </View>
+    }
+    return <ListItem
       item={item}
       index={index}
       showSource={showSource}
@@ -193,10 +215,11 @@ const List = forwardRef<ListType, ListProps>(({
       isShowAlbumName={isShowAlbumName}
       isShowInterval={isShowInterval}
     />
-  )
+  }
   const getkey: FlatListType['keyExtractor'] = item => item.id
   const getItemLayout: FlatListType['getItemLayout'] = (data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
+    const height = searchRows ? size.row : ITEM_HEIGHT
+    return { length: height, offset: height * index, index }
   }
   const refreshControl = useMemo(() => (
     <RefreshControl
@@ -205,6 +228,7 @@ const List = forwardRef<ListType, ListProps>(({
       refreshing={status == 'refreshing'}
       onRefresh={onRefresh} />
   ), [status, onRefresh, theme])
+  const footerInset = visibleMultiSelect && !searchRows ? MULTI_SELECT_BAR_HEIGHT : 0
   const footerComponent = useMemo(() => {
     let label: FooterLabel
     switch (status) {
@@ -223,11 +247,11 @@ const List = forwardRef<ListType, ListProps>(({
         break
     }
     return (
-      <View style={{ width: '100%', paddingBottom: visibleMultiSelect ? MULTI_SELECT_BAR_HEIGHT : 0 }} >
+      <View style={{ width: '100%', paddingBottom: footerInset }} >
         <Footer label={label} onLoadMore={onLoadMore} />
       </View>
     )
-  }, [onLoadMore, status, visibleMultiSelect])
+  }, [onLoadMore, status, footerInset])
 
   return (
     <FlatList
@@ -242,7 +266,9 @@ const List = forwardRef<ListType, ListProps>(({
       removeClippedSubviews={true}
       initialNumToRender={12}
       renderItem={renderItem}
-      keyExtractor={getkey}
+      keyExtractor={searchRows ? createPlayerMusicIdentity : getkey}
+      onViewableItemsChanged={searchRows?.onViewableItemsChanged}
+      viewabilityConfig={searchRows ? viewabilityConfig : undefined}
       getItemLayout={getItemLayout}
       // onRefresh={onRefresh}
       // refreshing={refreshing}
@@ -293,3 +319,17 @@ const styles = createStyle({
 })
 
 export default List
+
+export const SearchResultsList = forwardRef<ListType, ListProps>((props, ref) => {
+  const { musicInfo } = usePlayMusicInfo()
+  const playing = useIsPlay()
+  const showSource = useSettingValue('list.isShowSource')
+  const sourceNames = useSettingValue('common.sourceNameType')
+  const t = useI18n()
+  const sourceLabel = (source: LX.OnlineSource) => showSource ? t(`source_${sourceNames}_${source}`) : undefined
+  const [visibleKeys, setVisibleKeys] = useState(() => new Set<string>())
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    setVisibleKeys(new Set(viewableItems.map(item => item.key)))
+  }, [])
+  return <List {...props} ref={ref} searchRows={{ currentKey: createPlayerMusicIdentity(musicInfo), playing, sourceLabel, visibleKeys, onViewableItemsChanged }} />
+})

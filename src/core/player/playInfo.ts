@@ -86,6 +86,7 @@ export const resetPlayerMusicInfo = () => {
   setMusicInfo({
     quality: null,
     sourceId: null,
+    fromCache: false,
     qualityVerified: false,
     id: null,
     pic: null,
@@ -105,6 +106,7 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
     setMusicInfo('progress' in musicInfo ? {
       quality: null,
       sourceId: null,
+      fromCache: false,
       qualityVerified: false,
       id: musicInfo.id,
       pic: musicInfo.metadata.musicInfo.meta.picUrl,
@@ -119,6 +121,7 @@ const setPlayerMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
     } : {
       quality: null,
       sourceId: null,
+      fromCache: false,
       qualityVerified: false,
       id: musicInfo.id,
       pic: getPlayerPic(musicInfo),

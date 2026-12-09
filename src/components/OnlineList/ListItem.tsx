@@ -5,6 +5,8 @@ import Text from '@/components/common/Text'
 import Badge, { type BadgeType } from '@/components/common/Badge'
 import { Icon } from '@/components/common/Icon'
 import TrackArtwork from '@/components/TrackArtwork'
+import { TrackRow } from '@/components/ui/TrackRow'
+import { size } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
@@ -16,18 +18,44 @@ export const ITEM_HEIGHT = scaleSizeH(LIST_ITEM_HEIGHT)
 const useQualityTag = (musicInfo: LX.Music.MusicInfoOnline) => {
   const t = useI18n()
   let info: { type: BadgeType | null, text: string } = { type: null, text: '' }
-  if (musicInfo.meta._qualitys.flac24bit) {
+  const qualities = musicInfo.meta._qualitys
+  if (qualities?.flac24bit) {
     info.type = 'secondary'
     info.text = t('quality_lossless_24bit')
-  } else if (musicInfo.meta._qualitys.flac ?? musicInfo.meta._qualitys.ape) {
+  } else if (qualities?.flac ?? qualities?.ape) {
     info.type = 'secondary'
     info.text = t('quality_lossless')
-  } else if (musicInfo.meta._qualitys['320k']) {
+  } else if (qualities?.['320k']) {
     info.type = 'tertiary'
     info.text = t('quality_high_quality')
   }
 
   return info
+}
+
+interface SearchTrackProps {
+  item: LX.Music.MusicInfoOnline
+  sourceLabel?: string
+  isShowAlbumName: boolean
+  isShowInterval: boolean
+  active: boolean
+  playing: boolean
+  visible: boolean
+  selected?: boolean
+  onPress: () => void
+  onLongPress: () => void
+  onMore: () => void
+}
+
+export const SearchTrack = ({ item, sourceLabel, isShowAlbumName, isShowInterval, active, playing, visible, selected, onPress, onLongPress, onMore }: SearchTrackProps) => {
+  const quality = useQualityTag(item)
+  const badges = quality.type ? [quality.text] : []
+  if (sourceLabel) badges.push(sourceLabel)
+  const cover = visible ? item.meta.picUrl ?? undefined : undefined
+  return <TrackRow title={item.name} subtitle={[item.singer, isShowAlbumName && item.meta.albumName].filter(Boolean).join(' · ')}
+    cover={cover} artwork={visible && !cover ? <TrackArtwork musicInfo={item} size={size.cover} /> : undefined}
+    badges={badges} duration={isShowInterval ? item.interval ?? undefined : undefined} selected={selected} active={active} playing={playing}
+    onPress={onPress} onLongPress={onLongPress} onMore={onMore} />
 }
 
 export default memo(({ item, index, showSource, onPress, onLongPress, onShowMenu, selectedList, rowInfo, isShowAlbumName, isShowInterval }: {

@@ -201,7 +201,7 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
     })
   })
 }
-export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem) {
+export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem, kind?: 'leaderboard') {
   const theme = themeState.theme
 
   requestAnimationFrame(() => {
@@ -209,7 +209,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
       component: {
         name: SONGLIST_DETAIL_SCREEN,
         passProps: {
-          info,
+          info: kind ? { ...info, kind } : info,
         },
         options: {
           topBar: {
@@ -232,7 +232,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
           },
           animations: {
             push: {
-              sharedElementTransitions: [
+              sharedElementTransitions: kind == 'leaderboard' ? [] : [
                 {
                   fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,
                   toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
@@ -271,7 +271,7 @@ export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem
               // },
             },
             pop: {
-              sharedElementTransitions: [
+              sharedElementTransitions: kind == 'leaderboard' ? [] : [
                 {
                   fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
                   toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,

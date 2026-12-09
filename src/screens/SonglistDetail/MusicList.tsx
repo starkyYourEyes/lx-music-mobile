@@ -1,124 +1,75 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
-import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
-import { clearListDetail, getListDetail, setListDetail, setListDetailInfo } from '@/core/songlist'
-import songlistState from '@/store/songlist/state'
-import { handlePlay } from './listAction'
-import Header, { type HeaderType } from './Header'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import OnlineList, { type OnlineListType } from '@/components/OnlineList'
+import { getListDetail as getBoardDetail } from '@/core/leaderboard'
+import { getListDetail as getSonglistDetail } from '@/core/songlist'
+import { useI18n } from '@/lang'
+import { type ListDetailInfo } from '@/store/songlist/state'
+import { toast } from '@/utils/tools'
+import { handleCollect as collectBoard, handlePlay as playBoard } from '../Home/Views/Leaderboard/listAction'
+import Header from './Header'
+import { handleCollect, handlePlay } from './listAction'
 import { useListInfo } from './state'
 
-export interface MusicListProps {
-  componentId: string
-}
-
-export interface MusicListType {
-  loadList: (source: LX.OnlineSource, listId: string) => void
-}
-
-export default forwardRef<MusicListType, MusicListProps>(({ componentId }, ref) => {
-  const listRef = useRef<OnlineListType>(null)
-  const headerRef = useRef<HeaderType>(null)
-  const isUnmountedRef = useRef(false)
+export default function MusicList({ componentId }: { componentId: string }) {
+  const t = useI18n()
   const info = useListInfo()
+  const { id, source, kind } = info
+  const tracks = useRef<LX.Music.MusicInfoOnline[]>([])
+  const request = useRef<symbol>()
+  const nextPage = useRef(1)
+  const list = useRef<OnlineListType>(null)
+  const [details, setDetails] = useState<ListDetailInfo['info']>({})
 
-  useImperativeHandle(ref, () => ({
-    async loadList(source, id) {
-      clearListDetail()
-      const listDetailInfo = songlistState.listDetailInfo
-      listRef.current?.setList([])
-      if (listDetailInfo.id == id && listDetailInfo.source == source && listDetailInfo.list.length) {
-        requestAnimationFrame(() => {
-          listRef.current?.setList(listDetailInfo.list)
-          headerRef.current?.setInfo({
-            name: (info.name || listDetailInfo.info.name) ?? '',
-            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-            desc: listDetailInfo.info.desc || info.desc || '',
-            playCount: (info.play_count ?? listDetailInfo.info.play_count) ?? '',
-            imgUrl: info.img ?? listDetailInfo.info.img,
-          })
-        })
-      } else {
-        listRef.current?.setStatus('loading')
-        const page = 1
-        setListDetailInfo(info.source, info.id)
-        headerRef.current?.setInfo({
-          name: (info.name || listDetailInfo.info.name) ?? '',
-          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-          desc: listDetailInfo.info.desc || info.desc || '',
-          playCount: (info.play_count ?? listDetailInfo.info.play_count) ?? '',
-          imgUrl: info.img ?? listDetailInfo.info.img,
-        })
-        return getListDetail(id, source, page).then((listDetail) => {
-          const result = setListDetail(listDetail, id, page)
-          if (isUnmountedRef.current) return
-          requestAnimationFrame(() => {
-            headerRef.current?.setInfo({
-              name: (info.name || listDetailInfo.info.name) ?? '',
-              // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-              desc: listDetailInfo.info.desc || info.desc || '',
-              playCount: (info.play_count ?? listDetailInfo.info.play_count) ?? '',
-              imgUrl: info.img ?? listDetailInfo.info.img,
-            })
-            listRef.current?.setList(result.list)
-            listRef.current?.setStatus(songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-          })
-        }).catch(() => {
-          if (songlistState.listDetailInfo.list.length && page == 1) clearListDetail()
-          listRef.current?.setStatus('error')
-        })
+  const load = useCallback(async(refresh = false) => {
+    if (request.current && !refresh) return
+    const ticket = Symbol('detail page')
+    request.current = ticket
+    const page = refresh ? 1 : nextPage.current
+    list.current?.setStatus(refresh ? 'refreshing' : 'loading')
+    try {
+      const result = kind == 'leaderboard'
+        ? { ...await getBoardDetail(id, page, refresh), info: {} }
+        : await getSonglistDetail(id, source, page, refresh)
+      if (request.current != ticket) return
+      if (page == 1) setDetails(result.info)
+      tracks.current = page == 1 ? result.list : [...tracks.current, ...result.list]
+      list.current?.setList(tracks.current, page > 1)
+      nextPage.current = page + 1
+      list.current?.setStatus(result.list.length && page * Math.max(1, result.limit) < result.total ? 'idle' : 'end')
+    } catch {
+      if (request.current == ticket) {
+        nextPage.current = page
+        list.current?.setStatus('error')
       }
-    },
-  }))
+    } finally {
+      if (request.current == ticket) request.current = undefined
+    }
+  }, [id, kind, source])
 
   useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
-  }, [])
+    nextPage.current = 1
+    tracks.current = []
+    list.current?.setList([])
+    void load()
+    return () => { request.current = undefined }
+  }, [load])
 
-
-  const handlePlayList: OnlineListProps['onPlayList'] = (index) => {
-    const listDetailInfo = songlistState.listDetailInfo
-    // console.log(songlistState.listDetailInfo)
-    void handlePlay(listDetailInfo.id, listDetailInfo.source, listDetailInfo.list, index)
+  const play = (index = 0) => {
+    const operation = kind == 'leaderboard' ? playBoard(id, tracks.current, index) : handlePlay(id, source, tracks.current, index)
+    void operation.catch(() => { toast(t('load_failed')) })
   }
-  const handleRefresh: OnlineListProps['onRefresh'] = () => {
-    const page = 1
-    listRef.current?.setStatus('refreshing')
-    getListDetail(songlistState.listDetailInfo.id, songlistState.listDetailInfo.source, page, true).then((listDetail) => {
-      const result = setListDetail(listDetail, songlistState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list)
-      listRef.current?.setStatus(songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listDetailInfo.list.length && page == 1) clearListDetail()
-      listRef.current?.setStatus('error')
-    })
-  }
-  const handleLoadMore: OnlineListProps['onLoadMore'] = () => {
-    listRef.current?.setStatus('loading')
-    const page = songlistState.listDetailInfo.list.length ? songlistState.listDetailInfo.page + 1 : 1
-    getListDetail(songlistState.listDetailInfo.id, songlistState.listDetailInfo.source, page).then((listDetail) => {
-      const result = setListDetail(listDetail, songlistState.listDetailInfo.id, page)
-      if (isUnmountedRef.current) return
-      listRef.current?.setList(result.list, true)
-      listRef.current?.setStatus(songlistState.listDetailInfo.maxPage <= page ? 'end' : 'idle')
-    }).catch(() => {
-      if (songlistState.listDetailInfo.list.length && page == 1) clearListDetail()
-      listRef.current?.setStatus('error')
-    })
+  const name = info.name || (details.name ?? '')
+  const collect = () => {
+    if (!name) return
+    const operation = kind == 'leaderboard' ? collectBoard(id, name, source) : handleCollect(id, source, name)
+    void operation.catch(() => { toast(t('load_failed')) })
   }
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const header = useMemo(() => <Header ref={headerRef} componentId={componentId} />, [])
-
-  return <OnlineList
-    ref={listRef}
-    onPlayList={handlePlayList}
-    onRefresh={handleRefresh}
-    onLoadMore={handleLoadMore}
-    ListHeaderComponent={header}
-    // progressViewOffset={}
-   />
-})
-
+  return <OnlineList ref={list} onPlayList={play} onRefresh={() => { void load(true) }} onLoadMore={() => { void load() }}
+    ListHeaderComponent={<Header componentId={componentId} detailInfo={{
+      name,
+      desc: details.desc?.length ? details.desc : info.desc ?? '',
+      playCount: info.play_count ?? details.play_count ?? '',
+      imgUrl: info.img ?? details.img,
+    }} onPlay={play} onCollect={collect} />} />
+}

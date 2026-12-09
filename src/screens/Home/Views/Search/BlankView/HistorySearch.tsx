@@ -1,136 +1,41 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { TouchableOpacity, View } from 'react-native'
-import { type InitState } from '@/store/hotSearch/state'
-import Button from '@/components/common/Button'
-import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import { useI18n } from '@/lang'
+import { useEffect, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { ChipBar, IconButton, SectionHeader, space } from '@/components/ui'
 import { clearHistoryList, getSearchHistory, removeHistoryWord } from '@/core/search/search'
-import { Icon } from '@/components/common/Icon'
+import { useI18n } from '@/lang'
 
-
-export type List = NonNullable<InitState['sourceList'][keyof InitState['sourceList']]>
-
-const ListItem = ({ keyword, onSearch, onRemove }: {
-  keyword: string
-  onSearch: (keyword: string) => void
-  onRemove: (keyword: string) => void
-}) => {
-  const theme = useTheme()
-  return (
-    <Button
-      style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
-      onPress={() => { onSearch(keyword) }}
-      onLongPress={() => { onRemove(keyword) }}
-    >
-      <Text color={theme['c-font']} size={14} numberOfLines={1}>{keyword}</Text>
-    </Button>
-  )
-}
-
-
-interface HistorySearchProps {
-  onSearch: (keyword: string) => void
-}
-export interface HistorySearchType {
-  show: () => void
-}
-
-export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) => {
-  const [list, setList] = useState<List>([])
-  const isUnmountedRef = useRef(false)
+export default function HistorySearch({ onSearch }: { onSearch: (word: string) => void }) {
+  const [words, setWords] = useState<string[]>([])
   const t = useI18n()
-  const theme = useTheme()
-
   useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
+    let active = true
+    void getSearchHistory().then(list => { if (active) setWords([...list]) })
+    return () => { active = false }
   }, [])
 
-  useImperativeHandle(ref, () => ({
-    show() {
-      void getSearchHistory().then((list) => {
-        if (isUnmountedRef.current) return
-        setList(list)
-      })
-    },
-  }), [])
+  if (!words.length) return null
+  return <View>
+    <View style={styles.header}>
+      <View style={styles.title}><SectionHeader title={t('ui_recent_searches')} /></View>
+      <IconButton icon="eraser" accessibilityLabel={t('ui_clear_recent_searches')} onPress={() => {
+        clearHistoryList()
+        setWords([])
+      }} />
+    </View>
+    <View style={styles.words}>
+      <ChipBar items={words.map(word => ({ id: word, label: word }))} value={null} onChange={word => { if (word) onSearch(word) }}
+        onLongPress={word => {
+          const index = words.indexOf(word)
+          if (index < 0) return
+          removeHistoryWord(index)
+          setWords(words.filter(item => item != word))
+        }} />
+    </View>
+  </View>
+}
 
-  const handleClear = () => {
-    clearHistoryList()
-    setList([])
-  }
-
-  const handleRemove = useCallback((keyword: string) => {
-    setList(list => {
-      list = [...list]
-      const index = list.indexOf(keyword)
-      list.splice(index, 1)
-      removeHistoryWord(index)
-      return list
-    })
-  }, [])
-
-  return (
-    list.length
-      ? (
-          <View>
-            <View style={styles.titleContent}>
-              <Text size={18}>{t('search_history_search')}</Text>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_clear_input')} onPress={handleClear} style={styles.titleBtn}>
-                <Icon name="eraser" color={theme['c-font-label']} size={14} />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.list}>
-              {
-                list.map(keyword => <ListItem keyword={keyword} key={keyword} onSearch={props.onSearch} onRemove={handleRemove} />)
-              }
-            </View>
-          </View>
-        )
-      : null
-  )
-})
-
-
-const styles = createStyle({
-  titleContent: {
-    paddingTop: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    // paddingLeft: 15,
-    // paddingBottom: 10,
-  },
-  titleBtn: {
-    marginLeft: 10,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: {
-    // paddingLeft: 15,
-    // paddingRight: 15,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // paddingBottom: 15,
-  },
-  button: {
-    textAlign: 'center',
-    paddingLeft: 14,
-    paddingRight: 14,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderRadius: 20,
-    minHeight: 40,
-    justifyContent: 'center',
-    maxWidth: '100%',
-    marginRight: 10,
-    marginTop: 8,
-  },
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
+  title: { flex: 1 },
+  words: { paddingLeft: space.gutter, marginBottom: space.small },
 })

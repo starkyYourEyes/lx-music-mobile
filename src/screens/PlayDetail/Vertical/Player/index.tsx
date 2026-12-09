@@ -5,11 +5,9 @@ import Text from '@/components/ui/Text'
 import PlayQueueModal from '@/components/player/PlayQueueModal'
 import { LIST_IDS, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
-import { builtinSources } from '@/core/music/builtinSources'
 import { collectMusic, uncollectMusic } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
-import { useUserApiList } from '@/store/userApi/hook'
 import settingState from '@/store/setting/state'
 import { shareMusic } from '@/utils/tools'
 import TimeoutExitBtn from '../components/TimeoutExitBtn'
@@ -42,18 +40,14 @@ function Favorite({ songId }: { songId: string }) {
 interface Props {
   info: LX.Player.MusicInfo
   song: LX.Music.MusicInfo | null
+  sourceName: string
   visible: boolean
 }
 
-export default function Player({ info, song, visible }: Props) {
+export default function Player({ info, song, sourceName, visible }: Props) {
   const t = useI18n()
   const theme = useTheme()
-  const scripts = useUserApiList()
   const [queue, setQueue] = useState(false)
-  const source = scripts.find(item => item.id == info.sourceId) ?? builtinSources.find(item => item.id == info.sourceId)
-  let sourceName = source?.name ?? info.sourceId
-  if (!sourceName && song?.source == 'local') sourceName = t('player_local')
-  if (!sourceName && song?.source == 'webdav') sourceName = 'WebDAV'
 
   return <View nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_player}>
     <View style={styles.row}>

@@ -40,6 +40,55 @@ test('now playing reports the resolved audio source for streams and cache hits',
   cached.dispose()
 })
 
+test('cached playback reports the cache as its source', async(t) => {
+  const f = fixture({ findCachedAudio: async song => song.id == 'A'
+    ? { key: 'kw_A_320k_user_api_saved', quality: '320k' }
+    : null })
+  t.after(f.dispose)
+  await f.player.playMusicInfo(f.songs[0])
+  await settle()
+  assert.equal(f.state.musicInfo.fromCache, true)
+
+  const { getPlaybackSourceName } = load('src/screens/PlayDetail/Vertical/playbackSource.ts', {
+    '@/core/music/builtinSources': require('../../../src/core/music/builtinSources'),
+  })
+  const installed = [{ id: 'user_api_saved', name: 'Saved source' }]
+  for (const [locale, cache] of [['zh-cn', '缓存'], ['zh-tw', '快取'], ['en-us', 'Cache']]) {
+    const messages = require(`../../../src/lang/${locale}.json`)
+    const translate = key => messages[key]
+    assert.equal(getPlaybackSourceName(f.state.musicInfo, 'kw', installed, translate), `${cache} · Saved source`)
+    assert.equal(getPlaybackSourceName(f.state.musicInfo, 'kw', [], translate), cache)
+  }
+
+  f.resolver(async() => ({ url: 'https://test/B', cacheKey: 'kw_B_320k_user_api_saved', sourceId: 'user_api_saved', quality: '320k' }))
+  await f.player.playMusicInfo(f.songs[1])
+  await settle()
+  assert.equal(getPlaybackSourceName(f.state.musicInfo, 'kw', installed, key => key), 'Saved source')
+})
+
+test('the song information card uses the cache label in its source field', () => {
+  const token = load('src/components/ui/tokens.ts')
+  const sourceFields = []
+  const Vertical = load('src/screens/PlayDetail/Vertical/index.tsx', {
+    react: { useEffect() {}, useCallback: fn => fn, useState: val => [val, () => {}] },
+    'react-native': { AppState: {}, ScrollView: 'Scroll', TouchableOpacity: 'Button', View: 'View', StyleSheet: { create: val => val } },
+    '@/components/common/Icon': { Icon: 'Icon' }, '@/components/ui': { ...token, GradientView: 'Gradient' }, '@/components/ui/Text': 'Text',
+    '@/core/player/helpers': {}, '@/lang': { useI18n: () => (key, values) => {
+      if (key == 'player_platform') sourceFields.push(values.name)
+      return key
+    } },
+    '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {} }, '@/plugins/lyric': {},
+    '@/store/common/hook': { useSourceNames: () => ({}), useStatusbarHeight: () => 0 },
+    '@/store/player/hook': { usePlayerMusicInfo: () => ({ fromCache: true }), usePlayMusicInfo: () => ({ musicInfo: null }) },
+    '@/store/theme/hook': { useTheme: () => ({}) }, '@/store/userApi/hook': { useUserApiList: () => [] },
+    '@/utils/nativeModules/utils': {}, '@/utils/useCoverColor': { useCoverColor: () => '#222' },
+    './components/Header': 'Header', './Lyric': 'Lyrics', './Pic': 'Cover', './Player': 'Player',
+    './playbackSource': { getPlaybackSourceName: () => 'Cache · Saved source' },
+  }).default
+  Vertical({ componentId: 'player' })
+  assert.deepEqual(sourceFields, ['Cache · Saved source'])
+})
+
 test('seeking and changing lyric language keep the highlighted line at the paused position', async() => {
   const calls = []
   const state = { isPlay: false, musicInfo: { id: 'song', lrc: 'lyric' }, progress: { nowPlayTime: 45 } }

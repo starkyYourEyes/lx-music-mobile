@@ -2,6 +2,7 @@ import { useMemo, useRef, useImperativeHandle, forwardRef, useState } from 'reac
 import { useI18n } from '@/lang'
 import Menu, { type MenuType, type Position } from '@/components/common/Menu'
 import { hasDislike } from '@/core/dislikeList'
+import { ActionSheet, buildMusicActionItems } from '@/components/ui/ActionSheet'
 
 export interface SelectInfo {
   musicInfo: LX.Music.MusicInfoOnline
@@ -20,7 +21,7 @@ export interface ListMenuProps {
   onDislikeMusic: (selectInfo: SelectInfo) => void
 }
 export interface ListMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
+  show: (selectInfo: SelectInfo, position?: Position, startSelection?: () => void) => void
 }
 
 export type {
@@ -35,9 +36,24 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
   const [isDislikeMusic, setDislikeMusic] = useState(false)
 
   useImperativeHandle(ref, () => ({
-    show(selectInfo, position) {
+    show(selectInfo, position, startSelection) {
+      const { musicInfo } = selectInfo
+      const disliked = hasDislike(musicInfo)
+      if (!position) {
+        const items = buildMusicActionItems({ inMyList: false, isLocal: false, canComment: false, canDislike: !disliked, listEditable: false })
+        if (startSelection) items.push({ id: 'selectTracks', icon: 'checkbox-marked', label: 'ui_select_tracks', translateLabel: true })
+        void ActionSheet.show({
+          header: { cover: musicInfo.meta.picUrl ?? undefined, title: musicInfo.name, subtitle: musicInfo.singer },
+          items,
+          onSelect: id => {
+            if (id == 'selectTracks') startSelection?.()
+            else handleAction(id, selectInfo)
+          },
+        })
+        return
+      }
       selectInfoRef.current = selectInfo
-      setDislikeMusic(hasDislike(selectInfo.musicInfo))
+      setDislikeMusic(disliked)
       if (visible) menuRef.current?.show(position)
       else {
         setVisible(true)
@@ -60,8 +76,7 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
     ] as const
   }, [t, isDislikeMusic])
 
-  const handleMenuPress = ({ action }: typeof menus[number]) => {
-    const selectInfo = selectInfoRef.current
+  const handleAction = (action: string, selectInfo: SelectInfo) => {
     switch (action) {
       case 'play':
         props.onPlay(selectInfo)
@@ -89,7 +104,7 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
 
   return (
     visible
-      ? <Menu ref={menuRef} menus={menus} onPress={handleMenuPress} />
+      ? <Menu ref={menuRef} menus={menus} onPress={({ action }) => { handleAction(action, selectInfoRef.current) }} />
       : null
   )
 })

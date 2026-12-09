@@ -6,7 +6,7 @@ import music from '@/utils/musicSdk'
 import { type ListInfo } from '@/store/songlist/state'
 export type { ListInfoItem } from '@/store/songlist/state'
 
-export type SearchListInfo = Omit<ListInfo, 'source' | 'maxPage'>
+export type SearchListInfo = Omit<ListInfo, 'source'>
 
 
 interface ListInfos extends Partial<Record<LX.OnlineSource, SearchListInfo>> {
@@ -30,6 +30,7 @@ const state: InitState = {
   listInfos: {
     all: {
       page: 1,
+      maxPage: 0,
       limit: 15,
       total: 0,
       list: [],
@@ -47,6 +48,7 @@ for (const source of music.sources) {
   state.sources.push(source.id as LX.OnlineSource)
   state.listInfos[source.id as LX.OnlineSource] = {
     page: 1,
+    maxPage: 0,
     limit: 18,
     total: 0,
     list: [],

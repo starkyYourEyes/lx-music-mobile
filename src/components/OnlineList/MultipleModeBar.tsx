@@ -1,8 +1,10 @@
 import { useState, useRef, useCallback, useMemo, forwardRef, useImperativeHandle } from 'react'
-import { Animated, View, TouchableOpacity } from 'react-native'
+import { Animated, View, TouchableOpacity, StyleSheet } from 'react-native'
 
 import Text from '@/components/common/Text'
 import Button from '@/components/common/Button'
+import UiText from '@/components/ui/Text'
+import { font, size, space } from '@/components/ui/tokens'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import { BorderWidths } from '@/theme'
@@ -13,6 +15,7 @@ export type SelectMode = 'single' | 'range'
 export const MULTI_SELECT_BAR_HEIGHT = scaleSizeH(40)
 
 export interface MultipleModeBarProps {
+  searchResults?: boolean
   onSwitchMode: (mode: SelectMode) => void
   onSelectAll: (isAll: boolean) => void
   onExitSelectMode: () => void
@@ -24,7 +27,7 @@ export interface MultipleModeBarType {
   exitSelectMode: () => void
 }
 
-export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelectAll, onSwitchMode, onExitSelectMode }, ref) => {
+export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelectAll, onSwitchMode, onExitSelectMode, searchResults }, ref) => {
   // const isGetDetailFailedRef = useRef(false)
   const [visible, setVisible] = useState(false)
   const [animatePlayed, setAnimatPlayed] = useState(true)
@@ -95,15 +98,14 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelect
 
 
   const animaStyle = useMemo(() => ({
-    ...styles.container,
-    height: MULTI_SELECT_BAR_HEIGHT,
+    ...(searchResults ? { ...searchStyles.bar, backgroundColor: theme['c-surface-1'] } : { ...styles.container, height: MULTI_SELECT_BAR_HEIGHT }),
     // backgroundColor: theme['c-content-background'],
     borderBottomColor: theme['c-border-background'],
     opacity: animFade, // Bind opacity to animated value
     transform: [
       { translateY: animTranslateY },
     ],
-  }), [animFade, animTranslateY, theme])
+  }), [animFade, animTranslateY, searchResults, theme])
 
   const handleSelectAll = useCallback(() => {
     const selectAll = !isSelectAll
@@ -112,27 +114,38 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelect
   }, [isSelectAll, onSelectAll])
 
   const component = useMemo(() => {
+    const button = searchResults ? searchStyles.button : styles.btn
+    const label = (text: string) => searchResults
+      ? <UiText style={searchStyles.label} size={font.secondary} color={theme['c-text']}>{text}</UiText>
+      : <Text color={theme['c-button-font']}>{text}</Text>
     return (
       <Animated.View style={animaStyle}>
-        <View style={styles.switchBtn}>
-          <Button onPress={() => { onSwitchMode('single') }} style={{ ...styles.btn, backgroundColor: selectMode == 'single' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('list_select_single')}</Text>
+        <View style={searchResults ? searchStyles.modes : styles.switchBtn}>
+          <Button accessibilityState={{ selected: selectMode == 'single' }} onPress={() => { onSwitchMode('single') }} style={[button, { backgroundColor: selectMode == 'single' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }]}>
+            {label(global.i18n.t('list_select_single'))}
           </Button>
-          <Button onPress={() => { onSwitchMode('range') }} style={{ ...styles.btn, backgroundColor: selectMode == 'range' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }}>
-            <Text color={theme['c-button-font']}>{global.i18n.t('list_select_range')}</Text>
+          <Button accessibilityState={{ selected: selectMode == 'range' }} onPress={() => { onSwitchMode('range') }} style={[button, { backgroundColor: selectMode == 'range' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }]}>
+            {label(global.i18n.t('list_select_range'))}
           </Button>
         </View>
-        <TouchableOpacity onPress={handleSelectAll} style={styles.btn}>
-          <Text color={theme['c-button-font']}>{global.i18n.t(isSelectAll ? 'list_select_unall' : 'list_select_all')}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={handleSelectAll} style={button}>
+          {label(global.i18n.t(isSelectAll ? 'list_select_unall' : 'list_select_all'))}
         </TouchableOpacity>
-        <TouchableOpacity onPress={onExitSelectMode} style={styles.btn}>
-          <Text color={theme['c-button-font']}>{global.i18n.t('list_select_cancel')}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={onExitSelectMode} style={button}>
+          {label(global.i18n.t('list_select_cancel'))}
         </TouchableOpacity>
       </Animated.View>
     )
-  }, [animaStyle, selectMode, theme, handleSelectAll, isSelectAll, onExitSelectMode, onSwitchMode])
+  }, [animaStyle, selectMode, theme, handleSelectAll, isSelectAll, onExitSelectMode, onSwitchMode, searchResults])
 
   return !visible && animatePlayed ? null : component
+})
+
+const searchStyles = StyleSheet.create({
+  bar: { flexDirection: 'row', flexShrink: 0, borderBottomWidth: StyleSheet.hairlineWidth },
+  modes: { flex: 2, flexDirection: 'row' },
+  button: { flex: 1, minWidth: size.touch, minHeight: size.touch, paddingHorizontal: space.tiny, paddingVertical: space.tiny, alignItems: 'center', justifyContent: 'center' },
+  label: { textAlign: 'center' },
 })
 
 const styles = createStyle({

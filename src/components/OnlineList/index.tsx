@@ -1,7 +1,7 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react'
 import { View } from 'react-native'
 // import LoadingMask, { LoadingMaskType } from '@/components/common/LoadingMask'
-import List, { type ListProps, type ListType, type Status, type RowInfoType } from './List'
+import List, { SearchResultsList, type ListProps, type ListType, type Status, type RowInfoType } from './List'
 import ListMenu, { type ListMenuType, type Position, type SelectInfo } from './ListMenu'
 import ListMusicMultiAdd, { type MusicMultiAddModalType as ListAddMultiType } from '@/components/MusicMultiAddModal'
 import ListMusicAdd, { type MusicAddModalType as ListMusicAddType } from '@/components/MusicAddModal'
@@ -17,6 +17,7 @@ export interface OnlineListProps {
   ListHeaderComponent?: ListProps['ListHeaderComponent']
   checkHomePagerIdle?: boolean
   rowType?: RowInfoType
+  searchResults?: boolean
 }
 export interface OnlineListType {
   setList: (list: LX.Music.MusicInfoOnline[], isAppend?: boolean, showSource?: boolean) => void
@@ -31,6 +32,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
   ListHeaderComponent,
   checkHomePagerIdle = false,
   rowType,
+  searchResults,
 }, ref) => {
   const listRef = useRef<ListType>(null)
   const multipleModeBarRef = useRef<MultipleModeBarType>(null)
@@ -62,13 +64,13 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
     listRef.current?.setIsMultiSelectMode(false)
   }
 
-  const showMenu = (musicInfo: LX.Music.MusicInfoOnline, index: number, position: Position) => {
+  const showMenu = (musicInfo: LX.Music.MusicInfoOnline, index: number, position?: Position, startSelection?: () => void) => {
     listMenuRef.current?.show({
       musicInfo,
       index,
       single: false,
       selectedList: listRef.current!.getSelectedList(),
-    }, position)
+    }, position, startSelection)
   }
   const handleAddMusic = (info: SelectInfo) => {
     if (info.selectedList.length) {
@@ -78,10 +80,11 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
     }
   }
 
+  const MusicList = searchResults ? SearchResultsList : List
   return (
     <View style={styles.container}>
       <View style={{ flex: 1 }}>
-        <List
+        <MusicList
           ref={listRef}
           onShowMenu={showMenu}
           onMuiltSelectMode={hancelMultiSelect}
@@ -96,6 +99,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
         />
         <MultipleModeBar
           ref={multipleModeBarRef}
+          searchResults={searchResults}
           onSwitchMode={hancelSwitchSelectMode}
           onSelectAll={isAll => listRef.current?.selectAll(isAll)}
           onExitSelectMode={hancelExitSelect}

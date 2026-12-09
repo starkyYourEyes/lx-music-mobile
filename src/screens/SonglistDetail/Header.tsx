@@ -1,4 +1,4 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { BorderWidths } from '@/theme'
 import ButtonBar from './ActionBar'
@@ -59,11 +59,11 @@ const Pic = ({ componentId, playCount, imgUrl }: {
 
 export interface HeaderProps {
   componentId: string
+  detailInfo: DetailInfo
+  onPlay: () => void
+  onCollect: () => void
 }
 
-export interface HeaderType {
-  setInfo: (info: DetailInfo) => void
-}
 export interface DetailInfo {
   name: string
   desc: string
@@ -71,18 +71,9 @@ export interface DetailInfo {
   imgUrl?: string
 }
 
-export default forwardRef<HeaderType, HeaderProps>(({ componentId }: { componentId: string }, ref) => {
+export default function Header({ componentId, detailInfo, onPlay, onCollect }: HeaderProps) {
   const statusBarHeight = useStatusbarHeight()
   const theme = useTheme()
-  const info = useListInfo()
-  const [detailInfo, setDetailInfo] = useState<DetailInfo>({ name: '', desc: '', playCount: '', imgUrl: info.img })
-
-  useImperativeHandle(ref, () => ({
-    setInfo(info) {
-      setDetailInfo(info)
-    },
-  }), [])
-
   return (
     <View style={{ ...styles.container, paddingTop: statusBarHeight, borderBottomColor: theme['c-border-background'] }}>
       <View style={{ flexDirection: 'row', flexGrow: 0, flexShrink: 0, padding: 10 }}>
@@ -94,7 +85,7 @@ export default forwardRef<HeaderType, HeaderProps>(({ componentId }: { component
           </View>
         </View>
       </View>
-      <ButtonBar />
+      <ButtonBar componentId={componentId} onPlay={onPlay} onCollect={onCollect} />
       {/* <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flexGrow: 0, flexShrink: 1, paddingTop: 5, paddingRight: 5 }}>
               <Text style={{ fontSize: 12, color: AppColors.normal20 }} numberOfLines={ 1 }>{playCount || '-'}</Text>
@@ -103,7 +94,7 @@ export default forwardRef<HeaderType, HeaderProps>(({ componentId }: { component
       </View> */}
     </View>
   )
-})
+}
 
 const styles = createStyle({
   container: {

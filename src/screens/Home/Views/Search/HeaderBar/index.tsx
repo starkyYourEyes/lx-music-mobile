@@ -1,87 +1,60 @@
-import { useRef, forwardRef, useImperativeHandle } from 'react'
-import { View } from 'react-native'
-
-// import music from '@/utils/musicSdk'
+import { forwardRef } from 'react'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
-// import InsetShadow from 'react-native-inset-shadow'
-import SourceSelector, {
-  type SourceSelectorType as _SourceSelectorType,
-  type SourceSelectorProps as _SourceSelectorProps,
-} from '@/components/SourceSelector'
-import SearchInput, { type SearchInputType, type SearchInputProps } from './SearchInput'
-import { createStyle } from '@/utils/tools'
+import type { InputType } from '@/components/common/Input'
+import { useSourceListI18n } from '@/components/SourceSelector'
+import { ActionSheet, font, radius, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { useI18n } from '@/lang'
+import type { Source } from '@/store/search/music/state'
+import type { SearchType } from '@/store/search/state'
 import { useTheme } from '@/store/theme/hook'
-import { type Source as MusicSource } from '@/store/search/music/state'
-import { type Source as SonglistSource } from '@/store/search/songlist/state'
+import SearchTypeSelector from '../SearchTypeSelector'
+import SearchInput, { type SearchInputProps } from './SearchInput'
 
-type Sources = Readonly<Array<MusicSource | SonglistSource>>
-type SourceSelectorProps = _SourceSelectorProps<Sources>
-type SourceSelectorType = _SourceSelectorType<Sources>
-
-export interface HeaderBarProps {
-  onSourceChange: SourceSelectorProps['onSourceChange']
-  onTipSearch: SearchInputProps['onChangeText']
-  onSearch: SearchInputProps['onSubmit']
-  onHideTipList: SearchInputProps['onBlur']
-  onShowTipList: SearchInputProps['onTouchStart']
+interface Props extends SearchInputProps {
+  filters?: { source: Source, type: SearchType }
+  sources: Source[]
+  onFiltersChange: (type: SearchType, source: Source) => void
 }
 
-export interface HeaderBarType {
-  setSourceList: SourceSelectorType['setSourceList']
-  setText: SearchInputType['setText']
-  blur: SearchInputType['blur']
-}
-
-
-export default forwardRef<HeaderBarType, HeaderBarProps>(({ onSourceChange, onTipSearch, onSearch, onHideTipList, onShowTipList }, ref) => {
-  const sourceSelectorRef = useRef<SourceSelectorType>(null)
-  const searchInputRef = useRef<SearchInputType>(null)
+export default forwardRef<InputType, Props>(({ filters, sources, onFiltersChange, ...inputProps }, ref) => {
   const theme = useTheme()
-
-  useImperativeHandle(ref, () => ({
-    setSourceList(list, source) {
-      sourceSelectorRef.current?.setSourceList(list, source)
-    },
-    setText(text) {
-      searchInputRef.current?.setText(text)
-    },
-    blur() {
-      searchInputRef.current?.blur()
-    },
-  }), [])
-
-
-  return (
-    <View style={{ ...styles.searchBar, backgroundColor: theme['c-primary-background'] }}>
-      <View style={styles.selector}>
-        <SourceSelector ref={sourceSelectorRef} onSourceChange={onSourceChange} center />
-      </View>
-      <Icon name="search-2" size={18} color={theme['c-font-label']} />
-      <SearchInput
-        ref={searchInputRef}
-        onChangeText={onTipSearch}
-        onSubmit={onSearch}
-        onBlur={onHideTipList}
-        onTouchStart={onShowTipList}
-      />
+  const t = useI18n()
+  const platforms = useSourceListI18n(sources)
+  const label = platforms.find(item => item.action == filters?.source)?.label
+  const choosePlatform = () => {
+    if (!filters) return
+    void ActionSheet.show({
+      header: { title: t('ui_choose_platform') },
+      items: platforms.map(({ action, label }) => ({ id: action, label, icon: 'album', disabled: action == filters.source })),
+      onSelect: id => {
+        const platform = platforms.find(item => item.action == id)
+        if (platform) onFiltersChange(filters.type, platform.action)
+      },
+    })
+  }
+  return <View style={styles.header}>
+    <View style={[styles.field, { backgroundColor: theme['c-surface-2'] }]}>
+      <Icon name="search-2" rawSize={size.iconLarge} color={theme['c-text']} />
+      <SearchInput ref={ref} {...inputProps} />
     </View>
-  )
+    {filters && <View style={styles.filters}>
+      <View style={styles.types}><SearchTypeSelector type={filters.type} onChange={type => { onFiltersChange(type, filters.source) }} /></View>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_choose_platform') + ' · ' + label}
+        onPress={choosePlatform} style={[styles.platform, { borderColor: theme['c-divider'] }]}>
+        <Text numberOfLines={1} size={font.secondary} style={styles.platformName}>{label}</Text>
+        <Icon name="chevron-right" style={{ transform: [{ rotate: '90deg' }] }} rawSize={size.iconSmall} color={theme['c-text-sub']} />
+      </TouchableOpacity>
+    </View>}
+  </View>
 })
 
-const styles = createStyle({
-  searchBar: {
-    flexDirection: 'row',
-    height: 52,
-    flexShrink: 0,
-    alignItems: 'center',
-    zIndex: 2,
-    paddingRight: 4,
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 12,
-    borderRadius: 16,
-  },
-  selector: {
-    // width: 86,
-  },
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: space.gutter, paddingVertical: space.small, gap: space.small },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: size.action, borderRadius: radius.card, paddingLeft: space.gutter },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: space.small },
+  types: { flex: 1, minWidth: 0 },
+  platform: { maxWidth: '40%', minHeight: size.touch, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.medium, flexDirection: 'row', gap: space.tiny, alignItems: 'center' },
+  platformName: { flexShrink: 1 },
 })

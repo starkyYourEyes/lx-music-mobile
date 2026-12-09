@@ -32,21 +32,20 @@ const handleSortList = (list: LX.Music.MusicInfoOnline[], keyword: string) => {
 
 
 const setLists = (results: SearchResult[], page: number, text: string): LX.Music.MusicInfoOnline[] => {
-  let pages = []
   let totals = []
   let limit = 0
   let list = [] as LX.Music.MusicInfoOnline[]
+  if (page == 1) state.maxPages = {}
   for (const source of results) {
     state.maxPages[source.source] = source.allPage
     limit = Math.max(source.limit, limit)
     if (source.allPage < page) continue
     arrPush(list, source.list)
-    pages.push(source.allPage)
     totals.push(source.total)
   }
   list = handleSortList(list.map(s => toNewMusicInfo(s) as LX.Music.MusicInfoOnline), text)
   let listInfo = state.listInfos.all
-  listInfo.maxPage = Math.max(0, ...pages)
+  listInfo.maxPage = Math.max(0, ...Object.values(state.maxPages))
   const total = Math.max(0, ...totals)
   if (page == 1 || (total && list.length)) listInfo.total = total
   else listInfo.total = limit * page
@@ -81,6 +80,7 @@ export default {
     state.searchText = searchText
   },
   setListInfo(result: SearchResult | SearchResult[], page: number, text: string) {
+    state.searchText = text
     if (Array.isArray(result)) {
       return setLists(result, page, text)
     } else {
@@ -90,6 +90,7 @@ export default {
   clearListInfo(sourceId: Source) {
     let listInfo = state.listInfos[sourceId]!
     listInfo.list = []
+    listInfo.key = null
     listInfo.page = 0
     listInfo.maxPage = 0
     listInfo.total = 0

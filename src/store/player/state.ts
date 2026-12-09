@@ -52,6 +52,7 @@ const state: InitState = {
   musicInfo: {
     quality: null,
     sourceId: null,
+    fromCache: false,
     qualityVerified: false,
     id: null,
     pic: null,

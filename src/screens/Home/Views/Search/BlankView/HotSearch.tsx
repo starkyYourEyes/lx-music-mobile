@@ -1,102 +1,26 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { type Source, type InitState } from '@/store/hotSearch/state'
-import Button from '@/components/common/Button'
+import { ChipBar, SectionHeader, space } from '@/components/ui'
 import { getList } from '@/core/hotSearch'
-import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
+import type { Source } from '@/store/hotSearch/state'
 
-
-interface ListProps {
-  onSearch: (keyword: string) => void
-}
-export interface HotSearchType {
-  show: (source: Source) => void
-}
-
-
-export type List = NonNullable<InitState['sourceList'][keyof InitState['sourceList']]>
-
-const ListItem = ({ keyword, onSearch }: {
-  keyword: string
-  onSearch: (keyword: string) => void
-}) => {
-  const theme = useTheme()
-  return (
-    <Button style={{ ...styles.button, backgroundColor: theme['c-button-background'] }} onPress={() => { onSearch(keyword) }}>
-      <Text color={theme['c-font']} size={14} numberOfLines={1}>{keyword}</Text>
-    </Button>
-  )
-}
-
-export default forwardRef<HotSearchType, ListProps>((props, ref) => {
-  // const [listType, setListType] = useState<SearchState['searchType']>('music')
-  // const listRef = useRef<MusicListType>(null)
-  const [list, setList] = useState<List>([])
+export default function HotSearch({ source, onSearch }: { source: Source, onSearch: (word: string) => void }) {
+  const [words, setWords] = useState<string[]>([])
   const t = useI18n()
-  // const theme = useTheme()
-
-  const isUnmountedRef = useRef(false)
   useEffect(() => {
-    isUnmountedRef.current = false
-    return () => {
-      isUnmountedRef.current = true
-    }
-  }, [])
+    let active = true
+    void getList(source).then(list => {
+      if (active) setWords([...new Set(list)])
+    }).catch(() => {})
+    return () => { active = false }
+  }, [source])
 
-  useImperativeHandle(ref, () => ({
-    show(source) {
-      void getList(source).then((list) => {
-        if (isUnmountedRef.current) return
-        setList(list)
-      })
-    },
-  }), [])
-
-  return (
-    list.length
-      ? (
-          <View>
-            <Text style={styles.title} size={18}>{t('search_hot_search')}</Text>
-            <View style={styles.list}>
-              {
-                list.map(keyword => <ListItem keyword={keyword} key={keyword} onSearch={props.onSearch} />)
-              }
-            </View>
-          </View>
-        )
-      : null
-  )
-})
-
-
-const styles = createStyle({
-  title: {
-    // paddingLeft: 15,
-    paddingTop: 20,
-    fontWeight: '700',
-    // paddingBottom: 10,
-  },
-  list: {
-    // paddingLeft: 15,
-    // paddingRight: 15,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // paddingBottom: 15,
-  },
-  button: {
-    textAlign: 'center',
-    paddingLeft: 14,
-    paddingRight: 14,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderRadius: 20,
-    minHeight: 40,
-    justifyContent: 'center',
-    maxWidth: '100%',
-    marginRight: 10,
-    marginTop: 8,
-  },
-})
+  if (!words.length) return null
+  return <View>
+    <SectionHeader title={t('search_hot_search')} />
+    <View style={{ paddingLeft: space.gutter, marginBottom: space.small }}>
+      <ChipBar value={null} items={words.map(word => ({ id: word, label: word }))} onChange={word => { if (word) onSearch(word) }} />
+    </View>
+  </View>
+}

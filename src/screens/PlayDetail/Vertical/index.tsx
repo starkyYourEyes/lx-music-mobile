@@ -10,12 +10,14 @@ import { useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { useSourceNames, useStatusbarHeight } from '@/store/common/hook'
 import { usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
+import { useUserApiList } from '@/store/userApi/hook'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { useCoverColor } from '@/utils/useCoverColor'
 import Header from './components/Header'
 import Lyric from './Lyric'
 import Pic from './Pic'
 import Player from './Player'
+import { getPlaybackSourceName } from './playbackSource'
 
 function LyricCard({ color, visible, onPress }: { color: string, visible: boolean, onPress: () => void }) {
   const t = useI18n()
@@ -40,6 +42,8 @@ export default function Vertical({ componentId }: { componentId: string }) {
   const info = usePlayerMusicInfo()
   const { musicInfo } = usePlayMusicInfo()
   const song = musicInfo && getTargetMusicInfo(musicInfo)
+  const scripts = useUserApiList()
+  const sourceName = getPlaybackSourceName(info, song?.source, scripts, t)
   const names = useSourceNames()
   const platform = song?.source == 'webdav' ? 'WebDAV' : song?.source == 'local' ? t('player_local') : song && names[song.source]
   const statusHeight = useStatusbarHeight()
@@ -66,7 +70,7 @@ export default function Vertical({ componentId }: { componentId: string }) {
     <Header componentId={componentId} />
     <ScrollView contentContainerStyle={styles.content}>
       <Pic uri={info.pic} />
-      <Player info={info} song={song} visible={visible && !lyricsOpen} />
+      <Player info={info} song={song} sourceName={sourceName} visible={visible && !lyricsOpen} />
       <LyricCard color={color} visible={visible && !lyricsOpen} onPress={() => { setLyricsOpen(true) }} />
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_song_comments')} disabled={!song}
         style={[styles.card, styles.cardHeader, { backgroundColor: theme['c-surface-1'] }]} onPress={() => { navigations.pushCommentScreen(componentId) }}>
@@ -76,7 +80,7 @@ export default function Vertical({ componentId }: { componentId: string }) {
       <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
         <Text size={font.sectionTitle} style={styles.bold}>{t('player_song_info')}</Text>
         <Text size={font.secondary} numberOfLines={2}>{t('player_album', { name: info.album || '—' })}</Text>
-        <Text size={font.secondary} numberOfLines={1}>{t('player_platform', { name: platform ?? '—' })}</Text>
+        <Text size={font.secondary} numberOfLines={1}>{t('player_platform', { name: info.fromCache ? sourceName : platform ?? '—' })}</Text>
       </View>
     </ScrollView>
     {lyricsOpen && <Modal visible animationType="none" statusBarTranslucent onRequestClose={closeLyrics}>

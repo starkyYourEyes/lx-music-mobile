@@ -31,6 +31,7 @@ interface Runtime {
   usedAt: number
 }
 const pool = new Map<string, Runtime>()
+const shownUpdateAlerts = new Set<string>()
 let creationTail: Promise<unknown> = Promise.resolve()
 let initialized = false
 let sequence = 0
@@ -112,9 +113,13 @@ export const initSourceRuntime = () => {
     } else if (event.action == 'showUpdateAlert') {
       const source = state.list.find(item => item.id == runtime.sourceId)
       if (!source?.allowShowUpdateAlert || typeof event.data?.log != 'string') return
+      if (runtime.fingerprint != sourceFingerprint(source)) return
       const message = `${source.name}\n${event.data.log.slice(0, 1024)}`
       const url = event.data.updateUrl
+      const alertKey = JSON.stringify([source.id, source.version, event.data.log, typeof url == 'string' ? url : null])
       void import('@/utils/tools').then(async({ confirmDialog, tipDialog, openUrl }) => {
+        if (shownUpdateAlerts.has(alertKey)) return
+        shownUpdateAlerts.add(alertKey)
         if (typeof url == 'string' && url.length <= 1024 && /^https?:\/\//i.test(url)) {
           if (await confirmDialog({ message, confirmButtonText: global.i18n.t('user_api_update_alert_open_url'), cancelButtonText: global.i18n.t('close') })) await openUrl(url)
         } else await tipDialog({ message, btnText: global.i18n.t('ok') })

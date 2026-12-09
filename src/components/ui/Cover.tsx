@@ -7,16 +7,16 @@ import { radius, size as sizes } from './tokens'
 
 export const CoverVisible = createContext(true)
 
-export const Cover = memo(({ uri, size, round }: { uri?: string, size: number, round?: boolean }) => {
+export const Cover = memo(({ uri, size, round, nativeID }: { uri?: string, size: number, round?: boolean, nativeID?: string }) => {
   const theme = useTheme()
   const visible = useContext(CoverVisible)
   const [failedUri, setFailedUri] = useState<string>()
   const dimensions = { width: size, height: size, borderRadius: round ? size / 2 : radius.cover, backgroundColor: theme['c-surface-2'] }
   if (visible && uri && uri !== failedUri) {
     const source = { uri: uri.startsWith('/') ? 'file://' + uri : uri, headers: defaultHeaders, cache: 'force-cache' } as const
-    return <Image accessible={false} resizeMode="cover" style={dimensions} source={source} onError={() => { setFailedUri(uri) }} />
+    return <Image nativeID={nativeID} accessible={false} resizeMode="cover" style={dimensions} source={source} onError={() => { setFailedUri(uri) }} />
   }
-  return <View style={{ ...dimensions, alignItems: 'center', justifyContent: 'center' }}>
+  return <View nativeID={nativeID} style={{ ...dimensions, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name="album" rawSize={Math.min(size / 2, sizes.iconLarge)} color={theme['c-text-sub']} />
   </View>
 })

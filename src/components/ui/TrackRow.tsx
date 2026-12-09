@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Text from './Text'
 import { Icon } from '@/components/common/Icon'
@@ -11,26 +11,31 @@ import { font, radius, size, space } from './tokens'
 interface Props {
   index?: number
   cover?: string
+  artwork?: ReactNode
   title: string
   subtitle: string
   badges?: string[]
+  duration?: string
+  selected?: boolean
   active: boolean
   playing: boolean
   onPress: () => void
+  onLongPress?: () => void
   onMore: () => void
 }
 
-export const TrackRow = memo(({ index, cover, title, subtitle, badges, active, playing, onPress, onMore }: Props) => {
+export const TrackRow = memo(({ index, cover, artwork, title, subtitle, badges, duration, active, playing, selected, onPress, onLongPress, onMore }: Props) => {
   const theme = useTheme()
   const t = useI18n()
-  const leading = !cover && index != null
+  const leading = artwork ?? (!cover && index != null
     ? <Text numberOfLines={1} style={styles.index} size={font.secondary} color={theme['c-text-sub']}>{index + 1}</Text>
-    : <Cover uri={cover} size={size.cover} />
+    : <Cover uri={cover} size={size.cover} />)
   const isPlaying = active && playing
   return (
-    <MediaRow leading={leading} label={[title, subtitle, isPlaying && t('phase1_queue_current')].filter(Boolean).join(' · ')}
-      onPress={onPress} onLongPress={onMore} onMore={onMore} moreLabel={t('ui_song_more') + ' · ' + title}>
+    <MediaRow leading={leading} label={[title, subtitle, duration, isPlaying && t('phase1_queue_current')].filter(Boolean).join(' · ')}
+      selected={selected} onPress={onPress} onLongPress={onLongPress ?? onMore} onMore={onMore} moreLabel={t('ui_song_more') + ' · ' + title}>
       <View style={styles.line}>
+        {selected != null && <Icon name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={size.iconSmall} color={theme[selected ? 'c-accent' : 'c-text-sub']} />}
         {isPlaying && <Icon name="volume-higt" rawSize={size.iconSmall} color={theme['c-accent']} />}
         <Text style={styles.text} numberOfLines={1} size={font.title} color={theme[active ? 'c-accent' : 'c-text']}>{title}</Text>
       </View>
@@ -40,6 +45,7 @@ export const TrackRow = memo(({ index, cover, title, subtitle, badges, active, p
             style={[styles.badge, { backgroundColor: theme['c-surface-2'] }]}>{badge}</Text>)}
         </View> : null}
         <Text style={styles.text} numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{subtitle}</Text>
+        {duration ? <Text numberOfLines={1} size={font.caption} color={theme['c-text-sub']}>{duration}</Text> : null}
       </View>
     </MediaRow>
   )
