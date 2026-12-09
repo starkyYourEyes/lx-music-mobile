@@ -8,7 +8,7 @@ const { fixture: playback, settle } = require('../../helpers/preload-playback.cj
 const song = { source: 'tx', id: 'tx_123', name: 'song', singer: 'artist', meta: { songId: '123', _qualitys: { '320k': {} } } }
 const musicUrl = { actions: ['musicUrl'], qualitys: ['320k', '128k'] }
 
-function sources() {
+function sources(clock = { now: Date.now, setTimeout, clearTimeout }) {
   const state = { list: ['main', 'platform', 'one', 'two', 'three', 'four'].map(id => ({ id, version: '1' })) }
   const setting = { 'common.apiSource': 'main', 'common.apiSourceByPlatform': {}, 'player.playQuality': '320k', 'player.fallbackSources': ['one'] }
   const native = new Map()
@@ -17,6 +17,7 @@ function sources() {
   const starts = []
   const hooks = {
     capabilities: () => ({ tx: musicUrl }),
+    candidates: async() => [],
     request: async id => ({ data: { url: 'https://test/' + id } }),
     validate: async() => {},
   }
@@ -26,7 +27,7 @@ function sources() {
     '@/store/userApi': { state },
     '@/utils/data': { getUserApiScript: async() => '/* script */' },
     '@/core/init/userApi/request': {},
-    'react-native-background-timer': { setTimeout, clearTimeout },
+    'react-native-background-timer': clock,
     '@/utils/nativeModules/userApi': {
       onScriptAction: fn => { listener = fn },
       userApiNative: {
@@ -39,7 +40,7 @@ function sources() {
           const id = native.get(runtimeId)
           requests.push([id, data.info.type])
           const reply = result => listener({ runtimeId, action: 'response', data: { requestKey, ...result } })
-          hooks.request(id).then(result => reply({ status: true, result }), () => reply({ status: false }))
+          hooks.request(id, data.info.musicInfo).then(result => reply({ status: true, result }), () => reply({ status: false }))
         },
         async destroy(runtimeId) { native.delete(runtimeId) },
       },
@@ -55,16 +56,17 @@ function sources() {
   })
   const session = load('src/core/music/playbackSession.ts')
   const { resolveOrderedSource } = load('src/core/music/orderedSource.ts', {
+    'react-native-background-timer': clock,
     'react-native': { NativeModules: { MediaProbe: {
       async validate(...args) { probes.push(args); await hooks.validate(...args) },
       cancel() {},
     } } },
     './audioCacheKey': load('src/core/music/audioCacheKey.ts'), './playbackSession': session,
-    '@/store/setting/state': { setting }, './utils': { getOtherSource: async() => [] },
+    '@/store/setting/state': { setting }, './utils': { getOtherSource: () => hooks.candidates() },
     './sourceRegistry': registry, './sourceSettings': load('src/core/music/sourceSettings.ts'), '@/utils/musicSdk/gdstudio': gd,
   })
   return { hooks, runtime, registry, setting, state, starts, requests, probes, native, coordinator: session.playbackCoordinator,
-    resolve: options => resolveOrderedSource({ musicInfo: song, ...options }) }
+    resolve: options => resolveOrderedSource({ musicInfo: song, clock, ...options }) }
 }
 
 function listenForErrors(f, native = {}, placeholder = null) {
@@ -170,32 +172,78 @@ test('recovery keeps the platform override ahead of fallbacks', async() => {
   f.dispose()
 })
 
-test('media validation has its own 10 second window', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('a slow source cannot spend more than its budget across candidates', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  for (const tryCandidate of [false, true]) {
+    const s = sources()
+    const started = Date.now()
+    s.hooks.candidates = async() => Array.from({ length: 6 }, (_, i) => ({ ...song, id: 'candidate' + i }))
+    const calls = []
+    let failOriginal
+    let lateReply
+    s.hooks.request = async(id, info) => {
+      calls.push([id, info.id, Date.now() - started])
+      if (id == 'main') return new Promise((resolve, reject) => { lateReply = resolve; failOriginal = reject })
+      return new Promise(resolve => setTimeout(() => resolve({ data: { url: 'https://test/backup' } }), 25))
+    }
+    const operation = s.resolve()
+    await settle()
+    t.mock.timers.tick(6000)
+    if (tryCandidate) {
+      failOriginal(Error('unavailable'))
+      await settle()
+    }
+    t.mock.timers.tick(3999)
+    await settle()
+    const expected = [['main', song.id, 0]]
+    if (tryCandidate) expected.push(['main', 'candidate0', 6000])
+    assert.deepEqual(calls, expected)
+    t.mock.timers.tick(1)
+    await settle()
+    assert.deepEqual(calls, [...expected, ['one', song.id, 10000]])
+    const slowRuntime = await s.runtime.getSourceRuntime('main')
+    assert.equal(slowRuntime.pending.size, 0)
+    lateReply({ data: { url: 'https://test/stale' } })
+    t.mock.timers.tick(25)
+    assert.equal((await operation).sourceId, 'one')
+    assert.equal(Date.now() - started, 10025)
+    assert.deepEqual(s.probes.map(([, url]) => url), ['https://test/backup'])
+  }
+})
+
+test('a source budget does not cut off media validation already in progress', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
   const s = sources()
   s.setting['player.fallbackSources'] = []
+  s.hooks.candidates = async() => [song, { ...song, id: 'candidate' }]
+  const toggled = []
   let reply
   let ready
-  s.hooks.request = () => new Promise(resolve => { reply = resolve })
+  s.hooks.request = async(id, info) => info.id == song.id
+    ? new Promise(resolve => { reply = resolve })
+    : { data: { url: 'https://test/candidate' } }
   // Exercise the JS handoff with the timeout installed by the Android bridge.
   const java = fs.readFileSync(path.join(__dirname, '../../../android/app/src/main/java/cn/kuwo/player/platform/MediaProbe.java'), 'utf8')
   const timeout = Number(java.match(/postDelayed\(probe\.timeout, (\d+)\)/)?.[1])
   assert.equal(timeout, 10000)
-  s.hooks.validate = () => new Promise((resolve, reject) => {
+  s.hooks.validate = async(id, url) => url == 'https://test/audio' && new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('media timeout')), timeout)
     ready = () => { clearTimeout(timer); resolve() }
   })
   for (const delay of [9999, 10000]) {
-    const operation = s.resolve({ isRefresh: true })
+    // Local songs already have their candidate list when validation starts.
+    const operation = s.resolve({ musicInfo: { ...song, source: 'local' }, isRefresh: true, onToggleSource: info => toggled.push(info.id) })
     await settle()
-    t.mock.timers.tick(15000)
+    t.mock.timers.tick(9999)
     reply({ data: { url: 'https://test/audio' } })
     await settle()
     t.mock.timers.tick(delay)
     ready()
     if (delay == 9999) assert.equal((await operation).url, 'https://test/audio')
-    else await assert.rejects(operation, error => error.kind == 'unplayable')
+    else await assert.rejects(operation, { kind: 'timeout', scope: 'source' })
   }
+  assert.equal(s.requests.length, 2)
+  assert.deepEqual(toggled, [])
 })
 
 test('missing _qualitys requests 128k', async() => {

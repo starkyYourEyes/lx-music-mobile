@@ -48,6 +48,21 @@ test('source runtime responses are isolated even when a stale source reuses anot
   await f.runtime.invalidateSourceRuntimes()
   assert.equal(f.native.size, 0)
 })
+test('a script request times out at the smaller of its remaining budget and 20 seconds', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const f = fixture()
+  const runtime = await f.runtime.getSourceRuntime('A')
+  for (const [remaining, timeout] of [[3750, 3750], [30000, 20000]]) {
+    const request = f.runtime.requestSource('A', 'kw', 'musicUrl', {}, '128k', undefined, () => remaining)
+    const timedOut = assert.rejects(request, /音源解析超时/)
+    await settle()
+    t.mock.timers.tick(timeout - 1)
+    assert.equal(runtime.pending.size, 1)
+    t.mock.timers.tick(1)
+    assert.equal(runtime.pending.size, 0)
+    await timedOut
+  }
+})
 test('deleting a source rejects pending work and its old callback cannot resolve a replacement runtime', async() => {
   const f = fixture()
   await f.runtime.getSourceRuntime('A')

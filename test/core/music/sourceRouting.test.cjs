@@ -13,6 +13,7 @@ function fixture() {
   const registry = load('src/core/music/sourceRegistry.ts', { '@/store/userApi': { state: scripts }, '@/core/sourceRuntime': runtime, '@/utils': util, '@/utils/musicSdk/gdstudio': { ...gdModule, default: client, __esModule: true } })
   const session = load('src/core/music/playbackSession.ts')
   const resolver = load('src/core/music/orderedSource.ts', {
+    'react-native-background-timer': { setTimeout, clearTimeout },
     'react-native': { NativeModules: { MediaProbe: { validate: async(id, ...args) => probes.push(args), cancel() {} } } },
     '@/store/setting/state': { setting }, '@/store/userApi': { state: scripts }, '@/core/sourceRuntime': runtime, '@/utils': util,
     './audioCacheKey': load('src/core/music/audioCacheKey.ts'),

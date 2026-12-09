@@ -172,7 +172,7 @@ const acquireRuntime = async(sourceId: string, forRequest: boolean, signal?: Abo
   return task
 }
 export const getSourceRuntime = async(sourceId: string, signal?: AbortSignal) => acquireRuntime(sourceId, false, signal)
-export const requestSource = async(sourceId: string, source: LX.Source, action: LX.UserApi.UserApiSourceInfoActions, musicInfo: unknown, quality: LX.Quality, signal?: AbortSignal) => {
+export const requestSource = async(sourceId: string, source: LX.Source, action: LX.UserApi.UserApiSourceInfoActions, musicInfo: unknown, quality: LX.Quality, signal?: AbortSignal, remainingMs?: () => number) => {
   if (signal?.aborted) throw cancelled()
   const runtime = await acquireRuntime(sourceId, true, signal)
   const key = `${runtime.id}:request:${++sequence}`
@@ -181,10 +181,12 @@ export const requestSource = async(sourceId: string, source: LX.Source, action: 
   try {
     if (signal?.aborted === true || runtime.closing) throw cancelled()
     if (!runtime.sources[source]?.actions.includes(action)) throw new Error('音源不支持此平台')
+    const timeoutMs = Math.min(20_000, remainingMs?.() ?? 20_000)
+    if (timeoutMs <= 0) throw new Error('音源解析超时')
     return await new Promise<any>((resolve, reject) => {
       abort = () => { runtime.pending.delete(key); reject(cancelled()) }
       signal?.addEventListener('abort', abort, { once: true })
-      timer = BackgroundTimer.setTimeout(() => { runtime.pending.delete(key); reject(new Error('音源解析超时')) }, 20000)
+      timer = BackgroundTimer.setTimeout(() => { runtime.pending.delete(key); reject(new Error('音源解析超时')) }, timeoutMs)
       runtime.pending.set(key, { resolve, reject })
       userApiNative.sendAction(runtime.id, 'request', JSON.stringify({ requestKey: key, data: { source, action, info: { type: quality, musicInfo } } }))
     })

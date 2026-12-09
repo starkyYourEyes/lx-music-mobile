@@ -17,7 +17,7 @@ export interface PlaybackSourceAdapter {
   id: string
   fingerprint: string
   capabilities: (signal?: AbortSignal) => Promise<Partial<Record<LX.OnlineSource, LX.Quality[]>>>
-  resolve: (song: LX.Music.MusicInfoOnline, quality: LX.Quality, options: { purpose: 'play' | 'preload' | 'download', signal?: AbortSignal }) => Promise<SourceResolution>
+  resolve: (song: LX.Music.MusicInfoOnline, quality: LX.Quality, options: { purpose: 'play' | 'preload' | 'download', signal?: AbortSignal, remainingMs?: () => number }) => Promise<SourceResolution>
 }
 export const getAvailableSourceIds = (list = state.list) => new Set([...builtinSources.filter(item => !item.disabled).map(item => item.id), ...list.map(item => item.id)])
 const gdAdapter: PlaybackSourceAdapter = {
@@ -46,7 +46,7 @@ export const getSourceAdapter = (id: string): PlaybackSourceAdapter | null => {
       return getKnownSourceCapabilities(id, fingerprint) ?? {}
     },
     async resolve(song, quality, options) {
-      const result = await requestSource(id, song.source, 'musicUrl', toOldMusicInfo(song), quality, options.signal)
+      const result = await requestSource(id, song.source, 'musicUrl', toOldMusicInfo(song), quality, options.signal, options.remainingMs)
       const data = result?.data as { url?: unknown, headers?: Record<string, string>, quality?: unknown } | undefined
       if (typeof data?.url != 'string' || !/^https?:\/\//i.test(data.url)) throw new Error('音源未返回音频地址')
       return { url: data.url, headers: data.headers, quality: qualityOrder.includes(data.quality as LX.Quality) ? data.quality as LX.Quality : null, requestedQuality: quality, persistentCache: true }
