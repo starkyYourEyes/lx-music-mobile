@@ -25,6 +25,10 @@ export const resolvePrimaryGroup = (
   currentGroup: SourceGroupKey | null, primaryId: string, groups: ReturnType<typeof groupSourcesByRepository>,
 ): SourceGroupKey => currentGroup ?? groups.find(group => group.items.some(item => item.id == primaryId))?.key ?? 'other'
 
+export const getDefaultExpandedGroups = (groups: ReturnType<typeof groupSourcesByRepository>, primaryId: string): SourceGroupKey[] => [
+  resolvePrimaryGroup(null, primaryId, groups),
+]
+
 export const getFallbackPickerItems = (sources: SourceItem[], existing: string[], query: string, selected: string[]) => {
   const available = sources.filter(item => !existing.includes(item.id))
   const words = query.toLowerCase().trim().split(/\s+/)

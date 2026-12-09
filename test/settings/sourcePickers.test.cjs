@@ -9,7 +9,7 @@ const scripts = [
   { id: 'user_api_second', name: 'Radio `https://example.test`', remote: { repository: 'pdone/lx-music-source' } },
   { id: 'user_api_third', name: 'Jazz', remote: { repository: 'guoyue2010/lxmusic-' } },
 ]
-const { useSources, countLocalUserApis, groupSourcesByRepository, resolvePrimaryGroup, getFallbackPickerItems, toSourceMenuItem } = load(
+const { useSources, countLocalUserApis, groupSourcesByRepository, getDefaultExpandedGroups, resolvePrimaryGroup, getFallbackPickerItems, toSourceMenuItem } = load(
   'src/screens/Home/Views/Setting/settings/Source/useSources.ts', {
     '@/store/userApi': { useUserApiList: () => scripts },
     '@/utils/musicSdk/api-source-info': require('../../src/core/music/builtinSources').builtinSources,
@@ -36,6 +36,22 @@ test('groups by repository with builtin and local in other', () => {
   ])
   assert.deepEqual(groupSourcesByRepository([]).map(group => [group.key, group.items.length]),
     [['pdone', 0], ['ikun', 0], ['guoyue', 0], ['other', 0]])
+})
+
+test('only the primary source group starts expanded', () => {
+  const groups = groupSourcesByRepository(scripts)
+  for (const [primaryId, expectedGroup] of [
+    ['user_api_first', 'ikun'],
+    ['user_api_second', 'pdone'],
+    ['user_api_third', 'guoyue'],
+    ['user_api_local', 'other'],
+    ['gdstudio', 'other'],
+    ['missing', 'other'],
+    ['', 'other'],
+  ]) {
+    assert.deepEqual(getDefaultExpandedGroups(groups, primaryId), [expectedGroup])
+  }
+  assert.deepEqual(getDefaultExpandedGroups(groupSourcesByRepository([]), ''), ['other'])
 })
 
 test('picker labels distinguish same-named scripts by repository', () => {

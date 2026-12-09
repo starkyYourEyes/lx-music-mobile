@@ -12,7 +12,7 @@ import CheckBox from '@/components/common/CheckBox'
 import { Icon } from '@/components/common/Icon'
 import Button from '../../../components/Button'
 import { GITHUB_USER_API_REPOS, formatGitHubUserApiName, type GitHubUserApiRepo } from '@/core/userApiSync/repos'
-import { groupSourcesByRepository } from '../../Source/useSources'
+import { getDefaultExpandedGroups, groupSourcesByRepository, type SourceGroupKey } from '../../Source/useSources'
 import { runRepositoryAction, type RepositoryAction } from './action'
 
 const formatVersionName = (version: string) => {
@@ -72,17 +72,25 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
   const apiSource = useSettingValue('common.apiSource')
   const theme = useTheme()
   const t = useI18n()
-  const sections = useMemo(() => groupSourcesByRepository(userApiList).map(({ key, items }) => ({
-    key, data: items, repo: GITHUB_USER_API_REPOS.find(repo => repo.key == key),
-  })), [userApiList])
+  const groups = useMemo(() => groupSourcesByRepository(userApiList), [userApiList])
+  const [expandedGroups, setExpandedGroups] = useState(() => getDefaultExpandedGroups(groups, apiSource))
+  const sections = groups.map(({ key, items }) => {
+    const expanded = expandedGroups.includes(key)
+    return { key, expanded, count: items.length, data: expanded ? items : [], repo: GITHUB_USER_API_REPOS.find(repo => repo.key == key) }
+  })
   const running = useRef(false)
   const [operation, setOperation] = useState<{ key: string, action: RepositoryAction } | null>(null)
   const [result, setResult] = useState<{ key: string, message: string } | null>(null)
+
+  const toggleGroup = (key: SourceGroupKey) => {
+    setExpandedGroups(previous => previous.includes(key) ? previous.filter(group => group != key) : [...previous, key])
+  }
 
   const handleRepository = async(repo: GitHubUserApiRepo, action: RepositoryAction) => {
     if (running.current) return
     running.current = true
     onBusyChange(true)
+    setExpandedGroups(previous => previous.includes(repo.key) ? previous : [...previous, repo.key])
     setOperation({ key: repo.key, action })
     setResult(null)
     try {
@@ -113,11 +121,14 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
   }, [])
 
   return (
-    <SectionList style={styles.scrollView} sections={sections} keyExtractor={item => item.id} ListFooterComponent={children}
+    <SectionList style={styles.scrollView} contentContainerStyle={styles.listContent} sections={sections} keyExtractor={item => item.id} ListFooterComponent={children}
       keyboardShouldPersistTaps="always" stickySectionHeadersEnabled={false}
-      renderSectionHeader={({ section: { key, repo, data } }) => <View style={styles.section}>
+      renderSectionHeader={({ section: { key, repo, count, expanded } }) => <View style={styles.section}>
         <View style={styles.header}>
-          <Text style={styles.groupTitle}>{repo?.label ?? t('user_api_github_local_group')} ({data.length})</Text>
+          <TouchableOpacity style={styles.groupTitle} accessibilityRole="button" accessibilityState={{ expanded, disabled: operation?.key == key }}
+            disabled={operation?.key == key} onPress={() => { toggleGroup(key) }}>
+            <Text>{expanded ? '▾' : '▸'} {repo?.label ?? t('user_api_github_local_group')} ({count})</Text>
+          </TouchableOpacity>
           {repo && <>
             <Button size={13} disabled={!!operation} onPress={() => { void handleRepository(repo, 'test') }}>
               {t(operation?.key == key && operation.action == 'test' ? 'user_api_github_testing' : 'user_api_github_repo_test')}
@@ -127,8 +138,8 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
             </Button>
           </>}
         </View>
-        {!data.length && <Text size={13} color={theme['c-font-label']}>{t(repo ? 'user_api_github_repo_empty' : 'user_api_empty')}</Text>}
-        {result?.key == key && <Text size={13} selectable>{result.message}</Text>}
+        {expanded && !count && <Text size={13} color={theme['c-font-label']}>{t(repo ? 'user_api_github_repo_empty' : 'user_api_empty')}</Text>}
+        {expanded && result?.key == key && <Text size={13} selectable>{result.message}</Text>}
       </View>}
       renderItem={({ item }) => <ListItem item={item} activeId={apiSource} disabled={!!operation}
         onRemove={handleRemove} onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert} />} />
@@ -138,8 +149,11 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
 
 const styles = createStyle({
   scrollView: {
-    paddingHorizontal: 7,
     flex: 1,
+    marginBottom: 10,
+  },
+  listContent: {
+    paddingHorizontal: 15,
   },
   section: {
     marginVertical: 6,
@@ -152,6 +166,8 @@ const styles = createStyle({
   },
   groupTitle: {
     flexGrow: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     marginRight: 5,
   },
   listItem: {

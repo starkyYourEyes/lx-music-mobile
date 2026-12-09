@@ -1,4 +1,4 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
+import { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import Text from '@/components/common/Text'
 import { View, TouchableOpacity } from 'react-native'
 import { createStyle, openUrl } from '@/utils/tools'
@@ -70,25 +70,12 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   const theme = useTheme()
   const t = useI18n()
 
-  const handleShow = () => {
-    dialogRef.current?.setVisible(true)
-    // requestAnimationFrame(() => {
-    // inputRef.current?.setText('')
-    // sourceSelectorRef.current?.setSource(source)
-    // setTimeout(() => {
-    //   inputRef.current?.focus()
-    // }, 300)
-    // })
-  }
+  useEffect(() => {
+    if (visible) dialogRef.current?.setVisible(true)
+  }, [visible])
   useImperativeHandle(ref, () => ({
     show() {
-      if (visible) handleShow()
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShow()
-        })
-      }
+      setVisible(true)
     },
   }))
 
@@ -103,20 +90,17 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   return (
     visible
       ? (
-          <Dialog ref={dialogRef} bgHide={false} keyHide={!busy} closeBtn={!busy} height="78%">
-            <View style={styles.content}>
-              {/* <UrlInput ref={inputRef} /> */}
-              <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
-              <List onBusyChange={setBusy}>
-                <View style={styles.tips}>
-                  <Text style={styles.tipsText} size={12}>{t('user_api_readme')}</Text>
-                  <TouchableOpacity onPress={openFAQPage}>
-                    <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
-                </View>
-              </List>
-            </View>
+          <Dialog ref={dialogRef} bgHide={false} keyHide={!busy} closeBtn={!busy} height="78%" onHide={() => { setVisible(false) }}>
+            <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
+            <List onBusyChange={setBusy}>
+              <View style={styles.tips}>
+                <Text style={styles.tipsText} size={12}>{t('user_api_readme')}</Text>
+                <TouchableOpacity onPress={openFAQPage}>
+                  <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
+                </TouchableOpacity>
+                <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
+              </View>
+            </List>
             <View style={styles.btns}>
               <Button disabled={busy} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
                 <Text size={14} color={theme['c-button-font']}>{t('close')}</Text>
@@ -134,14 +118,8 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
 
 
 const styles = createStyle({
-  content: {
-    flex: 1,
-    paddingHorizontal: 8,
-    paddingTop: 15,
-    paddingBottom: 10,
-    flexDirection: 'column',
-  },
   title: {
+    marginTop: 15,
     marginBottom: 15,
     textAlign: 'center',
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
@@ -159,6 +137,7 @@ const styles = createStyle({
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   btns: {
+    flexShrink: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     paddingBottom: 15,
