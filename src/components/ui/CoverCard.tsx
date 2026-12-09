@@ -1,0 +1,28 @@
+import { memo } from 'react'
+import { TouchableOpacity } from 'react-native'
+import Text from './Text'
+import { useTheme } from '@/store/theme/hook'
+import { Cover } from './Cover'
+import { font, radius, size as sizes, space } from './tokens'
+
+interface Props {
+  uri?: string
+  title: string
+  subtitle?: string
+  shape: 'square' | 'round'
+  size: number
+  onPress: () => void
+  onLongPress?: () => void
+}
+
+export const CoverCard = memo(({ uri, title, subtitle, shape, size, onPress, onLongPress }: Props) => {
+  const theme = useTheme()
+  return (
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={[title, subtitle].filter(Boolean).join(' · ')} onPress={onPress} onLongPress={onLongPress}
+      style={{ width: size, minWidth: sizes.touch, minHeight: sizes.touch, borderRadius: radius.card }}>
+      <Cover uri={uri} size={size} round={shape === 'round'} />
+      <Text numberOfLines={1} size={font.title} color={theme['c-text']} style={{ marginTop: space.small }}>{title}</Text>
+      {subtitle ? <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{subtitle}</Text> : null}
+    </TouchableOpacity>
+  )
+})
