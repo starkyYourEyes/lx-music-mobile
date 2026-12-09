@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   handleArea: { height: space.large, justifyContent: 'center', alignItems: 'center' },
   handle: { height: space.tiny, width: size.touch, borderRadius: radius.pill },
-  header: { minHeight: size.header, flexDirection: 'row', alignItems: 'center', gap: space.small, paddingHorizontal: space.small },
+  header: { minHeight: size.header, flexDirection: 'row', alignItems: 'center', gap: space.small, paddingHorizontal: space.gutter },
   heading: { flex: 1, minWidth: 0, fontWeight: font.bold },
   tools: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter },
   row: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingLeft: space.gutter, paddingRight: space.small },

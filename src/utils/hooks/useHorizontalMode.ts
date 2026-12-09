@@ -1,9 +1,7 @@
-import { useWindowSize } from '@/utils/hooks'
-import { isHorizontalMode } from '../tools'
-
+import { useWindowDimensions } from 'react-native'
+import { isHorizontalMode } from '../common'
 
 export default () => {
-  const windowSize = useWindowSize()
-
-  return isHorizontalMode(windowSize.width, windowSize.height)
+  const { width, height } = useWindowDimensions()
+  return isHorizontalMode(width, height)
 }

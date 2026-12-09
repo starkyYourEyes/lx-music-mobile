@@ -70,22 +70,16 @@ test('the song information card uses the cache label in its source field', () =>
   const token = load('src/components/ui/tokens.ts')
   const sourceFields = []
   const Vertical = load('src/screens/PlayDetail/Vertical/index.tsx', {
-    react: { useEffect() {}, useCallback: fn => fn, useState: val => [val, () => {}] },
-    'react-native': { AppState: {}, ScrollView: 'Scroll', TouchableOpacity: 'Button', View: 'View', StyleSheet: { create: val => val } },
-    '@/components/common/Icon': { Icon: 'Icon' }, '@/components/ui': { ...token, GradientView: 'Gradient' }, '@/components/ui/Text': 'Text',
-    '@/core/player/helpers': {}, '@/lang': { useI18n: () => (key, values) => {
+    'react-native': { ScrollView: 'Scroll', TouchableOpacity: 'Button', View: 'View', StyleSheet: { create: val => val } },
+    '@/components/common/Icon': { Icon: 'Icon' }, '@/components/ui': token, '@/components/ui/Text': 'Text',
+    '@/lang': { useI18n: () => (key, values) => {
       if (key == 'player_platform') sourceFields.push(values.name)
       return key
     } },
-    '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {} }, '@/plugins/lyric': {},
-    '@/store/common/hook': { useSourceNames: () => ({}), useStatusbarHeight: () => 0 },
-    '@/store/player/hook': { usePlayerMusicInfo: () => ({ fromCache: true }), usePlayMusicInfo: () => ({ musicInfo: null }) },
-    '@/store/theme/hook': { useTheme: () => ({}) }, '@/store/userApi/hook': { useUserApiList: () => [] },
-    '@/utils/nativeModules/utils': {}, '@/utils/useCoverColor': { useCoverColor: () => '#222' },
-    './components/Header': 'Header', './Lyric': 'Lyrics', './Pic': 'Cover', './Player': 'Player',
-    './playbackSource': { getPlaybackSourceName: () => 'Cache · Saved source' },
+    '@/navigation': {}, '@/plugins/lyric': {}, '@/store/common/hook': { useSourceNames: () => ({}) },
+    '@/store/theme/hook': { useTheme: () => ({}) }, './components/Header': 'Header', './Pic': 'Cover', './Player': 'Player',
   }).default
-  Vertical({ componentId: 'player' })
+  Vertical({ componentId: 'player', info: { fromCache: true }, song: null, sourceName: 'Cache · Saved source' })
   assert.deepEqual(sourceFields, ['Cache · Saved source'])
 })
 

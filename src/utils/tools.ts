@@ -12,6 +12,9 @@ import { scaleSizeH, scaleSizeW, setSpText } from './pixelRatio'
 import { toOldMusicInfo } from './index'
 import { stringMd5 } from 'react-native-quick-md5'
 import { windowSizeTools } from '@/utils/windowSizeTools'
+import { isHorizontalMode } from './common'
+
+export { isHorizontalMode }
 
 
 // https://stackoverflow.com/a/47349998
@@ -499,11 +502,6 @@ export const createStyle = <T extends StyleSheet.NamedStyles<T>>(styles: T | Sty
   // @ts-expect-error
   return StyleSheet.create(newStyle as StyleSheet.NamedStyles<T>)
 }
-
-export const isHorizontalMode = (width: number, height: number): boolean => {
-  return width / height > 1.2
-}
-
 
 export interface RowInfo {
   rowNum: number | undefined

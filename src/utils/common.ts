@@ -1,5 +1,7 @@
 // 非业务工具方法
 
+export const isHorizontalMode = (width: number, height: number): boolean => width / height > 1.2
+
 /**
  * 获取两个数之间的随机整数，大于等于min，小于max
  * @param {*} min

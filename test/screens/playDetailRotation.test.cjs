@@ -1,0 +1,78 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const load = require('../helpers/load-ts-module.cjs')
+
+const { isHorizontalMode } = load('src/utils/common.ts')
+
+test('home and player layout follow rotation and use the same wide-window threshold', () => {
+  for (const [width, height, horizontal] of [
+    [390, 844, false], [844, 390, true], [390, 844, false],
+    [600, 600, false], [720, 600, false], [721, 600, true],
+  ]) {
+    assert.equal(isHorizontalMode(width, height), horizontal, `${width} × ${height}`)
+  }
+})
+
+test('rotation uses the live window even if the last page layout measurement is stale', () => {
+  const portrait = { width: 390, height: 844 }
+  const landscape = { width: 844, height: 390 }
+  let window = portrait
+  const useHorizontalMode = load('src/utils/hooks/useHorizontalMode.ts', {
+    'react-native': { useWindowDimensions: () => window },
+    '@/utils/hooks': { useWindowSize: () => portrait },
+    '../tools': { isHorizontalMode }, '../common': { isHorizontalMode },
+  }).default
+  assert.equal(useHorizontalMode(), false)
+  window = landscape
+  assert.equal(useHorizontalMode(), true)
+  window = portrait
+  assert.equal(useHorizontalMode(), false)
+})
+
+test('rotating the open player preserves full-screen lyrics and each layout’s scroll position', () => {
+  const React = require('react')
+  const renderer = require('react-shallow-renderer').createRenderer()
+  let horizontal = false
+  const Screen = load('src/screens/PlayDetail/index.tsx', {
+    'react-native': { AppState: { currentState: 'active' }, Modal: 'Modal', View: 'View' },
+    '@/utils/hooks': { useHorizontalMode: () => horizontal },
+    '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {} },
+    '@/core/common': {}, '@/config/constant': {}, '@/components/PageContent': 'Page', '@/components/common/StatusBar': 'Bar',
+    '@/components/ui': { GradientView: 'Gradient' }, '@/core/player/helpers': {}, '@/lang': { useI18n: () => key => key },
+    '@/store/common/hook': { useStatusbarHeight: () => 0 }, '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/store/player/hook': { usePlayerMusicInfo: () => ({}), usePlayMusicInfo: () => ({ musicInfo: null }) },
+    '@/store/userApi/hook': { useUserApiList: () => [] }, '@/utils/useCoverColor': { useCoverColor: () => '#222' },
+    '@/utils/nativeModules/utils': {}, './Vertical/playbackSource': { getPlaybackSourceName: () => '' },
+    './Vertical': 'Vertical', './Horizontal': 'Horizontal', './Vertical/Lyric': 'Lyrics',
+  }).default
+  const render = () => renderer.render(React.createElement(Screen, { componentId: 'player' }))
+  function find(type, element = renderer.getRenderOutput()) {
+    if (element.type == type) return element.props
+    return React.Children.toArray(element.props.children).map(child => find(type, child)).find(Boolean)
+  }
+  const scroll = y => ({ nativeEvent: { contentOffset: { x: 0, y } } })
+
+  render()
+  const portrait = find('Vertical')
+  assert.ok(portrait.onOpenLyrics)
+  portrait.scrollProps.onScroll(scroll(320))
+  portrait.onOpenLyrics()
+  assert.ok(find('Modal'))
+  horizontal = true
+  render()
+  assert.ok(find('Modal'))
+  assert.equal(find('Lyrics').direction, 'horizontal')
+  assert.equal(find('Horizontal').visible, false)
+  find('Modal').onRequestClose()
+  assert.ok(find('Horizontal').visible)
+  assert.equal(find('Horizontal').scrollProps.contentOffset.y, 0)
+  find('Horizontal').scrollProps.onScroll(scroll(44))
+  horizontal = false
+  render()
+  assert.equal(find('Vertical').scrollProps.contentOffset.y, 320)
+  assert.equal(find('Modal'), undefined)
+  horizontal = true
+  render()
+  assert.equal(find('Horizontal').scrollProps.contentOffset.y, 44)
+  renderer.unmount()
+})
