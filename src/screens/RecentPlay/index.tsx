@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FlatList, Modal, TouchableOpacity, View } from 'react-native'
+import { FlatList, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import TrackArtwork from '@/components/TrackArtwork'
 import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
@@ -13,9 +13,12 @@ import { playMusicInfo } from '@/core/player/player'
 import { createPlayerMusicIdentity } from '@/core/player/helpers'
 import { isPlayableRecord } from '@/core/player/queue'
 
+import StackPage from '../StackPage'
+import { COMPONENT_IDS } from '@/config/constant'
+
 const POSITION_KEY = '__recent_play_page__'
 
-export default ({ visible, onClose }: { visible: boolean, onClose: () => void }) => {
+export default ({ componentId }: { componentId: string }) => {
   const t = useI18n()
   const theme = useTheme()
   const list = useRecentPlayList()
@@ -27,7 +30,6 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
   const [offset, setOffset] = useState<number | null>(null)
 
   useEffect(() => {
-    if (!visible) return
     let active = true
     restored.current = false
     touched.current = false
@@ -37,7 +39,7 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
       if (active) setOffset(value)
     }).catch(() => { if (active) setOffset(0) })
     return () => { active = false }
-  }, [visible])
+  }, [])
 
   const restore = () => {
     if (offset == null || !contentReady.current || restored.current || touched.current) return
@@ -56,15 +58,9 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: theme['c-content-background'] }}>
-        <View style={styles.header}>
-          <TouchableOpacity accessibilityRole="button" onPress={onClose} style={styles.button}>
-            <Text color={theme['c-primary-font']}>{t('phase1_back')}</Text>
-          </TouchableOpacity>
-          <Text size={20} style={styles.title}>{t('recent_play')}</Text>
-          <Text size={12}>{list.length} / 520</Text>
-        </View>
+    <StackPage componentId={componentId} name={COMPONENT_IDS.recentPlay} title={t('recent_play')}>
+      <View style={{ flex: 1 }}>
+        <Text size={12} style={{ paddingHorizontal: 16 }}>{list.length} / 520</Text>
         {offset != null ? <FlatList
           ref={listRef}
           data={list}
@@ -101,13 +97,11 @@ export default ({ visible, onClose }: { visible: boolean, onClose: () => void })
         /> : null}
         <MusicAddModal ref={addRef} />
       </View>
-    </Modal>
+    </StackPage>
   )
 }
 
 const styles = createStyle({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 56 },
-  title: { flex: 1, fontWeight: '700' },
   button: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   row: { height: 78, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, borderBottomWidth: 0.5 },
   song: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 8 },

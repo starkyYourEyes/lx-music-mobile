@@ -9,11 +9,13 @@ function actions(overrides, availability) {
   return buildMusicActionItems({ ...editableList, ...overrides }, availability)
 }
 
-test('local songs hide comment and source switching', () => {
+test('local songs hide comment but keep source switching in personal lists', () => {
   const ids = actions({ isLocal: true }).map(item => item.id)
   assert.ok(ids.includes('editMetadata'))
   assert.ok(!ids.includes('comment'))
-  assert.ok(!ids.includes('toggleSource'))
+  assert.ok(ids.includes('toggleSource'))
+  assert.ok(!actions({ isLocal: true, inMyList: false }).some(item => item.id === 'toggleSource'))
+  assert.ok(!actions({ isLocal: true }, { isCloudList: true }).some(item => item.id === 'toggleSource'))
   assert.ok(!ids.includes('musicSourceDetail'))
 })
 

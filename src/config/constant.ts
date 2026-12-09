@@ -26,6 +26,9 @@ export enum COMPONENT_IDS {
   playDetail = 'playDetail',
   songlistDetail = 'songlistDetail',
   comment = 'comment',
+  setting = 'setting',
+  browse = 'browse',
+  recentPlay = 'recentPlay',
 }
 
 export enum NAV_SHEAR_NATIVE_IDS {
@@ -104,13 +107,13 @@ export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
 
 
 export const NAV_MENUS = [
-  { id: 'nav_recommend', icon: 'music_time' },
+  { id: 'nav_home', icon: 'home' },
   { id: 'nav_search', icon: 'search-2' },
-  { id: 'nav_songlist', icon: 'album' },
-  { id: 'nav_top', icon: 'leaderboard' },
-  { id: 'nav_love', icon: 'love' },
-  // { id: 'download', icon: 'download-2' },
-  { id: 'nav_setting', icon: 'setting' },
+  { id: 'nav_library', icon: 'album' },
+] as const
+
+export const DRAWER_ENTRIES = [
+  'netease', 'qq_music', 'kugou', 'setting', 'listening_time', 'sync', 'party', 'backup', 'about', 'back_home', 'nav_exit',
 ] as const
 
 export type NAV_ID_Type = typeof NAV_MENUS[number]['id']
@@ -163,7 +166,7 @@ export const DEFAULT_SETTING = {
   },
 
   viewPrevState: {
-    id: 'nav_recommend' as NAV_ID_Type,
+    id: 'nav_home' as NAV_ID_Type,
     // query: {},
   },
 }

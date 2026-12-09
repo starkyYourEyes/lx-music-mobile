@@ -172,15 +172,9 @@ export class AppEvent extends Event {
   }
 
   jumpListPosition() {
-    if (commonState.navActiveId == 'nav_love') {
-      this.emit('jumpListPosition')
-    } else {
-      global.lx.jumpMyListPosition = true
-      setNavActiveId('nav_love')
-      setTimeout(() => {
-        this.emit('jumpListPosition')
-      }, 200)
-    }
+    global.lx.jumpMyListPosition = true
+    if (commonState.navActiveId != 'nav_library') setNavActiveId('nav_library')
+    this.emit('jumpListPosition')
   }
 
   changeLoveListVisible(visible: boolean) {

@@ -16,19 +16,20 @@ const MAX_WIDTH = scaleSizeW(400)
 export default () => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
-  const [showDetail, setShowDetail] = useState(false)
+  const [showDetail, setShowDetail] = useState(global.lx.jumpMyListPosition)
   // const [width, setWidth] = useState(0)
 
   useBackHandler(useCallback(() => {
-    if (commonState.navActiveId != 'nav_love' || !showDetail) return false
+    if (Object.keys(commonState.componentIds).length > 1 || commonState.navActiveId != 'nav_library' || !showDetail) return false
     setShowDetail(false)
     return true
   }, [showDetail]))
 
   useEffect(() => {
     const handleFixDrawer = (id: CommonState['navActiveId']) => {
-      if (id == 'nav_love') drawer.current?.fixWidth()
+      if (id == 'nav_library') drawer.current?.fixWidth()
     }
+    const showPlayingList = () => { setShowDetail(true) }
     const changeVisible = (visible: boolean) => {
       if (visible) {
         requestAnimationFrame(() => {
@@ -41,6 +42,7 @@ export default () => {
 
     // setWidth(getWindowSise().width * 0.82)
 
+    global.app_event.on('jumpListPosition', showPlayingList)
     global.state_event.on('navActiveIdUpdated', handleFixDrawer)
     global.app_event.on('changeLoveListVisible', changeVisible)
 
@@ -53,6 +55,7 @@ export default () => {
     // })
 
     return () => {
+      global.app_event.off('jumpListPosition', showPlayingList)
       global.state_event.off('navActiveIdUpdated', handleFixDrawer)
       global.app_event.off('changeLoveListVisible', changeVisible)
     // changeEvent.remove()

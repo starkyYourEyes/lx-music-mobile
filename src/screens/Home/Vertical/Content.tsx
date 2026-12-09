@@ -1,8 +1,5 @@
 import { useEffect, useRef } from 'react'
-// import { getWindowSise, onDimensionChange } from '@/utils/tools'
 import DrawerNav from './DrawerNav'
-import Header from './Header'
-import Main from './Main'
 import { useSettingValue } from '@/store/setting/hook'
 import { COMPONENT_IDS } from '@/config/constant'
 import DrawerLayoutFixed, { type DrawerLayoutFixedType } from '@/components/common/DrawerLayoutFixed'
@@ -10,7 +7,7 @@ import { scaleSizeW } from '@/utils/pixelRatio'
 
 const MAX_WIDTH = scaleSizeW(300)
 
-const Content = () => {
+const Content = ({ children }: { children: React.ReactNode }) => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const drawerLayoutPosition = useSettingValue('common.drawerLayoutPosition')
 
@@ -31,7 +28,6 @@ const Content = () => {
   }, [])
 
   const navigationView = () => <DrawerNav />
-  // console.log('render drawer content')
 
   return (
     <DrawerLayoutFixed
@@ -39,22 +35,12 @@ const Content = () => {
       widthPercentage={0.7}
       widthPercentageMax={MAX_WIDTH}
       visibleNavNames={[COMPONENT_IDS.home]}
-      // drawerWidth={width}
       drawerPosition={drawerLayoutPosition}
       renderNavigationView={navigationView}
     >
-      <Header />
-      <Main />
-      {/* <View style={styles.container}>
-      </View> */}
+      {children}
     </DrawerLayoutFixed>
   )
 }
-
-// const styles = createStyle({
-//   container: {
-//     flex: 1,
-//   },
-// })
 
 export default Content

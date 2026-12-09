@@ -1,5 +1,5 @@
 import { useRef, useEffect } from 'react'
-import { type LayoutChangeEvent, View } from 'react-native'
+import { type LayoutChangeEvent, TouchableOpacity, View } from 'react-native'
 
 // import music from '@/utils/musicSdk'
 // import InsetShadow from 'react-native-inset-shadow'
@@ -16,6 +16,11 @@ import List, { type ListType } from './List'
 import { addHistoryWord } from '@/core/search/search'
 
 
+import { navigations } from '@/navigation'
+import { useI18n } from '@/lang'
+import Text from '@/components/common/Text'
+import commonState from '@/store/common/state'
+
 interface SearchInfo {
   temp_source: LX.OnlineSource
   source: LX.OnlineSource | 'all'
@@ -23,6 +28,7 @@ interface SearchInfo {
 }
 
 export default () => {
+  const t = useI18n()
   const headerBarRef = useRef<HeaderBarType>(null)
   const searchTipListRef = useRef<TipListType>(null)
   const listRef = useRef<ListType>(null)
@@ -99,6 +105,14 @@ export default () => {
 
   return (
     <View style={styles.container}>
+      <View style={{ flexDirection: 'row', paddingHorizontal: 8 }}>
+        <TouchableOpacity accessibilityRole="button" style={styles.browse} onPress={() => { navigations.pushBrowseScreen(commonState.componentIds.home!, { kind: 'leaderboard' }) }}>
+          <Text numberOfLines={1}>{t('nav_top')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" style={styles.browse} onPress={() => { navigations.pushBrowseScreen(commonState.componentIds.home!, { kind: 'songlist' }) }}>
+          <Text numberOfLines={1}>{t('ui_browse_songlists')}</Text>
+        </TouchableOpacity>
+      </View>
       <HeaderBar
         ref={headerBarRef}
         onSourceChange={handleSourceChange}
@@ -120,6 +134,7 @@ const styles = createStyle({
     width: '100%',
     flex: 1,
   },
+  browse: { minHeight: 44, flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: {
     flex: 1,
   },

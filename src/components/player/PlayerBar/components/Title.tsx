@@ -1,80 +1,15 @@
-import { useI18n } from '@/lang'
-import { TouchableOpacity } from 'react-native'
-import { navigations } from '@/navigation'
-import { usePlayerMusicInfo } from '@/store/player/hook'
-// import { toast } from '@/utils/tools'
-import { useSettingValue } from '@/store/setting/hook'
-import commonState from '@/store/common/state'
-import playerState from '@/store/player/state'
+import { View } from 'react-native'
 import Text from '@/components/common/Text'
-import { LIST_IDS } from '@/config/constant'
-import { createStyle } from '@/utils/tools'
+import { useI18n } from '@/lang'
+import { useTheme } from '@/store/theme/hook'
 
-
-export default ({ isHome }: { isHome: boolean }) => {
-  // const { t } = useTranslation()
-  const musicInfo = usePlayerMusicInfo()
+export default function Title({ music }: { music: LX.Player.MusicInfo }) {
   const t = useI18n()
-  const downloadFileName = useSettingValue('download.fileName')
-
-  const handlePress = () => {
-    // console.log('')
-    // console.log(playMusicInfo)
-    if (!musicInfo.id) return
-    navigations.pushPlayDetailScreen(commonState.componentIds.home!)
-    // toast(global.i18n.t('play_detail_todo_tip'), 'long')
-  }
-
-  const handleLongPress = () => {
-    const listId = playerState.playMusicInfo.listId
-    if (!listId || listId == LIST_IDS.DOWNLOAD) return
-    global.app_event.jumpListPosition()
-  }
-  // console.log('render title')
-
-  const title = musicInfo.id
-    ? musicInfo.singer
-      ? downloadFileName.replace('歌手', musicInfo.singer).replace('歌名', musicInfo.name)
-      : musicInfo.name
-    : t('ui_player_empty')
-  // console.log(playMusicInfo)
-  return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={title} accessibilityHint={t('ui_open_player')} disabled={!musicInfo.id} style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Text size={14} numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>{title}</Text>
-      {musicInfo.qualityVerified && musicInfo.quality ? <Text size={11} style={{ marginLeft: 4, flexShrink: 0 }}>{musicInfo.quality}</Text> : null}
-    </TouchableOpacity>
-  )
+  const theme = useTheme()
+  return <View style={{ flex: 1, minWidth: 0 }}>
+    <Text size={16} numberOfLines={1} color={theme['c-text']}>{music.id ? music.name : t('ui_player_empty')}</Text>
+    {music.id && <Text size={13} numberOfLines={1} color={theme['c-text-sub']}>
+      {[music.singer, music.qualityVerified && music.quality].filter(Boolean).join(' · ')}
+    </Text>}
+  </View>
 }
-// const Singer = () => {
-//   const playMusicInfo = useGetter('player', 'playMusicInfo')
-//   return (
-//     <View style={{ flexGrow: 0, flexShrink: 0 }}>
-//       <Text style={{ width: '100%', color: AppColors.normal }} numberOfLines={1}>
-//         {playMusicInfo ? playMusicInfo.musicInfo.singer : ''}
-//       </Text>
-//     </View>
-//   )
-// }
-// const MusicName = () => {
-//   const playMusicInfo = useGetter('player', 'playMusicInfo')
-//   return (
-//     <View style={{ flexGrow: 0, flexShrink: 1 }}>
-//       <Text style={{ width: '100%', color: AppColors.normal }} numberOfLines={1}>
-//         {playMusicInfo ? playMusicInfo.musicInfo.name : '^-^'}
-//       </Text>
-//     </View>
-//   )
-// }
-
-const styles = createStyle({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    paddingHorizontal: 2,
-    paddingVertical: 3,
-    // paddingBottom: 4,
-    // height: '50%',
-    // backgroundColor: 'rgba(0, 0, 0, .1)',
-  },
-})

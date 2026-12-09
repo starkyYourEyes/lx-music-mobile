@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } 
 import { FlatList, Modal, ScrollView, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
+import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import {
@@ -31,7 +32,8 @@ export const PlatformSwitcher = ({ value, onChange }: { value: Provider, onChang
   return <View style={[styles.tabs, { backgroundColor: theme['c-primary-background'] }]}>{providers.map(provider => <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: value == provider.id }} key={provider.id} onPress={() => { onChange(provider.id) }} style={[styles.tab, value == provider.id && { backgroundColor: theme['c-content-background'] }]}><Text size={14} style={{ fontWeight: value == provider.id ? '600' : '400' }} color={value == provider.id ? theme['c-primary-font'] : theme['c-font-label']}>{provider.name}</Text></TouchableOpacity>)}</View>
 }
 
-const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone: () => void }) => {
+export const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone: () => void }) => {
+  const t = useI18n()
   const theme = useTheme()
   const [visible, setVisible] = useState(false)
   const [message, setMessage] = useState('')
@@ -76,9 +78,9 @@ const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone: () =>
   return <View>
     <View style={styles.actions}>
       {provider == 'qq_music' ? <>
-        <Action label="本机 QQ 授权" disabled={busy} onPress={() => { void openQQ(false) }} />
-        <Action label="其他设备扫码" disabled={busy} onPress={() => { void openQQ(true) }} />
-      </> : <Action label={provider == 'netease' ? '登录网易云音乐' : '登录酷狗音乐'} onPress={() => { setVisible(true) }} />}
+        <Action label={t('ui_qq_device')} disabled={busy} onPress={() => { void openQQ(false) }} />
+        <Action label={t('ui_qq_remote')} disabled={busy} onPress={() => { void openQQ(true) }} />
+      </> : <Action label={t('ui_login_platform', { platform: t(provider == 'netease' ? 'ui_netease' : 'ui_kugou') })} onPress={() => { setVisible(true) }} />}
     </View>
     {message && provider == 'qq_music' ? <Text size={12} style={styles.message}>{message}</Text> : null}
     {provider == 'netease' ? <LoginQrModal visible={visible} onClose={close} /> : null}

@@ -1,61 +1,15 @@
-import { useI18n } from '@/lang'
-import { StyleSheet, TouchableOpacity } from 'react-native'
-import { navigations } from '@/navigation'
-import { usePlayerMusicInfo } from '@/store/player/hook'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import commonState from '@/store/common/state'
-import playerState from '@/store/player/state'
-import { LIST_IDS, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
+import { StyleSheet } from 'react-native'
 import Image from '@/components/common/Image'
-import { useCallback } from 'react'
+import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { setLoadErrorPicUrl, setMusicInfo } from '@/core/player/playInfo'
+import playerState from '@/store/player/state'
 
-const PIC_HEIGHT = scaleSizeH(46)
-
-const styles = StyleSheet.create({
-  image: {
-    width: PIC_HEIGHT,
-    height: PIC_HEIGHT,
-    borderRadius: 12,
-  },
-})
-
-export default ({ isHome }: { isHome: boolean }) => {
-  const musicInfo = usePlayerMusicInfo()
-  const t = useI18n()
-  const handlePress = () => {
-    // console.log('')
-    // console.log(playMusicInfo)
-    if (!musicInfo.id) return
-    navigations.pushPlayDetailScreen(commonState.componentIds.home!)
-
-    // toast(global.i18n.t('play_detail_todo_tip'), 'long')
-  }
-
-  const handleLongPress = () => {
-    if (!isHome) return
-    const listId = playerState.playMusicInfo.listId
-    if (!listId || listId == LIST_IDS.DOWNLOAD) return
-    global.app_event.jumpListPosition()
-  }
-
-  const handleError = useCallback((url: string | number) => {
-    setLoadErrorPicUrl(url as string)
-    setMusicInfo({
-      pic: null,
-    })
-  }, [])
-
-  return (
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_open_player')} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >
-      <Image url={musicInfo.pic} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={styles.image} onError={handleError} />
-    </TouchableOpacity>
-  )
+const onError = (url: string | number) => {
+  if (url != playerState.musicInfo.pic) return
+  setLoadErrorPicUrl(String(url))
+  setMusicInfo({ pic: null })
 }
-
-
-// const styles = StyleSheet.create({
-//   playInfoImg: {
-
-//   },
-// })
+export default function Pic({ url }: { url?: string | null }) {
+  return <Image url={url} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_pic} style={styles.cover} onError={onError} />
+}
+const styles = StyleSheet.create({ cover: { width: 40, height: 40, borderRadius: 4 } })

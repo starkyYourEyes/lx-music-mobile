@@ -3,7 +3,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
 import { useI18n } from '@/lang'
 import { createStyle } from '@/utils/tools'
-import { Icon } from '@/components/common/Icon'
+import { AccountAvatar } from './DrawerAccount'
 import Text from '@/components/common/Text'
 import StatusBar from '@/components/common/StatusBar'
 import { useSettingValue } from '@/store/setting/hook'
@@ -22,11 +22,11 @@ export default () => {
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={t('ui_open_menu')}
-      style={[styles.menu, { backgroundColor: theme['c-primary-background'] }]}
+      style={styles.menu}
       onPress={openMenu}
       activeOpacity={0.65}
     >
-      <Icon color={theme['c-font']} name="menu" size={20} />
+      <AccountAvatar />
     </TouchableOpacity>
   )
 
@@ -36,7 +36,7 @@ export default () => {
       <View style={[styles.container, { minHeight: scaleSizeH(HEADER_HEIGHT) + statusBarHeight, paddingTop: statusBarHeight }]}>
         {drawerPosition == 'left' ? menu : null}
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_open_menu')} style={styles.titleButton} onPress={openMenu}>
-          <Text numberOfLines={1} size={23} style={styles.title}>{id == 'nav_love' ? t('ui_my_music') : t(id)}</Text>
+          <Text numberOfLines={1} size={22} color={theme['c-text']} style={styles.title}>{t(id)}</Text>
         </TouchableOpacity>
         {id == 'nav_search' ? <SearchTypeSelector /> : null}
         {drawerPosition == 'right' ? menu : null}

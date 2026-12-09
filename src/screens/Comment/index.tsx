@@ -11,6 +11,7 @@ import Text from '@/components/common/Text'
 import { useI18n } from '@/lang'
 import { COMPONENT_IDS } from '@/config/constant'
 import { setComponentId } from '@/core/common'
+import MiniPlayer from '@/components/player/PlayerBar'
 import PageContent from '@/components/PageContent'
 import playerState from '@/store/player/state'
 import { scaleSizeH } from '@/utils/pixelRatio'
@@ -176,6 +177,7 @@ export default memo(({ componentId }: {
         </>
       }
 
+      <MiniPlayer componentId={componentId} />
     </PageContent>
   )
 })

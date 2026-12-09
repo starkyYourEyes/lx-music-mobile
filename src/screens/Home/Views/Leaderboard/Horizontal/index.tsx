@@ -1,3 +1,4 @@
+import { getBoardsList } from '@/core/leaderboard'
 import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { createStyle } from '@/utils/tools'
@@ -9,7 +10,7 @@ import { getLeaderboardSetting, saveLeaderboardSetting } from '@/utils/data'
 // import { useTheme } from '@/store/theme/hook'
 
 
-export default () => {
+export default ({ initialSource }: { initialSource?: LX.OnlineSource }) => {
   const leftBarRef = useRef<LeftBarType>(null)
   const musicListRef = useRef<MusicListType>(null)
   const isUnmountedRef = useRef(false)
@@ -25,7 +26,10 @@ export default () => {
 
   useEffect(() => {
     isUnmountedRef.current = false
-    void getLeaderboardSetting().then(({ source, boardId }) => {
+    void getLeaderboardSetting().then(async saved => {
+      const source = initialSource ?? saved.source
+      const boardId = source == saved.source ? saved.boardId : (await getBoardsList(source))[0]?.id
+      if (!boardId || isUnmountedRef.current) return
       leftBarRef.current?.setBound(source, boardId)
       musicListRef.current?.loadList(source, boardId)
     })
@@ -33,7 +37,7 @@ export default () => {
     return () => {
       isUnmountedRef.current = true
     }
-  }, [])
+  }, [initialSource])
 
 
   return (

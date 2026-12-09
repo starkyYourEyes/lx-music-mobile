@@ -52,13 +52,14 @@ const ListItem = memo(({
   }
 }, () => true)
 
-export default () => {
+export default ({ section }: { section?: string }) => {
+  const selected = SETTING_SCREENS.find(id => id == section)
   const renderItem: FlatListType['renderItem'] = ({ item }) => <ListItem id={item} />
   const getkey: FlatListType['keyExtractor'] = item => item
 
   return (
     <FlatList
-      data={SETTING_SCREENS}
+      data={selected ? [selected] : SETTING_SCREENS}
       keyboardShouldPersistTaps={'always'}
       renderItem={renderItem}
       keyExtractor={getkey}

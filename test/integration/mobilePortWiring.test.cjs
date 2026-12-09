@@ -20,11 +20,12 @@ test('private FM preview does not replace the shared temp list before entry', ()
   assert.match(enter, /setTempList\(PRIVATE_FM_TEMP_LIST_ID, state\.privateFmList\)/)
 })
 
-test('vertical primary navigation exposes all five specified destinations', () => {
-  const source = read('src/screens/Home/Vertical/BottomNav.tsx')
-  for (const id of ['nav_recommend', 'nav_search', 'nav_songlist', 'nav_top', 'nav_love']) {
-    assert.match(source, new RegExp(`id: '${id}'`))
-  }
+test('primary tabs and search expose the former navigation destinations', () => {
+  const bottom = read('src/screens/Home/Vertical/BottomNav.tsx')
+  const search = read('src/screens/Home/Views/Search/index.tsx')
+  assert.match(bottom, /NAV_MENUS.map/)
+  assert.match(bottom, /setNavActiveId\(id\)/)
+  for (const kind of ['leaderboard', 'songlist']) assert.ok(search.includes(`kind: '${kind}'`))
 })
 
 test('vertical settings renders every declared listening-time destination', () => {

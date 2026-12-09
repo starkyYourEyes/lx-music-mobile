@@ -14,20 +14,27 @@ interface SonglistInfo {
   tagId: string
 }
 
-export default () => {
+export default ({ initialSource, initialTag }: { initialSource?: LX.OnlineSource, initialTag?: string }) => {
   const headerBarRef = useRef<HeaderBarType>(null)
   const listRef = useRef<ListType>(null)
   const songlistInfo = useRef<SonglistInfo>({ source: 'kw', sortId: '5', tagId: '' })
 
   useEffect(() => {
-    void getSongListSetting().then(info => {
-      songlistInfo.current.source = info.source
-      songlistInfo.current.sortId = info.sortId
-      songlistInfo.current.tagId = info.tagId
+    void getSongListSetting().then(saved => {
+      const source = initialSource ?? saved.source
+      const sameSource = source == saved.source
+      const info = {
+        source,
+        sortId: sameSource ? saved.sortId : songlistState.sortList[source]?.[0]?.id ?? saved.sortId,
+        tagId: initialTag ?? (sameSource ? saved.tagId : ''),
+        tagName: initialTag ?? (sameSource ? saved.tagName : ''),
+      }
+      songlistInfo.current = info
+      if (initialSource != null || initialTag != null) void saveSongListSetting(info)
       headerBarRef.current?.setSource(info.source, info.sortId, info.tagName, info.tagId)
       listRef.current?.loadList(info.source, info.sortId, info.tagId)
     })
-  }, [])
+  }, [initialSource, initialTag])
 
   const handleSortChange: HeaderBarProps['onSortChange'] = (id) => {
     songlistInfo.current.sortId = id

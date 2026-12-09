@@ -1,149 +1,101 @@
-import { memo } from 'react'
-import { ScrollView, TouchableOpacity, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useI18n } from '@/lang'
-import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
+import { useStatusbarHeight } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
 import { Icon } from '@/components/common/Icon'
-import { confirmDialog, createStyle, exitApp as backHome } from '@/utils/tools'
-import { NAV_MENUS } from '@/config/constant'
-import type { InitState } from '@/store/common/state'
-// import { navigations } from '@/navigation'
-// import commonState from '@/store/common/state'
-import { exitApp, setNavActiveId } from '@/core/common'
 import Text from '@/components/common/Text'
+import Dialog, { type DialogType } from '@/components/common/Dialog'
+import PartyLauncher from '@/components/party/PartyLauncher'
+import { confirmDialog, exitApp as backHome, toast } from '@/utils/tools'
+import { DRAWER_ENTRIES } from '@/config/constant'
+import { initPlatformAccount, logoutPlatform, type Provider } from '@/core/platform'
+import { exitPlatformRadio } from '@/store/privateFm/action'
+import { exitApp } from '@/core/common'
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
 import { useSettingValue } from '@/store/setting/hook'
+import { AccountAvatar, platformNames, useDrawerAccounts } from './DrawerAccount'
+import { PlatformLogin } from '../Views/Recommend/components/PlatformHub'
 
-const styles = createStyle({
-  container: {
-    flex: 1,
-    // alignItems: 'center',
-    // justifyContent: 'center',
-    // padding: 10,
-  },
-  header: {
-    paddingTop: 32,
-    paddingBottom: 32,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerText: {
-    fontWeight: '700',
-    textAlign: 'center',
-    marginLeft: 16,
-  },
-  menus: {
-    flex: 1,
-  },
-  list: {
-    paddingTop: 10,
-    paddingBottom: 10,
-  },
-  menuItem: {
-    minHeight: 52,
-    marginHorizontal: 12,
-    marginVertical: 2,
-    borderRadius: 14,
-    flexDirection: 'row',
-    paddingTop: 13,
-    paddingBottom: 13,
-    paddingLeft: 16,
-    paddingRight: 16,
-    alignItems: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  iconContent: {
-    width: 24,
-    alignItems: 'center',
-  },
-  text: {
-    paddingLeft: 20,
-    // fontWeight: '500',
-  },
-})
+const entries = {
+  setting: ['setting', 'nav_setting'],
+  listening_time: ['music_time', 'ui_listening_time'],
+  sync: ['available_updates', 'setting_sync'],
+  backup: ['sd-card', 'setting_backup'],
+  about: ['help', 'setting_about'],
+  back_home: ['home', 'back_home'],
+  nav_exit: ['exit2', 'nav_exit'],
+} as const
 
-const Header = () => {
+function DrawerItem({ icon, label, status, onPress }: { icon: string, label: string, status?: string, onPress: () => void }) {
   const theme = useTheme()
-  const statusBarHeight = useStatusbarHeight()
-  return (
-    <View style={{ paddingTop: statusBarHeight, backgroundColor: theme['c-primary-light-700-alpha-500'] }}>
-      <View style={styles.header}>
-        <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
-        <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
-      </View>
-    </View>
-  )
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={[label, status].filter(Boolean).join(', ')} style={styles.item} onPress={onPress}>
+    <Icon name={icon} rawSize={20} color={theme['c-text-sub']} />
+    <Text numberOfLines={1} size={16} style={styles.label}>{label}</Text>
+    {status ? <Text numberOfLines={1} size={12} color={theme['c-text-sub']}>{status}</Text> : null}
+  </TouchableOpacity>
 }
 
-type IdType = InitState['navActiveId'] | 'nav_exit' | 'back_home'
-
-const MenuItem = ({ id, icon, onPress }: {
-  id: IdType
-  icon: string
-  onPress: (id: IdType) => void
-}) => {
+export default function DrawerNav() {
+  const theme = useTheme()
   const t = useI18n()
-  const activeId = useNavActiveId()
-  const theme = useTheme()
+  const inset = useStatusbarHeight()
+  const showBack = useSettingValue('common.showBackBtn')
+  const showExit = useSettingValue('common.showExitBtn')
+  const accounts = useDrawerAccounts()
+  const dialog = useRef<DialogType>(null)
+  const [provider, setProvider] = useState<Provider | null>(null)
 
-  return activeId == id
-    ? <View accessibilityRole="tab" accessibilityState={{ selected: true }} accessibilityLabel={t(id)} style={[styles.menuItem, { backgroundColor: theme['c-primary-background'] }]}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-primary-font']} />
-        </View>
-        <Text style={styles.text} color={theme['c-primary-font']}>{t(id)}</Text>
-      </View>
-    : <TouchableOpacity accessibilityRole="button" style={styles.menuItem} onPress={() => { onPress(id) }}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-font-label']} />
-        </View>
-        <Text style={styles.text}>{t(id)}</Text>
-      </TouchableOpacity>
+  useEffect(() => {
+    void Promise.all([initPlatformAccount('qq_music'), initPlatformAccount('kugou')]).catch(error => { toast(String(error)) })
+  }, [])
+
+  const close = () => { global.app_event.changeMenuVisible(false) }
+  const openEntry = (id: keyof typeof entries) => {
+    close()
+    if (id == 'back_home') {
+      backHome()
+      return
+    }
+    if (id == 'nav_exit') {
+      void confirmDialog({ message: t('exit_app_tip'), confirmButtonText: t('list_remove_tip_button') }).then(ok => { if (ok) exitApp('Exit Btn') })
+      return
+    }
+    navigations.pushSettingScreen(commonState.componentIds.home!, id == 'setting' ? undefined : id)
+  }
+  return <View style={{ flex: 1, paddingTop: inset, backgroundColor: theme['c-bg'] }}>
+    <View style={styles.header}><AccountAvatar showName /></View>
+    <Text size={13} style={styles.group} color={theme['c-text-sub']}>{t('ui_platform_accounts')}</Text>
+    <FlatList data={DRAWER_ENTRIES.filter(id => (id != 'nav_exit' || showExit) && (id != 'back_home' || showBack))}
+      keyExtractor={id => id} getItemLayout={(_, index) => ({ index, length: 52, offset: index * 52 })}
+      renderItem={({ item }) => {
+        if (item == 'netease' || item == 'qq_music' || item == 'kugou') {
+          return <DrawerItem icon="album" label={t(platformNames[item])} status={t(accounts[item].loggedIn ? 'ui_account_connected' : 'ui_account_disconnected')}
+            onPress={() => { setProvider(item); dialog.current?.setVisible(true) }} />
+        }
+        if (item == 'party') {
+          return <PartyLauncher buttonSize={44} iconSize={20} renderTrigger={(open, joined) =>
+            <DrawerItem icon="share" label={t('ui_listen_together')} status={joined ? t('setting_sync_status_enabled') : undefined} onPress={() => { close(); open() }} />} />
+        }
+        const [icon, label] = entries[item]
+        return <DrawerItem icon={icon} label={t(label)} onPress={() => { openEntry(item) }} />
+      }} />
+    <Dialog ref={dialog} title={provider ? t(platformNames[provider]) : ''} onHide={() => { setProvider(null) }}>
+      {provider && (accounts[provider].loggedIn
+        ? <DrawerItem icon="exit2" label={t('ui_logout')} onPress={() => {
+          exitPlatformRadio(provider)
+          void logoutPlatform(provider).catch(error => { toast(String(error)) })
+          dialog.current?.setVisible(false)
+        }} />
+        : <PlatformLogin key={provider} provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error)) }) }} />)}
+    </Dialog>
+  </View>
 }
 
-export default memo(() => {
-  const theme = useTheme()
-  // console.log('render drawer nav')
-  const showBackBtn = useSettingValue('common.showBackBtn')
-  const showExitBtn = useSettingValue('common.showExitBtn')
-
-  const handlePress = (id: IdType) => {
-    switch (id) {
-      case 'nav_exit':
-        void confirmDialog({
-          message: global.i18n.t('exit_app_tip'),
-          confirmButtonText: global.i18n.t('list_remove_tip_button'),
-        }).then(isExit => {
-          if (!isExit) return
-          exitApp('Exit Btn')
-        })
-        return
-      case 'back_home':
-        backHome()
-        return
-    }
-
-    global.app_event.changeMenuVisible(false)
-    setNavActiveId(id)
-  }
-
-
-  return (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
-      <Header />
-      <ScrollView style={styles.menus}>
-        <View style={styles.list}>
-          {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
-        </View>
-      </ScrollView>
-
-      {
-        showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
-      }
-      {
-        showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
-      }
-    </View>
-  )
+const styles = StyleSheet.create({
+  header: { paddingHorizontal: 16, paddingVertical: 20 },
+  group: { marginHorizontal: 16, marginBottom: 4 },
+  item: { height: 52, paddingHorizontal: 16, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  label: { flex: 1 },
 })
-

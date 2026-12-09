@@ -5,6 +5,7 @@ import { Alert } from 'react-native'
 import { init as musicSdkInit } from '@/utils/musicSdk'
 import { getUserLists, refreshWebDAVList, setUserList } from '@/core/list'
 import { setNavActiveId } from '../common'
+import { migrateNavId } from '@/theme/palette'
 import { getViewPrevState } from '@/utils/data'
 import { bootLog } from '@/utils/bootLog'
 import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
@@ -50,7 +51,7 @@ export default async(appSetting: LX.AppSetting) => {
     initRecentPlayList().catch(err => { console.log(err) }),
     initListeningTimeStats().catch(err => { console.log(err) }),
   ])
-  setNavActiveId((await getViewPrevState()).id)
+  setNavActiveId(migrateNavId((await getViewPrevState()).id))
   void unlink(TEMP_FILE_PATH)
   // await initPrevPlayInfo(appSetting).catch(err => log.error(err)) // 初始化上次的歌曲播放信息
 }

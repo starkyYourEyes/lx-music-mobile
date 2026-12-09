@@ -6,7 +6,8 @@ import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 import ButtonPrimary from '@/components/common/ButtonPrimary'
 import { useSettingValue } from '@/store/setting/hook'
-import { setNavActiveId } from '@/core/common'
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
 import { normalizeRecommendHomeSectionOrder } from '@/core/netease/helpers'
 import { initNeteaseAccount } from '@/store/netease/action'
 import { loadRecommendHome, setRecommendHomeScrollPosition } from '@/store/recommend/action'
@@ -17,7 +18,6 @@ import SpecialCards from './components/SpecialCards'
 import PlaylistRail from './components/PlaylistRail'
 import SongSection from './components/SongSection'
 import ChartRail from './components/ChartRail'
-import RecentPlay from '@/screens/RecentPlay'
 import { PlatformHub, PlatformSwitcher } from './components/PlatformHub'
 import { type Provider } from '@/core/platform'
 
@@ -43,7 +43,6 @@ const NeteaseHome = memo(() => {
   const recentPlayList = useRecentPlayList()
   const home = recommendState.homeRecommendation
   const [specialRefreshKey, setSpecialRefreshKey] = useState(0)
-  const [recentVisible, setRecentVisible] = useState(false)
   const sectionOrder = useSettingValue('recommend.homeSectionOrder')
   const normalizedOrder = useMemo(() => normalizeRecommendHomeSectionOrder(sectionOrder) as LX.RecommendHomeSectionId[], [sectionOrder])
 
@@ -61,8 +60,7 @@ const NeteaseHome = memo(() => {
     void loadRecommendHome(true).catch(err => { console.log(err) })
   }
   const openRecommendSettings = useCallback(() => {
-    global.lx.settingActiveId = 'recommend'
-    setNavActiveId('nav_setting')
+    navigations.pushSettingScreen(commonState.componentIds.home!, 'recommend')
   }, [])
 
   const renderSection = (sectionId: LX.RecommendHomeSectionId) => {
@@ -102,8 +100,7 @@ const NeteaseHome = memo(() => {
     >
       <AccountHeader />
       <SpecialCards recommendPlaylists={home?.recommendPlaylists ?? []} refreshKey={specialRefreshKey} />
-      <SongSection id="recent_play" title={t('recent_play')} list={recentPlayList} onViewAll={() => { setRecentVisible(true) }} />
-      {recentVisible ? <RecentPlay visible={recentVisible} onClose={() => { setRecentVisible(false) }} /> : null}
+      <SongSection id="recent_play" title={t('recent_play')} list={recentPlayList} onViewAll={() => { navigations.pushRecentPlayScreen(commonState.componentIds.home!) }} />
       {home
         ? normalizedOrder.map(renderSection)
         : recommendState.homeRecommendationError

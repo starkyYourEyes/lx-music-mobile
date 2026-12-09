@@ -169,6 +169,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
     }
 
     const handleJumpPosition = () => {
+      global.lx.jumpMyListPosition = false
       requestAnimationFrame(() => {
         const listId = playerState.playMusicInfo.listId
         if (!listId) return
@@ -187,6 +188,7 @@ const List = forwardRef<ListType, ListProps>(({ onShowMenu, onMuiltSelectMode, o
       global.lx.jumpMyListPosition = false
       if (playerState.playMusicInfo.listId) {
         waitJumpListPositionRef.current = true
+        setActiveList(playerState.playMusicInfo.listId)
         updateList(playerState.playMusicInfo.listId)
       } else void getListPrevSelectId().then(updateList)
     } else void getListPrevSelectId().then(updateList)

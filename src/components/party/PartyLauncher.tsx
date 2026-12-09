@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, TouchableOpacity, View } from 'react-native'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
 import Input from '@/components/common/Input'
@@ -124,7 +124,11 @@ const InfoTag = ({ label }: { label: string }) => {
   )
 }
 
-export default ({ buttonSize, iconSize }: { buttonSize: number, iconSize: number }) => {
+export default ({ buttonSize, iconSize, renderTrigger }: {
+  buttonSize: number
+  iconSize: number
+  renderTrigger?: (open: () => void, joined: boolean) => ReactNode
+}) => {
   const theme = useTheme()
   const room = usePartyRoom()
   const playMusicInfo = usePlayMusicInfo()
@@ -249,7 +253,8 @@ export default ({ buttonSize, iconSize }: { buttonSize: number, iconSize: number
 
   return (
     <>
-      <TouchableOpacity
+      {renderTrigger ? renderTrigger(openDialog, !!room) : <TouchableOpacity
+        accessibilityRole="button" accessibilityLabel={TEXT.panelTitle}
         activeOpacity={0.8}
         style={{
           ...styles.launcher,
@@ -268,7 +273,7 @@ export default ({ buttonSize, iconSize }: { buttonSize: number, iconSize: number
         {room
           ? <View style={{ ...styles.onlineDot, backgroundColor: theme['c-button-background-selected'] }} />
           : null}
-      </TouchableOpacity>
+      </TouchableOpacity>}
 
       <Dialog ref={dialogRef} title={room ? TEXT.roomPanelTitle : TEXT.panelTitle} height="72%">
         <ScrollView contentContainerStyle={styles.dialogContent}>

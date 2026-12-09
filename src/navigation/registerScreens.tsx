@@ -7,8 +7,10 @@ import {
   PlayDetail,
   SonglistDetail,
   Comment,
-  // Setting,
 } from '@/screens'
+import SettingScreen from '@/screens/SettingScreen'
+import BrowseScreen from '@/screens/BrowseScreen'
+import RecentPlay from '@/screens/RecentPlay'
 import { Provider } from '@/store/Provider'
 
 import {
@@ -19,7 +21,9 @@ import {
   VERSION_MODAL,
   PACT_MODAL,
   SYNC_MODE_MODAL,
-  // SETTING_SCREEN,
+  SETTING_SCREEN,
+  BROWSE_SCREEN,
+  RECENT_PLAY_SCREEN,
 } from './screenNames'
 import VersionModal from './components/VersionModal'
 import PactModal from './components/PactModal'
@@ -47,7 +51,9 @@ export default () => {
   Navigation.registerComponent(VERSION_MODAL, () => WrappedComponent(VersionModal))
   Navigation.registerComponent(PACT_MODAL, () => WrappedComponent(PactModal))
   Navigation.registerComponent(SYNC_MODE_MODAL, () => WrappedComponent(SyncModeModal))
-  // Navigation.registerComponent(SETTING_SCREEN, () => WrappedComponent(Setting))
+  Navigation.registerComponent(SETTING_SCREEN, () => WrappedComponent(SettingScreen))
+  Navigation.registerComponent(BROWSE_SCREEN, () => WrappedComponent(BrowseScreen))
+  Navigation.registerComponent(RECENT_PLAY_SCREEN, () => WrappedComponent(RecentPlay))
 
   console.info('All screens have been registered...')
 }

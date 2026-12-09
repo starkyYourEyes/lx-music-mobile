@@ -11,7 +11,6 @@ import { useTheme } from '@/store/theme/hook'
 // import { BorderWidths } from '@/theme'
 // import { useTheme } from '@/store/theme/hook'
 import BoardsList, { type BoardsListType, type BoardsListProps } from '../BoardsList'
-import type { InitState as CommonState } from '@/store/common/state'
 import settingState from '@/store/setting/state'
 import { getBoardsList } from '@/core/leaderboard'
 import { COMPONENT_IDS } from '@/config/constant'
@@ -21,7 +20,7 @@ import boardState from '@/store/leaderboard/state'
 
 const MAX_WIDTH = scaleSizeW(200)
 
-export default () => {
+export default ({ initialSource }: { initialSource?: LX.OnlineSource }) => {
   const drawer = useRef<DrawerLayoutFixedType>(null)
   const theme = useTheme()
   const musicListRef = useRef<MusicListType>(null)
@@ -94,14 +93,11 @@ export default () => {
 
 
   useEffect(() => {
-    const handleFixDrawer = (id: CommonState['navActiveId']) => {
-      if (id == 'nav_top') drawer.current?.fixWidth()
-    }
-    global.state_event.on('navActiveIdUpdated', handleFixDrawer)
-
-
     isUnmountedRef.current = false
-    void getLeaderboardSetting().then(({ source, boardId }) => {
+    void getLeaderboardSetting().then(async saved => {
+      const source = initialSource ?? saved.source
+      const boardId = source == saved.source ? saved.boardId : (await getBoardsList(source))[0]?.id
+      if (!boardId || isUnmountedRef.current) return
       boundInfo.current.source = source
       boundInfo.current.id = boardId
       void getBoardsList(source).then(list => {
@@ -113,16 +109,15 @@ export default () => {
     })
 
     return () => {
-      global.state_event.off('navActiveIdUpdated', handleFixDrawer)
       isUnmountedRef.current = true
     }
-  }, [])
+  }, [initialSource])
 
 
   return (
     <DrawerLayoutFixed
       ref={drawer}
-      visibleNavNames={[COMPONENT_IDS.home]}
+      visibleNavNames={[COMPONENT_IDS.home, COMPONENT_IDS.browse]}
       // drawerWidth={width}
       widthPercentage={0.82}
       widthPercentageMax={MAX_WIDTH}

@@ -31,7 +31,7 @@ export default forwardRef<SonglistType, SonglistProps>(({
   }))
 
   const handleOpenDetail = (item: ListInfoItem, index: number) => {
-    navigations.pushSonglistDetailScreen(commonState.componentIds.home!, item)
+    navigations.pushSonglistDetailScreen(commonState.componentIds.browse ?? commonState.componentIds.home!, item)
   }
 
   return (

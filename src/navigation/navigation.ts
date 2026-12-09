@@ -6,7 +6,9 @@ import {
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
-  // SETTING_SCREEN,
+  SETTING_SCREEN,
+  BROWSE_SCREEN,
+  RECENT_PLAY_SCREEN,
 } from './screenNames'
 
 import themeState from '@/store/theme/state'
@@ -387,87 +389,37 @@ export function pushCommentScreen(componentId: string) {
   })
 }
 
-// export function pushSettingScreen(componentId: string) {
-//   /*
-//     Navigation.setDefaultOptions({
-//       topBar: {
-//         background: {
-//           color: '#039893',
-//         },
-//         title: {
-//           color: 'white',
-//         },
-//         backButton: {
-//           title: '', // Remove previous screen name from back button
-//           color: 'white',
-//         },
-//         buttonColor: 'white',
-//       },
-//       statusBar: {
-//         style: 'light',
-//       },
-//       layout: {
-//         orientation: ['portrait'],
-//       },
-//       bottomTabs: {
-//         titleDisplayMode: 'alwaysShow',
-//       },
-//       bottomTab: {
-//         textColor: 'gray',
-//         selectedTextColor: 'black',
-//         iconColor: 'gray',
-//         selectedIconColor: 'black',
-//       },
-//     })
-//   */
-//     const theme = themeState.theme
+export interface BrowseParams {
+  kind: 'leaderboard' | 'songlist'
+  source?: LX.OnlineSource
+  tagId?: string
+}
 
-//     void Navigation.push(componentId, {
-//       component: {
-//         name: SETTING_SCREEN,
-//         options: {
-//           topBar: {
-//             visible: false,
-//             height: 0,
-//             drawBehind: false,
-//           },
-//           statusBar: {
-//             drawBehind: true,
-//             visible: true,
-//             style: getStatusBarStyle(theme.isDark),
-//             backgroundColor: 'transparent',
-//           },
-//           navigationBar: {
-//             // visible: false,
-//             backgroundColor: theme['c-content-background'],
-//           },
-//           layout: {
-//             componentBackgroundColor: theme['c-content-background'],
-//           },
-//           animations: {
-//             push: {
-//               content: {
-//                 translationX: {
-//                   from: windowSizeTools.getSize().width,
-//                   to: 0,
-//                   duration: 300,
-//                 },
-//               },
-//             },
-//             pop: {
-//               content: {
-//                 translationX: {
-//                   from: 0,
-//                   to: windowSizeTools.getSize().width,
-//                   duration: 300,
-//                 },
-//               },
-//             },
-//           },
-//         },
-//       },
-//   })
-// }
+function pushPage(componentId: string, name: string, passProps?: object) {
+  const theme = themeState.theme
+  void Navigation.push(componentId, {
+    component: {
+      name,
+      passProps,
+      options: {
+        topBar: { visible: false, height: 0 },
+        statusBar: { drawBehind: true, visible: true, style: getStatusBarStyle(theme.isDark), backgroundColor: 'transparent' },
+        navigationBar: { backgroundColor: theme['c-bg'] },
+        layout: { componentBackgroundColor: theme['c-bg'] },
+      },
+    },
+  })
+}
+
+export function pushSettingScreen(componentId: string, section?: string) {
+  pushPage(componentId, SETTING_SCREEN, { section })
+}
+export function pushBrowseScreen(componentId: string, params: BrowseParams) {
+  pushPage(componentId, BROWSE_SCREEN, params)
+}
+export function pushRecentPlayScreen(componentId: string) {
+  pushPage(componentId, RECENT_PLAY_SCREEN)
+}
 
 /*
 export function pushSingleScreenApp() {

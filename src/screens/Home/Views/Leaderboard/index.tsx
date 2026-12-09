@@ -3,10 +3,10 @@ import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 // import { AppColors } from '@/theme'
 
-export default () => {
+export default ({ initialSource }: { initialSource?: LX.OnlineSource }) => {
   const isHorizontalMode = useHorizontalMode()
 
   return isHorizontalMode
-    ? <Horizontal />
-    : <Vertical />
+    ? <Horizontal initialSource={initialSource} />
+    : <Vertical initialSource={initialSource} />
 }
