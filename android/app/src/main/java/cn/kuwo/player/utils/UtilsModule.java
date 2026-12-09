@@ -37,8 +37,14 @@ import com.facebook.react.bridge.WritableNativeArray;
 import java.io.File;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
+  private static final Pattern TOAST_RGB_COLOR = Pattern.compile(
+    "(rgba?)\\(\\s*([0-9]{1,3})\\s*,\\s*([0-9]{1,3})\\s*,\\s*([0-9]{1,3})" +
+    "(?:\\s*,\\s*(0(?:\\.[0-9]*)?|1(?:\\.0*)?|\\.[0-9]+))?\\s*\\)", Pattern.CASE_INSENSITIVE);
+
   private final ReactApplicationContext reactContext;
 
   private int listenerCount = 0;
@@ -57,27 +63,60 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     return "UtilsModule";
   }
 
+  private static int parseToastColor(String value, int fallback) {
+    if (value == null) return fallback;
+    String color = value.trim();
+    if (color.isEmpty()) return fallback;
+
+    Matcher match = TOAST_RGB_COLOR.matcher(color);
+    if (!match.matches()) {
+      try {
+        return Color.parseColor(color);
+      } catch (IllegalArgumentException e) {
+        return fallback;
+      }
+    }
+
+    int red = Integer.parseInt(match.group(2));
+    int green = Integer.parseInt(match.group(3));
+    int blue = Integer.parseInt(match.group(4));
+    String alpha = match.group(5);
+    boolean requiresAlpha = "rgba".equalsIgnoreCase(match.group(1));
+    if (red > 255 || green > 255 || blue > 255 || requiresAlpha != (alpha != null)) return fallback;
+    int opacity = alpha == null ? 255 : (int) Math.round(Double.parseDouble(alpha) * 255);
+    return Color.argb(opacity, red, green, blue);
+  }
+
   @ReactMethod
   public void showThemedToast(String message, int duration, String position, String foreground, String background, double fontSize) {
     UiThreadUtil.runOnUiThread(() -> {
-      float density = reactContext.getResources().getDisplayMetrics().density;
-      TextView label = new TextView(reactContext);
-      label.setText(message);
-      label.setTextSize((float) fontSize);
-      label.setTextColor(Color.parseColor(foreground));
-      int horizontal = Math.round(16 * density);
-      int vertical = Math.round(10 * density);
-      label.setPadding(horizontal, vertical, horizontal, vertical);
-      GradientDrawable surface = new GradientDrawable();
-      surface.setColor(Color.parseColor(background));
-      surface.setCornerRadius(8 * density);
-      label.setBackground(surface);
-      Toast toast = new Toast(reactContext);
-      toast.setView(label);
-      toast.setDuration(duration);
-      int gravity = "top".equals(position) ? Gravity.TOP : "center".equals(position) ? Gravity.CENTER : Gravity.BOTTOM;
-      toast.setGravity(gravity | Gravity.CENTER_HORIZONTAL, 0, gravity == Gravity.CENTER ? 0 : Math.round(48 * density));
-      toast.show();
+      try {
+        float density = reactContext.getResources().getDisplayMetrics().density;
+        TextView label = new TextView(reactContext);
+        label.setText(message);
+        label.setTextSize((float) fontSize);
+        label.setTextColor(parseToastColor(foreground, Color.WHITE));
+        int horizontal = Math.round(16 * density);
+        int vertical = Math.round(10 * density);
+        label.setPadding(horizontal, vertical, horizontal, vertical);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(parseToastColor(background, 0xFF2A2A2A));
+        surface.setCornerRadius(8 * density);
+        label.setBackground(surface);
+        Toast toast = new Toast(reactContext);
+        toast.setView(label);
+        toast.setDuration(duration);
+        int gravity = "top".equals(position) ? Gravity.TOP : "center".equals(position) ? Gravity.CENTER : Gravity.BOTTOM;
+        toast.setGravity(gravity | Gravity.CENTER_HORIZONTAL, 0, gravity == Gravity.CENTER ? 0 : Math.round(48 * density));
+        toast.show();
+      } catch (Exception themedError) {
+        Log.w("Utils", "Could not show themed toast", themedError);
+        try {
+          Toast.makeText(reactContext, message, duration).show();
+        } catch (Exception fallbackError) {
+          Log.w("Utils", "Could not show fallback toast", fallbackError);
+        }
+      }
     });
   }
 
