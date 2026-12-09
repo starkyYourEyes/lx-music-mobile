@@ -9,7 +9,8 @@ import { useTheme } from '@/store/theme/hook'
 import { useFontSize } from '@/store/common/hook'
 import type { LibraryFilter } from './librarySort'
 
-export function LibraryHeader({ query, onQuery, onCreate }: {
+export function LibraryHeader({ landscape, query, onQuery, onCreate }: {
+  landscape: boolean
   query: string | null
   onQuery: (query: string | null) => void
   onCreate: () => void
@@ -17,14 +18,13 @@ export function LibraryHeader({ query, onQuery, onCreate }: {
   const t = useI18n()
   const theme = useTheme()
   const fontScale = useFontSize()
-  return <View style={styles.header}>
-    <Pressable style={styles.avatar} accessibilityRole="button" accessibilityLabel={t('ui_open_menu')}
-      onPress={() => { global.app_event.changeMenuVisible(true) }}><AccountAvatar /></Pressable>
-    {query == null
-      ? <Text numberOfLines={1} size={font.pageTitle} color={theme['c-text']} style={styles.title}>{t('nav_library')}</Text>
-      : <TextInput autoFocus value={query} onChangeText={onQuery} returnKeyType="search"
-          placeholder={t('library_search')} accessibilityLabel={t('library_search')} placeholderTextColor={theme['c-text-sub']}
-          style={[styles.input, { color: theme['c-text'], fontSize: font.title * fontScale }]} />}
+  return <View style={[styles.header, landscape && styles.sidebarActions]}>
+    {!landscape && <Pressable style={styles.avatar} accessibilityRole="button" accessibilityLabel={t('ui_open_menu')}
+      onPress={() => { global.app_event.changeMenuVisible(true) }}><AccountAvatar /></Pressable>}
+    {!landscape && query == null && <Text numberOfLines={1} size={font.pageTitle} color={theme['c-text']} style={styles.title}>{t('nav_library')}</Text>}
+    {query != null && <TextInput autoFocus value={query} onChangeText={onQuery} returnKeyType="search"
+      placeholder={t('library_search')} accessibilityLabel={t('library_search')} placeholderTextColor={theme['c-text-sub']}
+      style={[styles.input, { color: theme['c-text'], fontSize: font.title * fontScale }]} />}
     <IconButton accessibilityLabel={t(query == null ? 'library_search' : 'close')} icon={query == null ? 'search-2' : 'close'}
       onPress={() => { onQuery(query == null ? '' : null) }} />
     <Pressable accessibilityRole="button" accessibilityLabel={t('list_create')} style={styles.avatar} onPress={onCreate}>
@@ -91,6 +91,7 @@ export function LibrarySectionHeading({ label, count, expanded, onPress, refresh
 
 const styles = StyleSheet.create({
   header: { minHeight: size.header, paddingHorizontal: space.small, flexDirection: 'row', alignItems: 'center', gap: space.tiny },
+  sidebarActions: { minHeight: size.touch, justifyContent: 'flex-end' },
   title: { flex: 1, fontWeight: font.bold },
   input: { flex: 1, minHeight: size.touch },
   avatar: { minWidth: size.touch, minHeight: size.touch, alignItems: 'center', justifyContent: 'center' },

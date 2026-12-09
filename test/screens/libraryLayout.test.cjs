@@ -11,6 +11,36 @@ const lang = { useI18n: () => key => key }
 const native = { View: 'View', FlatList: 'FlatList', Pressable: 'Pressable', TouchableOpacity: 'Chip', StyleSheet: { create: styles => styles } }
 const layoutModule = () => load(directory + 'libraryLayout.ts', { '@/components/ui/tokens': tokens })
 
+test('横屏隐藏搜索和音乐库的大标题并保留音乐库操作，竖屏显示大标题', () => {
+  const mocks = {
+    'react-native': { ...native, TextInput: 'TextInput' }, '@/lang': lang, '@/store/theme/hook': theme,
+    '@/store/common/hook': { useNavActiveId: () => 'nav_search', useStatusbarHeight: () => 24, useFontSize: () => 1 },
+    '@/utils/tools': { createStyle: styles => styles }, '@/utils/pixelRatio': { scaleSizeH: value => value },
+    '@/store/setting/hook': { useSettingValue: () => 'left' }, '@/config/constant': { HEADER_HEIGHT: 56 },
+    '@/components/common/StatusBar': 'StatusBar', '@/components/common/Text': 'Text', './DrawerAccount': { AccountAvatar: 'Avatar' },
+  }
+  const { LibraryHeader } = load(directory + 'LibraryHeader.tsx', {
+    ...mocks, '@/components/ui': { ...tokens, IconButton: 'IconButton' }, '@/components/ui/Text': 'Text',
+    '../../Vertical/DrawerAccount': { AccountAvatar: 'Avatar' }, '@/core/common': {}, '@/components/common/Icon': {},
+  })
+  function elements(node) {
+    if (!React.isValidElement(node)) return []
+    if (typeof node.type == 'function') return elements(node.type(node.props))
+    return [node, ...React.Children.toArray(node.props.children).flatMap(elements)]
+  }
+  for (const [layout, landscape] of [['Vertical', false], ['Horizontal', true]]) {
+    const Header = load('src/screens/Home/' + layout + '/Header.tsx', mocks).default
+    const search = elements(Header())
+    assert.equal(search.some(node => node.props.children === 'nav_search'), !landscape, layout + ' 搜索标题')
+    const library = elements(LibraryHeader({ landscape, query: null }))
+    assert.equal(library.some(node => node.props.children === 'nav_library'), !landscape, layout + ' 音乐库标题')
+    assert.equal(library.some(node => node.type == 'Avatar'), !landscape, layout + ' 音乐库头像')
+    for (const label of ['library_search', 'list_create']) {
+      assert.ok(library.some(node => node.props.accessibilityLabel == label), layout + ' ' + label)
+    }
+  }
+})
+
 for (const [name, width, height, landscape, columns] of [
   ['竖屏 411×600 保持两列并完整显示首行', 411, 600, false, 2],
   ['横屏 480×250 显示三列并完整显示首行', 480, 250, true, 3],

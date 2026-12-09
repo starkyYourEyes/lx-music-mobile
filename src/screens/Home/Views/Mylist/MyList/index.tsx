@@ -147,15 +147,19 @@ export default function MyList() {
     }
   } else sections.push({ id: 'lists', entries: sorted })
 
+  const header = <LibraryHeader landscape={landscape} query={query} onQuery={setQuery} onCreate={() => nameEdit.current?.showCreate(0)} />
   const controls = <LibraryControls filter={filter} onFilter={setFilter} sort={sort} grid={grid} landscape={landscape} />
   const listHeader = landscape ? <></> : controls
   return <>
-    <LibraryHeader query={query} onQuery={setQuery} onCreate={() => nameEdit.current?.showCreate(0)} />
+    {!landscape && header}
     <View style={styles.content}>
       {landscape && <ScrollView style={[styles.sidebar, {
         width: librarySidebarWidth(width, sidebarScale),
         borderRightColor: theme['c-divider'],
-      }]} keyboardShouldPersistTaps="handled">{controls}</ScrollView>}
+      }]} keyboardShouldPersistTaps="handled">
+        {header}
+        {controls}
+      </ScrollView>}
       <View style={styles.results}>
         {filter == 'platform'
           ? <PlatformLists controls={listHeader} grid={grid} landscape={landscape} sort={sort} query={search} />
