@@ -7,8 +7,13 @@ const { builtinSources } = require('../music/builtinSources')
 
 const portableSettingKey = key => !key.startsWith('player.audioCache.') && !/password|cookie|token|secret|auth|sync|webdav|path|directory|device|window|tray|hotkey|apiSource|fallbackSources|disabledFallbackSources/i.test(key)
 const portableSettings = setting => Object.fromEntries(Object.entries(setting).filter(([key]) => portableSettingKey(key)))
-const mapSettings = (incoming, current) => {
+const mapSettings = (incoming, current, migrateThemeSetting) => {
   if (!isRecord(incoming)) throw new Error('备份设置格式无效')
+  // A restore keeps the device's settings version, so convert legacy preferences before merging.
+  const hasLegacyTheme = typeof incoming['common.isAutoTheme'] == 'boolean' || typeof incoming['theme.id'] == 'string'
+  if (migrateThemeSetting && hasLegacyTheme && !('theme.mode' in incoming) && !('theme.accent' in incoming)) {
+    incoming = { ...incoming, ...migrateThemeSetting(incoming) }
+  }
   const next = { ...current, 'webdav.password': '' }
   for (const [key, value] of Object.entries(incoming)) {
     if (!portableSettingKey(key) || !Object.prototype.hasOwnProperty.call(current, key) || key == 'version') continue
@@ -18,12 +23,12 @@ const mapSettings = (incoming, current) => {
   }
   return next
 }
-const prepareFullRestore = (value, current) => {
+const prepareFullRestore = (value, current, migrateThemeSetting) => {
   if (!isRecord(value)) throw new Error('备份格式无效')
-  if (value.type == 'setting_v2') return [['@setting_v1', mapSettings(value.data, current)]]
+  if (value.type == 'setting_v2') return [['@setting_v1', mapSettings(value.data, current, migrateThemeSetting)]]
   if (value.type != 'allData_v2') throw new Error('请选择完整备份或设置备份')
   validatePlaylistBackup(value)
-  const rows = [['@setting_v1', mapSettings(value.setting, current)]]
+  const rows = [['@setting_v1', mapSettings(value.setting, current, migrateThemeSetting)]]
   const lists = value.playList
   const users = []
   for (const item of lists) {

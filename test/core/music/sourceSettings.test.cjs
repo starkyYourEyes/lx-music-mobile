@@ -47,6 +47,7 @@ test('unrelated settings updates do not invalidate source configuration through 
     '@/store/setting/state': { setting: current }, './migrate': {}, '@/utils/tools': {}, '@/utils': {},
     '@/core/music/sourceSettings': settings(),
     '@/core/music/audioCacheSetting': {},
+    '@/theme/palette': {},
   })
   assert.deepEqual(config.updateSetting({ 'player.playbackRate': 1.25 }).updatedSettingKeys, ['player.playbackRate'])
   const change = config.updateSetting({ 'common.apiSourceByPlatform': { tx: 'user_api_B' } })

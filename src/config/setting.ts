@@ -8,6 +8,7 @@ import { exitApp, tipDialog } from '@/utils/tools'
 import { compareVer } from '@/utils'
 import { normalizeSourceSettings } from '@/core/music/sourceSettings'
 import { migrateAudioCacheSetting } from '@/core/music/audioCacheSetting'
+import { migrateThemeSetting } from '@/theme/palette'
 
 // 业务相关工具方法
 
@@ -180,6 +181,10 @@ export const initSetting = async() => {
   if (setting && compareVer(setting.version ?? '0', '2.7') < 0) {
     const { enable, maxSizeMb } = migrateAudioCacheSetting(setting['player.cacheSize'])
     setting = { ...setting, 'player.audioCache.enable': enable, 'player.audioCache.maxSizeMb': maxSizeMb }
+  }
+
+  if (setting && compareVer(setting.version ?? '0', '2.8') < 0) {
+    setting = { ...setting, ...migrateThemeSetting(setting) }
   }
 
   const updatedSetting = updateSetting(setting, true)

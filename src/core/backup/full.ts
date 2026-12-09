@@ -7,6 +7,7 @@ import { saveListeningTimeStatsNow } from '@/store/listeningTime/action'
 import { pause } from '@/core/player/player'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 import { invalidateSourceRuntimes } from '@/core/sourceRuntime'
+import { migrateThemeSetting } from '@/theme/palette'
 
 export const createFullBackup = async(settingsOnly = false) => {
   await saveListeningTimeStatsNow()
@@ -28,7 +29,7 @@ export const createFullBackup = async(settingsOnly = false) => {
 }
 export const restoreFullBackup = async(backup: unknown) => {
   const current = await getData<LX.AppSetting>('@setting_v1') ?? settingState.setting
-  const rows = prepareFullRestore(backup, current)
+  const rows = prepareFullRestore(backup, current, migrateThemeSetting)
   // Validation completes before altering playback or persistent state.
   await pause()
   playbackCoordinator.invalidate()

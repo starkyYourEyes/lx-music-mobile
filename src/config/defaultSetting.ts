@@ -1,7 +1,7 @@
 import { RECOMMEND_HOME_SECTION_IDS } from './constant'
 
 const defaultSetting: LX.AppSetting = {
-  version: '2.7',
+  version: '2.8',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -97,7 +97,8 @@ const defaultSetting: LX.AppSetting = {
   'player.disabledFallbackSources': [] as string[],
   'webdav.autoRefresh': true,
 
-  // 'theme.id': 'blue_plus',
+  'theme.mode': 'dark',
+  'theme.accent': 'rgb(77, 175, 124)',
   'theme.id': 'green',
   'theme.lightId': 'green',
   'theme.darkId': 'black',

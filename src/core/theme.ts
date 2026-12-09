@@ -1,20 +1,14 @@
+import settingState from '@/store/setting/state'
 import themeActions from '@/store/theme/action'
-import { getTheme } from '@/theme/themes'
-import { updateSetting } from './common'
 import themeState from '@/store/theme/state'
+import { resolveMode } from '@/theme/palette'
+
+export const applyTheme = () => {
+  const setting = settingState.setting
+  const mode = resolveMode(setting['theme.mode'], themeState.shouldUseDarkColors)
+  themeActions.setTheme(mode, setting['theme.accent'])
+}
 
 export const setShouldUseDarkColors = (shouldUseDarkColors: boolean) => {
   themeActions.setShouldUseDarkColors(shouldUseDarkColors)
-}
-
-export const applyTheme = (theme: LX.Theme) => {
-  themeActions.setTheme(theme)
-}
-
-export const setTheme = (id: string) => {
-  updateSetting({ 'theme.id': id })
-  void getTheme().then(theme => {
-    if (theme.id == themeState.theme.id) return
-    applyTheme(theme)
-  })
 }

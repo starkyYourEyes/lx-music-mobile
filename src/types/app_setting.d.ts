@@ -93,6 +93,9 @@ declare global {
        */
       'playBar.marginHorizontal': number
 
+      'theme.mode': 'dark' | 'light' | 'system'
+      'theme.accent': string
+
       /**
        * 主题id
        */

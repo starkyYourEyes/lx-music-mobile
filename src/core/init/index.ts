@@ -6,7 +6,6 @@ import initUserApi from './userApi'
 import initPlayer from './player'
 import dataInit from './dataInit'
 import initSync from './sync'
-import initCommonState from './common'
 import { initDeeplink } from './deeplink'
 import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
@@ -40,7 +39,7 @@ export default async() => {
   bootLog('Setting inited.')
   // console.log(setting)
 
-  await initTheme(setting)
+  initTheme()
   bootLog('Theme inited.')
   await initI18n(setting)
   bootLog('I18n inited.')
@@ -60,8 +59,6 @@ export default async() => {
   bootLog('Player inited.')
   await dataInit(setting)
   bootLog('Data inited.')
-  await initCommonState(setting)
-  bootLog('Common State inited.')
 
   void initSync(setting)
   bootLog('Sync inited.')

@@ -1,16 +1,17 @@
 import { memo } from 'react'
 
-import { View } from 'react-native'
+import { View, type TextStyle } from 'react-native'
 import { createStyle } from '@/utils/tools'
 import Text from '@/components/common/Text'
 
-export default memo(({ title, children }: {
+export default memo(({ title, titleStyle, children }: {
   title: string
+  titleStyle?: TextStyle
   children: React.ReactNode | React.ReactNode[]
 }) => {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={[styles.title, titleStyle]}>{title}</Text>
       {children}
     </View>
   )

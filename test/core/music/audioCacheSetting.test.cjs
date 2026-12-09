@@ -28,6 +28,7 @@ function loadConfig(storage) {
     '@/utils': load('src/utils/index.ts', { './common': {}, '@/utils/simplify-chinese-main': {} }),
     '@/core/music/sourceSettings': load('src/core/music/sourceSettings.ts'),
     '@/core/music/audioCacheSetting': loadSettings(),
+    '@/theme/palette': { migrateThemeSetting: () => ({}) },
   })
 }
 
@@ -50,7 +51,7 @@ test('2.7 migration runs once and keeps other keys', async() => {
   }]])
   const { initSetting } = loadConfig(storage)
   const { setting } = await initSetting()
-  assert.equal(setting.version, '2.7')
+  assert.equal(setting.version, defaults.version)
   assert.equal(setting['player.audioCache.enable'], true)
   assert.equal(setting['player.audioCache.maxSizeMb'], 2048)
   assert.equal(setting['player.cacheSize'], '1500')

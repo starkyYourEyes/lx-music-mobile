@@ -261,6 +261,14 @@ declare global {
     }
 
     type ActiveTheme = ThemeColors & Omit<Theme['config']['extInfo'], 'bg-image'> & Pick<Theme, 'id' | 'name' | 'isDark'> & {
+      'c-bg': string
+      'c-surface-1': string
+      'c-surface-2': string
+      'c-text': string
+      'c-text-sub': string
+      'c-divider': string
+      'c-accent': string
+      'c-on-accent': string
       'c-font': string
       'c-font-label': string
       'c-primary-font': string
