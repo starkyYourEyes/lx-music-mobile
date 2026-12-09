@@ -1,6 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
+const { getSwitchColors } = load('src/components/ui/ToggleSwitch.tsx', {
+  'react-native': {}, '@/store/theme/hook': {},
+})
 
 function render(props, show, theme = {}) {
   const native = { Platform: { OS: 'android' }, StyleSheet: { create: value => value }, View: 'View', Pressable: 'Press', TouchableOpacity: 'Press', Switch: 'Switch' }
@@ -21,23 +24,43 @@ test('Android switch colors follow the active mode and state independently of ac
       const child = row.props.children.at(-1)
       const toggle = child.type(child.props)
       assert.equal(toggle.props.thumbColor, isDark && !value ? '#B3B3B3' : '#FFFFFF')
-      assert.deepEqual(toggle.props.trackColor, { false: theme['c-surface-2'], true: '#339966' })
+      assert.deepEqual(toggle.props.trackColor, { false: isDark ? theme['c-surface-2'] : '#8A8A8A', true: '#339966' })
     }
   }
 })
 
-test('iOS switch colors preserve the native white thumb and use the off track as the background', () => {
-  const { getSwitchColors } = load('src/components/ui/ToggleSwitch.tsx', {
-    'react-native': {}, '@/store/theme/hook': {},
+test('light off switch has 3:1 contrast against both surfaces and its thumb', () => {
+  const color = load('src/utils/color.ts')
+  const { buildPalette } = load('src/theme/palette.ts', {
+    '@/utils/color': color, './themes/themes': load('src/theme/themes/themes.ts').default, '@/config/defaultSetting': {},
   })
+  const theme = buildPalette('light', '#339966')
+  const { trackColor, thumbColor } = getSwitchColors(theme, false, 'android')
+  const luminance = hex => {
+    const [r, g, b] = color.parseRgb(hex).map(channel => {
+      const v = channel / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return r * 0.2126 + g * 0.7152 + b * 0.0722
+  }
+  const track = luminance(trackColor.false)
+  for (const adjacentColor of [theme['c-bg'], theme['c-surface-1'], thumbColor]) {
+    const adjacent = luminance(adjacentColor)
+    const contrast = (Math.max(track, adjacent) + 0.05) / (Math.min(track, adjacent) + 0.05)
+    assert.ok(contrast >= 3, `${trackColor.false} against ${adjacentColor}: ${contrast}:1`)
+  }
+})
+
+test('iOS switch colors preserve the native white thumb and use the off track as the background', () => {
   for (const [isDark, value, thumbColor] of [
     [true, true, undefined], [true, false, '#B3B3B3'],
     [false, true, undefined], [false, false, undefined],
   ]) {
     const surface = isDark ? '#2A2A2A' : '#E8E8E8'
+    const offTrack = isDark ? surface : '#8A8A8A'
     const theme = { isDark, 'c-accent': '#339966', 'c-surface-2': surface, 'c-on-accent': '#000000' }
     assert.deepEqual(getSwitchColors(theme, value, 'ios'), {
-      thumbColor, trackColor: { false: surface, true: '#339966' }, ios_backgroundColor: surface,
+      thumbColor, trackColor: { false: offTrack, true: '#339966' }, ios_backgroundColor: offTrack,
     })
   }
 })

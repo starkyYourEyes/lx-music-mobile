@@ -4,6 +4,21 @@ const load = require('../helpers/load-ts-module.cjs')
 
 const { isHorizontalMode } = load('src/utils/common.ts')
 
+test('player status has a small gap from each timestamp', () => {
+  const tokens = load('src/components/ui/tokens.ts')
+  const PlayInfo = load('src/screens/PlayDetail/Vertical/Player/components/PlayInfo.tsx', {
+    react: { useState: () => [null, () => {}] },
+    'react-native': { StyleSheet: { create: styles => styles }, View: 'View' },
+    '@react-native-community/slider': 'Slider', '@/components/ui/Text': 'Text', '@/components/ui/tokens': tokens,
+    '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/store/player/hook': { useProgress: () => ({ nowPlayTime: 0, maxPlayTime: 120, maxPlayTimeStr: '2:00' }), useStatusText: () => 'Playback error' },
+    '@/utils': { formatPlayTime2: () => '0:00' },
+  }).default
+  const [, times] = PlayInfo({ visible: true }).props.children
+  assert.deepEqual(times.props.children.map(text => text.props.children), ['0:00', 'Playback error', '2:00'])
+  assert.equal(times.props.style.columnGap, tokens.space.small)
+})
+
 test('home and player layout follow rotation and use the same wide-window threshold', () => {
   for (const [width, height, horizontal] of [
     [390, 844, false], [844, 390, true], [390, 844, false],

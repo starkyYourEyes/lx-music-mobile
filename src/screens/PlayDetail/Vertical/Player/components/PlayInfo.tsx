@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Slider from '@react-native-community/slider'
 import Text from '@/components/ui/Text'
-import { font, size } from '@/components/ui/tokens'
+import { font, size, space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { useProgress, useStatusText } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -32,6 +32,6 @@ export default function PlayInfo({ visible }: { visible: boolean }) {
 
 const styles = StyleSheet.create({
   slider: { height: size.touch, marginHorizontal: -14 },
-  times: { flexDirection: 'row', alignItems: 'center' },
+  times: { flexDirection: 'row', alignItems: 'center', columnGap: space.small },
   status: { flex: 1, textAlign: 'center' },
 })
