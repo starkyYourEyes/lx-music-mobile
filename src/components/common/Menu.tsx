@@ -1,5 +1,5 @@
 import { useImperativeHandle, forwardRef, useMemo, useRef, useState, type Ref } from 'react'
-import { View, Animated, TouchableHighlight } from 'react-native'
+import { View, Animated, TouchableHighlight, type TextProps } from 'react-native'
 import { useWindowSize } from '@/utils/hooks'
 
 import Modal, { type ModalType } from './Modal'
@@ -14,7 +14,7 @@ const menuItemWidth = scaleSizeW(100)
 
 export interface Position { w: number, h: number, x: number, y: number, menuWidth?: number, menuHeight?: number }
 export interface MenuSize { width?: number, height?: number }
-export type Menus = Readonly<Array<{ action: string, label: string, disabled?: boolean }>>
+export type Menus = Readonly<Array<{ action: string, label: string, disabled?: boolean, ellipsizeMode?: TextProps['ellipsizeMode'] }>>
 
 const styles = createStyle({
   mask: {
@@ -137,7 +137,7 @@ const Menu = ({
                     key={menu.action}
                     style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height, opacity: 0.4 }}
                   >
-                    <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1}>{menu.label}</Text>
+                    <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>
                   </View>
                 )
               : menu.action == activeId
@@ -146,7 +146,7 @@ const Menu = ({
                       key={menu.action}
                       style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height }}
                     >
-                      <Text style={{ textAlign: center ? 'center' : 'left' }} color={theme['c-primary-font-active']} size={fontSize} numberOfLines={1}>{menu.label}</Text>
+                      <Text style={{ textAlign: center ? 'center' : 'left' }} color={theme['c-primary-font-active']} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>
                     </View>
                   )
                 : (
@@ -156,7 +156,7 @@ const Menu = ({
                       underlayColor={theme['c-primary-background-active']}
                       onPress={() => { menuPress(menu) }}
                     >
-                      <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1}>{menu.label}</Text>
+                      <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>
                     </TouchableHighlight>
                   )
 

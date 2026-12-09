@@ -9,6 +9,7 @@ import { state } from '@/store/userApi'
 import { tipDialog } from '@/utils/tools'
 
 import { useTheme } from '@/store/theme/hook'
+import { countLocalUserApis } from '../../Source/useSources'
 
 interface BtnProps {
   btnStyle?: _DorpDownMenuProps<any[]>['btnStyle']
@@ -31,7 +32,7 @@ export default ({ btnStyle }: BtnProps) => {
   type DorpDownMenuProps = _DorpDownMenuProps<typeof importTypes>
 
   const handleAction: DorpDownMenuProps['onPress'] = ({ action }) => {
-    if (state.list.length > 20) {
+    if (countLocalUserApis(state.list) > 20) {
       void tipDialog({
         message: t('user_api_max_tip'),
         btnText: t('ok'),

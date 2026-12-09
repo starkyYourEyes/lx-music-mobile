@@ -8,7 +8,7 @@ import settingState from '@/store/setting/state'
 import { updateSetting } from '@/core/common'
 import { sourcePlatforms } from '@/core/music/sourceSettings'
 import { useI18n } from '@/lang'
-import { useSources } from './useSources'
+import { toSourceMenuItem, useSources } from './useSources'
 
 export default memo(() => {
   const t = useI18n()
@@ -17,7 +17,7 @@ export default memo(() => {
   return <SubTitle title={t('source_sync_platforms')}>
     <Text size={12}>{t('source_sync_platform_tip')}</Text>
     {sourcePlatforms.map(platform => {
-      const menus = [{ action: '', label: t('source_sync_inherit') }, ...sources.filter(source => !source.platforms || source.platforms.includes(platform)).map(source => ({ action: source.id, label: source.name }))]
+      const menus = [{ action: '', label: t('source_sync_inherit') }, ...sources.filter(source => !source.platforms || source.platforms.includes(platform)).map(toSourceMenuItem)]
       return <View key={platform} style={{ marginTop: 12 }}>
         <Text size={13}>{t(`source_real_${platform}`)}</Text>
         <DorpDownMenu menus={menus} activeId={mapping[platform] ?? ''} btnStyle={{ paddingVertical: 10, paddingHorizontal: 8 }} onPress={({ action }) => {

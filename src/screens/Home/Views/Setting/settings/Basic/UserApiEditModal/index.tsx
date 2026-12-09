@@ -66,6 +66,7 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   // const sourceSelectorRef = useRef<SourceSelectorType>(null)
   // const inputRef = useRef<UrlInputType>(null)
   const [visible, setVisible] = useState(false)
+  const [busy, setBusy] = useState(false)
   const theme = useTheme()
   const t = useI18n()
 
@@ -102,28 +103,29 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   return (
     visible
       ? (
-          <Dialog ref={dialogRef} bgHide={false}>
+          <Dialog ref={dialogRef} bgHide={false} keyHide={!busy} closeBtn={!busy} height="78%">
             <View style={styles.content}>
               {/* <UrlInput ref={inputRef} /> */}
               <Text size={16} style={styles.title}>{t('user_api_title')}</Text>
-              <List />
-              <View style={styles.tips}>
-                <Text style={styles.tipsText} size={12}>
-                  {t('user_api_readme')}
-                </Text>
-                <TouchableOpacity onPress={openFAQPage}>
-                  <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
-                </TouchableOpacity>
-                <View>
+              <List onBusyChange={setBusy}>
+                <View style={styles.tips}>
+                  <Text style={styles.tipsText} size={12}>{t('user_api_readme')}</Text>
+                  <TouchableOpacity onPress={openFAQPage}>
+                    <Text style={{ ...styles.tipsText, textDecorationLine: 'underline' }} size={12} color={theme['c-primary-font']}>FAQ</Text>
+                  </TouchableOpacity>
                   <Text style={styles.tipsText} size={12}>{t('user_api_note')}</Text>
                 </View>
-              </View>
+              </List>
             </View>
             <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
+              <Button disabled={busy} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
                 <Text size={14} color={theme['c-button-font']}>{t('close')}</Text>
               </Button>
-              <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} />
+              {busy
+                ? <Button disabled style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }}>
+                    <Text size={14} color={theme['c-button-font']}>{t('user_api_btn_import')}</Text>
+                  </Button>
+                : <ImportBtn btnStyle={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} />}
             </View>
           </Dialog>
         ) : null
@@ -133,8 +135,7 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
 
 const styles = createStyle({
   content: {
-    // flexGrow: 1,
-    flexShrink: 1,
+    flex: 1,
     paddingHorizontal: 8,
     paddingTop: 15,
     paddingBottom: 10,

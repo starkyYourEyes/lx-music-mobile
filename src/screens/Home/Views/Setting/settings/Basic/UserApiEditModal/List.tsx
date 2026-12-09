@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import Text from '@/components/common/Text'
-import { View, TouchableOpacity, ScrollView } from 'react-native'
+import { View, TouchableOpacity, SectionList } from 'react-native'
 import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
@@ -10,30 +10,36 @@ import { removeUserApi, setUserApiAllowShowUpdateAlert } from '@/core/userApi'
 import { BorderRadius } from '@/theme'
 import CheckBox from '@/components/common/CheckBox'
 import { Icon } from '@/components/common/Icon'
+import Button from '../../../components/Button'
+import { GITHUB_USER_API_REPOS, formatGitHubUserApiName, type GitHubUserApiRepo } from '@/core/userApiSync/repos'
+import { groupSourcesByRepository } from '../../Source/useSources'
+import { runRepositoryAction, type RepositoryAction } from './action'
 
 const formatVersionName = (version: string) => {
   return /^\d/.test(version) ? `v${version}` : version
 }
-const ListItem = ({ item, activeId, onRemove, onChangeAllowShowUpdateAlert }: {
+const ListItem = ({ item, activeId, disabled, onRemove, onChangeAllowShowUpdateAlert }: {
   item: LX.UserApi.UserApiInfo
   activeId: string
+  disabled: boolean
   onRemove: (id: string, name: string) => void
   onChangeAllowShowUpdateAlert: (id: string, enabled: boolean) => void
 }) => {
   const theme = useTheme()
   const t = useI18n()
+  const name = formatGitHubUserApiName(item.name, item.remote)
   const changeAllowShowUpdateAlert = (check: boolean) => {
     onChangeAllowShowUpdateAlert(item.id, check)
   }
   const handleRemove = () => {
-    onRemove(item.id, item.name)
+    onRemove(item.id, name)
   }
 
   return (
     <View style={{ ...styles.listItem, backgroundColor: activeId == item.id ? theme['c-primary-background-active'] : 'transparent' }}>
       <View style={styles.listItemLeft}>
         <Text size={14}>
-          {item.name}
+          {name}
           {
             item.version ? (
               <Text size={12} color={theme['c-font-label']}>{ '   ' + formatVersionName(item.version) }</Text>
@@ -50,10 +56,10 @@ const ListItem = ({ item, activeId, onRemove, onChangeAllowShowUpdateAlert }: {
             <Text size={12} color={theme['c-font-label']}>{item.description}</Text>
           ) : null
         }
-        <CheckBox check={item.allowShowUpdateAlert} label={t('user_api_allow_show_update_alert')} onChange={changeAllowShowUpdateAlert} size={0.86} />
+        <CheckBox disabled={disabled} check={item.allowShowUpdateAlert} label={t('user_api_allow_show_update_alert')} onChange={changeAllowShowUpdateAlert} size={0.86} />
       </View>
       <View style={styles.listItemRight}>
-        <TouchableOpacity style={styles.btn} onPress={handleRemove}>
+        <TouchableOpacity disabled={disabled} style={styles.btn} onPress={handleRemove}>
           <Icon name="close" color={theme['c-button-font']} />
         </TouchableOpacity>
       </View>
@@ -61,20 +67,36 @@ const ListItem = ({ item, activeId, onRemove, onChangeAllowShowUpdateAlert }: {
   )
 }
 
-export interface UserApiEditModalProps {
-  onSave: (rules: string) => void
-  // onSourceChange: SourceSelectorProps['onSourceChange']
-}
-export interface UserApiEditModalType {
-  show: (rules: string) => void
-}
-
-
-export default () => {
+export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => void, children: React.ReactElement }) => {
   const userApiList = useUserApiList()
   const apiSource = useSettingValue('common.apiSource')
   const theme = useTheme()
   const t = useI18n()
+  const sections = useMemo(() => groupSourcesByRepository(userApiList).map(({ key, items }) => ({
+    key, data: items, repo: GITHUB_USER_API_REPOS.find(repo => repo.key == key),
+  })), [userApiList])
+  const running = useRef(false)
+  const [operation, setOperation] = useState<{ key: string, action: RepositoryAction } | null>(null)
+  const [result, setResult] = useState<{ key: string, message: string } | null>(null)
+
+  const handleRepository = async(repo: GitHubUserApiRepo, action: RepositoryAction) => {
+    if (running.current) return
+    running.current = true
+    onBusyChange(true)
+    setOperation({ key: repo.key, action })
+    setResult(null)
+    try {
+      const message = await runRepositoryAction(repo, action, t)
+      if (message) {
+        setResult({ key: repo.key, message })
+        toast(message, 'long')
+      }
+    } finally {
+      running.current = false
+      setOperation(null)
+      onBusyChange(false)
+    }
+  }
 
   const handleRemove = useCallback(async(id: string, name: string) => {
     const confirm = await confirmDialog({
@@ -91,25 +113,25 @@ export default () => {
   }, [])
 
   return (
-    <ScrollView style={styles.scrollView} keyboardShouldPersistTaps={'always'}>
-      <View onStartShouldSetResponder={() => true}>
-        {
-          userApiList.length
-            ? userApiList.map((item) => {
-              return (
-              <ListItem
-                key={item.id}
-                item={item}
-                activeId={apiSource}
-                onRemove={handleRemove}
-                onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert}
-              />
-              )
-            })
-            : <Text style={styles.tipText} color={theme['c-font-label']}>{t('user_api_empty')}</Text>
-        }
-      </View>
-    </ScrollView>
+    <SectionList style={styles.scrollView} sections={sections} keyExtractor={item => item.id} ListFooterComponent={children}
+      keyboardShouldPersistTaps="always" stickySectionHeadersEnabled={false}
+      renderSectionHeader={({ section: { key, repo, data } }) => <View style={styles.section}>
+        <View style={styles.header}>
+          <Text style={styles.groupTitle}>{repo?.label ?? t('user_api_github_local_group')} ({data.length})</Text>
+          {repo && <>
+            <Button size={13} disabled={!!operation} onPress={() => { void handleRepository(repo, 'test') }}>
+              {t(operation?.key == key && operation.action == 'test' ? 'user_api_github_testing' : 'user_api_github_repo_test')}
+            </Button>
+            <Button size={13} disabled={!!operation} onPress={() => { void handleRepository(repo, 'update') }}>
+              {t(operation?.key == key && operation.action == 'update' ? 'user_api_github_importing' : 'user_api_github_repo_update')}
+            </Button>
+          </>}
+        </View>
+        {!data.length && <Text size={13} color={theme['c-font-label']}>{t(repo ? 'user_api_github_repo_empty' : 'user_api_empty')}</Text>}
+        {result?.key == key && <Text size={13} selectable>{result.message}</Text>}
+      </View>}
+      renderItem={({ item }) => <ListItem item={item} activeId={apiSource} disabled={!!operation}
+        onRemove={handleRemove} onChangeAllowShowUpdateAlert={handleChangeAllowShowUpdateAlert} />} />
   )
 }
 
@@ -117,11 +139,20 @@ export default () => {
 const styles = createStyle({
   scrollView: {
     paddingHorizontal: 7,
-    flexGrow: 0,
+    flex: 1,
   },
-  list: {
-    paddingBottom: 15,
-    flexDirection: 'column',
+  section: {
+    marginVertical: 6,
+    gap: 4,
+  },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+  },
+  groupTitle: {
+    flexGrow: 1,
+    marginRight: 5,
   },
   listItem: {
     padding: 10,
@@ -145,11 +176,6 @@ const styles = createStyle({
   btn: {
     padding: 10,
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  tipText: {
-    textAlign: 'center',
-    marginTop: 25,
-    marginBottom: 15,
   },
 })
 
