@@ -231,4 +231,5 @@ test('remote canonicalization accepts registered repos and keeps old ikun remote
 | Task 0 | `db48db6` | `npm ci`（npm 12 需临时 `--allow-remote=all --allow-git=all`，安装脚本保持禁用，仅 macOS 的 `fsevents` 受影响）。修复两处 Linux 问题：`test:logic` 通配符在 sh 下只展开一层（原先只跑 7 项），听歌时长测试写死 UTC+8。基线 173 项逻辑测试、tsc、lint 通过；`assembleRelease`（x86_64）12 分 8 秒成功；`LX_API34` 安装冷启动正常，无 `FATAL EXCEPTION`。 |
 | Task 1 | `bcd45d0` | Codex 实现；验收：190 项测试、tsc、lint 通过；独立计算确认 ID 与桌面算法一致；审阅 zip 读取器的路径、加密、限额、CRC 与解压上限检查。 |
 | Task 2 | `851e3c0` | Codex 实现；验收：200 项测试、tsc、lint 通过；真实网络快照：pdone 17 个脚本（全部下载校验通过）、ikun `V261204` 189 个、guoyue Release 25 个（全部校验通过；其 Release 标签为 `V120609`，压缩包目录为 `V261209`，与桌面处理一致）。 |
-
+| Task 3 | `132b828` | Codex 实现；验收：210 项测试、tsc、lint 通过。审阅了扩展到存储层的改动：普通设置写入行为不变；同步覆盖与原 `overwriteDesktopUserApis` 等价；`setApiSource` 对自定义源仍会重新初始化；目录与设置同批写入的格式与 `createAtomicSnapshot` 一致。 |
+| Task 4 | `a82bcfa`、`b35858c` | Codex 实现；验收方决定手动导入上限只统计本机导入（桌面无此上限）。模拟器（API 34，中文）实测：pdone 更新确认框“替换 0 个、导入 17 个”，名称带“ · pdone”；guoyue 从 Release 导入 25 个；ikun 准备 26 秒、写入 6 秒，导入 175 个、跳过 14 个缺少脚本头的文件；更新一个仓库不影响其他仓库；主源按仓库分段筛选；备用源搜索并一次添加 2 个。发现并修复：管理弹窗列表无法滚到底（不允许点背景关闭的弹窗仍在拦截触摸），仓库分组改为可折叠、默认只展开主源所在组。真实网络播放：主源 fish_music（pdone）播放咪咕《晴天》，媒体会话 PLAYING，缓存键 `mg_3790007_128k_user_api_github_f14598961aa0d2ff`。截图：scratchpad `shots/`。 |
