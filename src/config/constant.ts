@@ -24,6 +24,7 @@ export const LIST_IDS = {
 export enum COMPONENT_IDS {
   home = 'home',
   playDetail = 'playDetail',
+  listDetail = 'listDetail',
   songlistDetail = 'songlistDetail',
   comment = 'comment',
   setting = 'setting',

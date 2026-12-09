@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ListInfoItem } from '@/store/songlist/state'
 import { DAILY_RECOMMEND_CARD_ID } from '@/core/netease/helpers'
 
-export interface RecentList extends ListInfoItem { platformDetail?: boolean }
+export interface RecentList extends ListInfoItem { platformDetail?: boolean, kind?: 'leaderboard' }
 interface Visit { list: RecentList, scope: string }
 let visits: Visit[] = []
 const listeners = new Set<() => void>()

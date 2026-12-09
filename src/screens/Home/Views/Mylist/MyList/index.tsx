@@ -27,7 +27,7 @@ import ListProfileEdit, { type ListProfileEditType } from './ListProfileEdit'
 
 const report = (error: Error) => { toast(String(error.message ?? error)) }
 
-export default function MyList({ onSelectList, visible }: { onSelectList: () => void, visible: boolean }) {
+export default function MyList() {
   const t = useI18n()
   const allLists = useMyList()
   const { profiles, collapsed } = useListProfiles()
@@ -49,12 +49,12 @@ export default function MyList({ onSelectList, visible }: { onSelectList: () => 
   const matches = (item: Entry) => item.name.toLocaleLowerCase().includes(search)
 
   useBackHandler(useCallback(() => {
-    if (!visible || commonState.navActiveId != 'nav_library' || Object.keys(commonState.componentIds).length > 1) return false
+    if (commonState.navActiveId != 'nav_library' || Object.keys(commonState.componentIds).length > 1) return false
     if (query != null) setQuery(null)
     else if (filter != null) setFilter(null)
     else return false
     return true
-  }, [visible, query, filter]))
+  }, [query, filter]))
 
   const move = (id: string, offset: number) => {
     if (settingState.setting['list.librarySort'] != 'custom' || !offset) return
@@ -105,7 +105,7 @@ export default function MyList({ onSelectList, visible }: { onSelectList: () => 
       subtitle: profiles[id]?.description ? profiles[id].description : summary && t('library_tracks', { count: summary.count }),
       onPress: () => {
         setActiveList(id)
-        onSelectList()
+        navigations.pushListDetailScreen(commonState.componentIds.home!, { kind: 'my', listId: id })
       },
       onMore: menu,
     }

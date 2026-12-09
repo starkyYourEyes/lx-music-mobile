@@ -1,4 +1,11 @@
 {
+  "detail_search": "搜尋歌單內歌曲",
+  "detail_locate": "定位目前歌曲",
+  "detail_top": "回到頂部",
+  "detail_copy": "複製到本機歌單",
+  "detail_copied": "已複製 {count} 首歌曲",
+  "detail_copied_from": "複製自{source}的「{title}」",
+  "detail_partial_duration": "共 {total} 首 · 已載入 {count} 首，時長 {duration}",
   "home_netease": "網易雲",
   "home_kugou": "酷狗",
   "home_daily": "每日推薦",

@@ -1,4 +1,11 @@
 {
+  "detail_search": "搜索歌单内歌曲",
+  "detail_locate": "定位当前歌曲",
+  "detail_top": "返回顶部",
+  "detail_copy": "复制到本地歌单",
+  "detail_copied": "已复制 {count} 首歌曲",
+  "detail_copied_from": "复制自{source}的「{title}」",
+  "detail_partial_duration": "共 {total} 首 · 已加载 {count} 首，时长 {duration}",
   "home_netease": "网易云",
   "home_kugou": "酷狗",
   "home_daily": "每日推荐",

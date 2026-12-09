@@ -10,6 +10,7 @@ import {
 } from '@/screens'
 import SettingScreen from '@/screens/SettingScreen'
 import BrowseScreen from '@/screens/BrowseScreen'
+import ListDetail from '@/screens/ListDetail'
 import RecentPlay from '@/screens/RecentPlay'
 import { Provider } from '@/store/Provider'
 
@@ -17,6 +18,7 @@ import {
   HOME_SCREEN,
   PLAY_DETAIL_SCREEN,
   SONGLIST_DETAIL_SCREEN,
+  LIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
   VERSION_MODAL,
   PACT_MODAL,
@@ -46,6 +48,7 @@ function WrappedComponent(Component: any) {
 export default () => {
   Navigation.registerComponent(HOME_SCREEN, () => WrappedComponent(Home))
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
+  Navigation.registerComponent(LIST_DETAIL_SCREEN, () => WrappedComponent(ListDetail))
   Navigation.registerComponent(SONGLIST_DETAIL_SCREEN, () => WrappedComponent(SonglistDetail))
   Navigation.registerComponent(COMMENT_SCREEN, () => WrappedComponent(Comment))
   Navigation.registerComponent(VERSION_MODAL, () => WrappedComponent(VersionModal))

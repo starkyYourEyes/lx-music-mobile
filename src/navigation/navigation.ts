@@ -4,18 +4,19 @@ import { Navigation } from 'react-native-navigation'
 import {
   HOME_SCREEN,
   PLAY_DETAIL_SCREEN,
-  SONGLIST_DETAIL_SCREEN,
+  LIST_DETAIL_SCREEN,
   COMMENT_SCREEN,
   SETTING_SCREEN,
   BROWSE_SCREEN,
-  RECENT_PLAY_SCREEN,
 } from './screenNames'
 
 import themeState from '@/store/theme/state'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { getStatusBarStyle } from './utils'
 import { windowSizeTools } from '@/utils/windowSizeTools'
+import type { ListDetailParams } from '@/screens/ListDetail/model'
 import { type ListInfoItem } from '@/store/songlist/state'
+export type { ListDetailParams } from '@/screens/ListDetail/model'
 
 // const store = getStore()
 // const getTheme = () => getter('common', 'theme')(store.getState())
@@ -201,110 +202,16 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
     })
   })
 }
-export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem, kind?: 'leaderboard') {
-  const theme = themeState.theme
-
-  requestAnimationFrame(() => {
-    void Navigation.push(componentId, {
-      component: {
-        name: SONGLIST_DETAIL_SCREEN,
-        passProps: {
-          info: kind ? { ...info, kind } : info,
-        },
-        options: {
-          topBar: {
-            visible: false,
-            height: 0,
-            drawBehind: false,
-          },
-          statusBar: {
-            drawBehind: true,
-            visible: true,
-            style: getStatusBarStyle(theme.isDark),
-            backgroundColor: 'transparent',
-          },
-          navigationBar: {
-            // visible: false,
-            backgroundColor: theme['c-content-background'],
-          },
-          layout: {
-            componentBackgroundColor: theme['c-content-background'],
-          },
-          animations: {
-            push: {
-              sharedElementTransitions: kind == 'leaderboard' ? [] : [
-                {
-                  fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,
-                  toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
-                  interpolation: { type: 'spring' },
-                },
-              ],
-              elementTransitions: [
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.songlistDetail_title,
-                  alpha: {
-                    from: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
-                  },
-                  translationX: {
-                    from: 16, // Animate translationX from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-              ],
-              // content: {
-              //   scaleX: {
-              //     from: 1.2,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              //   scaleY: {
-              //     from: 1.2,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              //   alpha: {
-              //     from: 0,
-              //     to: 1,
-              //     duration: 200,
-              //   },
-              // },
-            },
-            pop: {
-              sharedElementTransitions: kind == 'leaderboard' ? [] : [
-                {
-                  fromId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_to_${info.id}`,
-                  toId: `${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${info.id}`,
-                  interpolation: { type: 'spring' },
-                },
-              ],
-              elementTransitions: [
-                {
-                  id: NAV_SHEAR_NATIVE_IDS.songlistDetail_title,
-                  alpha: {
-                    to: 0, // We don't declare 'to' value as that is the element's current alpha value, here we're essentially animating from 0 to 1
-                    duration: 300,
-                  },
-                  translationX: {
-                    to: 16, // Animate translationX from 16dp to 0dp
-                    duration: 300,
-                  },
-                },
-              ],
-              // content: {
-              //   alpha: {
-              //     from: 1,
-              //     to: 0,
-              //     duration: 200,
-              //   },
-              // },
-            },
-          },
-        },
-      },
-    })
-  })
+export function pushListDetailScreen(componentId: string, params: ListDetailParams) {
+  pushPage(componentId, LIST_DETAIL_SCREEN, { params })
 }
+
+export function pushSonglistDetailScreen(componentId: string, info: ListInfoItem, kind?: 'leaderboard') {
+  pushListDetailScreen(componentId, kind == 'leaderboard'
+    ? { kind, source: info.source, boardId: info.id, info }
+    : { kind: 'online', source: info.source, id: info.id, info })
+}
+
 export function pushCommentScreen(componentId: string) {
   /*
     Navigation.setDefaultOptions({
@@ -418,7 +325,7 @@ export function pushBrowseScreen(componentId: string, params: BrowseParams) {
   pushPage(componentId, BROWSE_SCREEN, params)
 }
 export function pushRecentPlayScreen(componentId: string) {
-  pushPage(componentId, RECENT_PLAY_SCREEN)
+  pushListDetailScreen(componentId, { kind: 'virtual', id: 'recent' })
 }
 
 /*

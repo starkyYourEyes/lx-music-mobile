@@ -7,7 +7,9 @@ import { getAccountRevision, getPlatformStatus, initPlatformAccount, providers, 
 import { cachedPlatformPlaylists, refreshPlatformPlaylists } from '@/core/platform/catalog'
 import { playlistIdentity } from '@/core/platform/session'
 import { platformNames } from '../../Vertical/DrawerAccount'
-import { PlatformLogin, PlatformPlaylistDetail } from '../Recommend/components/PlatformHub'
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
+import { PlatformLogin } from '../Recommend/components/PlatformHub'
 import { LibrarySectionHeading } from './LibraryHeader'
 import LibraryList, { type Section } from './MyList/List'
 import { sortLibraryLists } from './librarySort'
@@ -48,7 +50,6 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, sort, quer
   loggedIn: boolean
   selector: ReactElement
 }) {
-  const [detail, setDetail] = useState<LX.PlatformPlaylistSummary>()
   const created = useCatalog(provider, 'created', loggedIn)
   const collected = useCatalog(provider, 'collected', loggedIn)
   const sections: Section[] = []
@@ -59,7 +60,11 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, sort, quer
         name: item.name,
         kind: 'platform' as const,
         cover: item.coverUrl,
-        onPress: () => { setDetail(item) },
+        onPress: () => {
+          navigations.pushListDetailScreen(commonState.componentIds.home!, {
+            kind: 'platform', provider, playlist: { id: item.sourceListId, name: item.name, img: item.coverUrl },
+          })
+        },
       }))
       sections.push({
         id: kind,
@@ -74,11 +79,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, sort, quer
     {!loggedIn && <PlatformLogin provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) }) }} />}
     {[created.error, collected.error].filter(Boolean).map((error, i) => <Text key={i} size={font.secondary}>{error}</Text>)}
   </>
-  return <>
-    <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} scrollKey={'platform:' + provider} />
-    {detail && <PlatformPlaylistDetail provider={provider} playlist={{ id: detail.sourceListId, name: detail.name, img: detail.coverUrl }}
-      onClose={() => { setDetail(undefined) }} />}
-  </>
+  return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} scrollKey={'platform:' + provider} />
 }
 
 export default function PlatformLists(props: Props) {

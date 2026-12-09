@@ -1,4 +1,11 @@
 {
+  "detail_search": "Search this playlist",
+  "detail_locate": "Locate current track",
+  "detail_top": "Back to top",
+  "detail_copy": "Copy to a local playlist",
+  "detail_copied": "Copied {count} tracks",
+  "detail_copied_from": "Copied from {title} on {source}",
+  "detail_partial_duration": "{total} tracks · {count} loaded ({duration})",
   "home_netease": "NetEase",
   "home_kugou": "Kugou",
   "home_daily": "Daily picks",

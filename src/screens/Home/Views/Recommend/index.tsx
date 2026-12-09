@@ -6,7 +6,7 @@ import { EmptyState, font, radius, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
-import { normalizeRecommendHomeSectionOrder } from '@/core/netease/helpers'
+import { normalizeRecommendHomeSectionOrder, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
 import { initPlatformAccount, type Provider } from '@/core/platform'
 import { pause, play } from '@/core/player/player'
 import { useI18n } from '@/lang'
@@ -27,7 +27,7 @@ import { useTheme } from '@/store/theme/hook'
 import { toast } from '@/utils/tools'
 import { useDrawerAccounts } from '../../Vertical/DrawerAccount'
 import AccountHeader from './components/AccountHeader'
-import { PlatformLogin, PlatformPlaylistDetail } from './components/PlatformHub'
+import { PlatformLogin } from './components/PlatformHub'
 import SpecialCards from './components/SpecialCards'
 import { buildQuickGrid, type QuickItem } from './quickGrid'
 import { HomeFeed, playSection, type HomeSection } from './homeShelf'
@@ -76,7 +76,6 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const netease = useNeteaseHome(wy, account, loggedIn, order, componentId)
   const platform = usePlatformHome(provider, account, loggedIn, order)
   const sections = wy ? netease.sections : platform.sections
-  const [detail, setDetail] = useState<RecentList | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
   const recent = useRecentPlayList()
@@ -109,14 +108,16 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   }, [wy, account, loggedIn])
 
   const openPlaylist = (item: RecentList) => {
-    if (item.platformDetail) setDetail(item)
-    else navigations.pushSonglistDetailScreen(componentId, item)
+    if (item.platformDetail) navigations.pushListDetailScreen(componentId, { kind: 'platform', provider, playlist: item })
+    else if (item.source == 'wy' && parseDailySongCategoryPlaylistId(item.id)) {
+      navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: item.id, source: item.source, info: item })
+    } else navigations.pushSonglistDetailScreen(componentId, item, item.kind)
   }
   const showAll = (section: Pick<HomeSection, 'id' | 'title'>) => {
     if (section.id == 'recent_play') navigations.pushRecentPlayScreen(componentId)
+    else if (section.id == 'daily' || section.id == 'love') navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: section.id, provider })
     else openShelf(componentId, provider, section.id, section.title)
   }
-  const loveSection: HomeSection = { id: 'love', title: t('home_liked'), songs: love, onRefresh: () => { void loadLove().catch(report) } }
   const refreshRecent = async() => {
     const latest = await initRecentPlayList()
     global.state_event.recentPlayListUpdated([...latest])
@@ -145,11 +146,10 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     switch (item.kind) {
       case 'fm': startFm(); break
       case 'daily':
-        if (wy) openPlaylist({ source, id: DAILY_RECOMMEND_TEMP_LIST_ID, name: item.title, author: '', img: item.cover })
-        else if (dailySection) showAll(dailySection)
+        navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'daily', provider })
         break
       case 'recent': showAll(recentSection); break
-      case 'love': showAll(loveSection); break
+      case 'love': navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'love' }); break
       case 'list': {
         const list = history.find(list => list.id == item.id)
         if (list) openPlaylist(list)
@@ -193,13 +193,10 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     {wy && netease.state.homeRecommendationError && <EmptyState icon="available_updates" title={t('home_load_failed')}
       action={{ label: t('version_btn_failed'), onPress: refresh }} />}
   </>
-  return <>
-    <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={selected == 'love' ? [loveSection] : [...sections, recentSection]}
-      refreshing={refreshing} onRefresh={refresh} onOpen={openPlaylist} onShowAll={showAll}
-      offset={wy ? netease.state.account == account ? netease.state.scrollPosition : 0 : platform.cache.offset}
-      saveOffset={wy ? setRecommendHomeScrollPosition : offset => { platform.cache.offset = offset }} />
-    {detail && <PlatformPlaylistDetail provider={provider} playlist={detail} onClose={() => { setDetail(null) }} />}
-  </>
+  return <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={[...sections, recentSection]}
+    refreshing={refreshing} onRefresh={refresh} onOpen={openPlaylist} onShowAll={showAll}
+    offset={wy ? netease.state.account == account ? netease.state.scrollPosition : 0 : platform.cache.offset}
+    saveOffset={wy ? setRecommendHomeScrollPosition : offset => { platform.cache.offset = offset }} />
 }
 
 let lastProvider: Provider = 'netease'
