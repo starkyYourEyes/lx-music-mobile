@@ -64,15 +64,15 @@
 | `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:58` | 点私人 FM 卡 | handleOpen → enterPrivateFmMode，进入连续播放 | 首页 → 快捷网格 → 私人 FM | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:79` | 私人 FM 卡播放／暂停 | handleTogglePrivateFm 初次进入 FM，已激活时暂停／续播 | 首页 → 私人 FM → 播放控件 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:58` | 点私人雷达卡 | openSonglist(card) 打开私人雷达歌单 | 首页 → 网易云雷达歌单货架 → 歌单详情 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:79` | 私人雷达卡播放／暂停 | handleTogglePlaylist → playSonglist，相同歌单则暂停／续播 | 首页 → 雷达歌单 → 播放控件 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:79` | 私人雷达卡播放／暂停 | handleTogglePlaylist → playSonglist，相同歌单则暂停／续播 | 首页 → 私人雷达封面右下角 → 播放／暂停 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SpecialCards.tsx:194` | 横滑浏览多个快捷卡 | 横向 FlatList 移到其他卡 | 首页 → 快捷网格浏览 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlaylistRail.tsx:58` | 横滑浏览雷达、每日分类或推荐歌单 | 滑动当前货架的 FlatList | 首页 → 对应歌单货架 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlaylistRail.tsx:29` | 点雷达／每日分类／推荐歌单卡 | handlePress → pushSonglistDetailScreen，带入歌单资料 | 首页 → 对应货架 → 歌单详情 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlaylistRail.tsx:50` | 每日分类旁的偏好按钮 | openRecommendSettings 指定 recommend 分组并打开设置 | 首页 → 每日分类偏好 → 设置 → 推荐 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/ChartRail.tsx:52` | 横滑浏览榜单卡 | 横向 FlatList 展示后续榜单 | 首页 → 排行榜货架 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/ChartRail.tsx:20` | 点网易云榜单卡 | pushSonglistDetailScreen，以 wy 和榜单 ID 打开 | 首页 → 排行榜货架 → 榜单详情 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/SongSection.tsx:35` | 点风格、相似歌曲或最近播放中的歌曲 | handlePlay → setTempList → playList(TEMP, index) | 首页 → 对应歌曲货架 → 歌曲行 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/SongSection.tsx:45` | 点歌曲爱心 | addListMusics 将歌曲加入 LOVE | 首页 → 歌曲行 → 喜欢 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/SongSection.tsx:35` | 点风格、相似歌曲或最近播放中的歌曲 | handlePlay → setTempList → playList(TEMP, index) | 首页 → 对应歌曲货架 → 点按歌曲卡片 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/SongSection.tsx:45` | 点歌曲爱心 | addListMusics 将歌曲加入 LOVE | 首页 → 长按歌曲卡片 → ActionSheet → 收藏歌曲／从喜欢的音乐移除 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SongSection.tsx:70`、`src/screens/Home/Views/Recommend/index.tsx:105` | 最近播放「查看全部」 | setRecentVisible(true)，打开 RecentPlay | 首页 → 快捷网格／最近播放货架 → 最近播放详情 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SongSection.tsx:72` | 风格、相似歌曲区块刷新 | onRefresh 当前接首页 refresh。新货架需按区块请求 | 首页 → 对应货架 → 刷新 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/SongSection.tsx:76` | 播放本区全部歌曲 | playAll → setTempList → playList(TEMP, 0) | 首页 → 歌曲货架 → 播放全部 | Task 5 |
@@ -109,7 +109,7 @@
 | `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:197` | 播放全部 | play(0) → setTempList 后从头播放 | 首页 → 平台歌曲货架 → 播放全部 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:197` | 连续播放（模块支持时） | play(0, true) → enterPlatformRadio，续取推荐 | 首页 → 当前平台推荐货架 → 连续播放 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:197` | 查看全部歌曲／收起 | setExpanded 切换前六首与全部歌曲 | 首页 → 歌曲货架 → 显示全部／返回 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:199` | 点推荐歌曲 | play(index) 从所选歌曲开始 | 首页 → 平台货架 → 歌曲行 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:199` | 点推荐歌曲 | play(index) 从所选歌曲开始 | 首页 → 平台货架 → 点按歌曲卡片 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:202` | 点推荐歌单 | onOpen → setDetail(playlist) | 首页 → 平台歌单货架 → 平台歌单详情 | Task 5 |
 | `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:203` | 查看全部歌单／收起 | setExpanded 切换前六张与全部歌单 | 首页 → 平台歌单货架 → 显示全部／返回 | Task 5 |
 
@@ -840,8 +840,8 @@
 | `src/screens/Home/Vertical/DrawerNav.tsx:141` | 首页抽屉 · 竖屏 · 返回桌面（开启显示返回按钮时） | backHome()，让应用进入后台 | 建议抽屉 → 返回桌面，继续受 common.showBackBtn 控制 | Task 4 |
 | `src/screens/Home/Horizontal/Aside.tsx:140` | 首页侧栏 · 横屏 · 返回桌面（开启显示返回按钮时） | backHome()，让应用进入后台 | 建议抽屉 → 返回桌面，继续受 common.showBackBtn 控制 | Task 12 |
 | `src/screens/Home/Views/Recommend/index.tsx:99` | 推荐首页 · 网易云快捷卡与货架 · 下拉刷新首页 | refresh → loadRecommendHome(true)，更新快捷卡 refreshKey | 建议保留下拉手动刷新整页，同时提供各货架独立刷新并保留 FM 队列 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:200` | 平台推荐货架 · QQ 音乐与酷狗 · QQ 收藏并反馈平台 | feedback(song, false) 同时加入 LOVE 和调用 platformFeedback | 建议 QQ 推荐歌曲 ⋮ → 收藏并同步到 QQ 音乐 | Task 5 |
-| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:200` | 平台推荐货架 · QQ 音乐与酷狗 · QQ「不感兴趣」 | feedback(song, true) 向 QQ 提交反馈，成功后从本模块移除 | 建议 QQ 推荐歌曲 ⋮ → 不感兴趣，保留与本机不喜欢名单的区别 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:200` | 平台推荐货架 · QQ 音乐与酷狗 · QQ 收藏并反馈平台 | feedback(song, false) 同时加入 LOVE 和调用 platformFeedback | 长按 QQ 推荐歌曲卡片 → ActionSheet → 收藏并同步到 QQ 音乐 | Task 5 |
+| `src/screens/Home/Views/Recommend/components/PlatformHub.tsx:200` | 平台推荐货架 · QQ 音乐与酷狗 · QQ「不感兴趣」 | feedback(song, true) 向 QQ 提交反馈，成功后从本模块移除 | 长按 QQ 推荐歌曲卡片 → ActionSheet → 不感兴趣 | Task 5 |
 | `src/screens/Home/Views/SongList/HeaderBar/OpenList/index.tsx:52` | 歌单广场 · 来源、排序、分类与按链接打开 · 「打开」指定歌单 | Modal.show(currentSource)，打开 ID／链接输入框 | 建议歌单广场顶栏 ⋮ → 按链接或 ID 打开 | Task 6 |
 | `src/screens/Home/Views/SongList/HeaderBar/OpenList/Modal.tsx:40` | 歌单广场 · 来源、排序、分类与按链接打开 · 输入歌单 ID、链接或平台支持的代码 | setText。使用广场当前平台，不支持跨源 | 建议歌单广场 → 按链接或 ID 打开 → 输入框 | Task 6 |
 | `src/screens/Home/Views/SongList/HeaderBar/OpenList/Modal.tsx:97`、`src/screens/Home/Views/SongList/HeaderBar/OpenList/index.tsx:32` | 歌单广场 · 来源、排序、分类与按链接打开 · 确认打开指定歌单 | handleConfirm 验证非空并截到 500 字，onOpenId → pushSonglistDetailScreen | 建议歌单广场 → 按链接或 ID 打开 → 确认 | Task 6 |
