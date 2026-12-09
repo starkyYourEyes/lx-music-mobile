@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Switch, TouchableOpacity, View } from 'react-native'
 import Text from './Text'
 import { Icon } from '@/components/common/Icon'
 import { useTheme } from '@/store/theme/hook'
@@ -17,7 +17,7 @@ interface Props<T extends string> {
   disabled?: boolean
   title: string
   description?: string
-  control: { type: 'switch', value: boolean, onChange: (value: boolean) => void }
+  control: { type: 'switch', value: boolean, onChange: (value: boolean) => void, help?: ReactNode }
   | ({ type: 'segmented' | 'select' } & Choice<T>)
   | { type: 'custom', content: ReactNode }
   | { type: 'link', onPress: () => void, detail?: string }
@@ -26,9 +26,12 @@ interface Props<T extends string> {
 export function SettingRow<T extends string = string>({ title, description, control, disabled = false }: Props<T>) {
   const theme = useTheme()
   const style = [styles.row, disabled && styles.disabled, { borderBottomColor: theme['c-divider'] }]
+  const isSwitch = control.type === 'switch'
+  const textAccessibility = isSwitch ? { accessible: false, importantForAccessibility: 'no' as const } : {}
+  const titleText = <Text {...textAccessibility} style={styles.title} size={font.title} color={theme['c-text']}>{title}</Text>
   const label = <View style={control.type === 'custom' ? undefined : control.type === 'segmented' ? styles.segmentLabel : styles.copy}>
-    <Text size={font.title} color={theme['c-text']}>{title}</Text>
-    {description ? <Text size={font.secondary} color={theme['c-text-sub']}>{description}</Text> : null}
+    {isSwitch && control.help ? <View style={styles.inline}>{titleText}{control.help}</View> : titleText}
+    {description ? <Text {...textAccessibility} size={font.secondary} color={theme['c-text-sub']}>{description}</Text> : null}
   </View>
   if (control.type === 'custom') {
     return <View style={style}>{label}{control.content}</View>
@@ -49,14 +52,16 @@ export function SettingRow<T extends string = string>({ title, description, cont
     </View>
   }
   if (control.type === 'switch') {
-    return <TouchableOpacity style={[style, styles.inline]} accessibilityRole="switch" disabled={disabled} accessibilityState={{ checked: control.value, disabled }}
-      accessibilityLabel={title} accessibilityHint={description} onPress={() => { control.onChange(!control.value) }}>
+    // The default iOS thumb is white and keeps its native shadow while untinted.
+    const whiteThumb = Platform.OS === 'ios' ? undefined : '#FFFFFF'
+    return <Pressable style={({ pressed }) => [style, styles.inline, styles.switchRow, pressed && styles.pressed]} disabled={disabled}
+      accessible={false} focusable={false} importantForAccessibility="no" onPress={() => { control.onChange(!control.value) }}>
       {label}
-      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-        <Switch value={control.value} trackColor={{ false: theme['c-surface-2'], true: theme['c-accent'] }}
-          thumbColor={theme[control.value ? 'c-on-accent' : 'c-text-sub']} />
-      </View>
-    </TouchableOpacity>
+      <Switch accessibilityLabel={title} accessibilityHint={description} accessibilityState={{ checked: control.value, disabled }}
+        disabled={disabled} value={control.value} onValueChange={control.onChange}
+        trackColor={{ false: theme['c-surface-2'], true: theme['c-accent'] }} ios_backgroundColor={theme['c-surface-2']}
+        thumbColor={!control.value && theme.isDark ? '#B3B3B3' : whiteThumb} />
+    </Pressable>
   }
   const selection = control.type === 'select' ? control.options.find(option => option.id === control.value) : undefined
   const detail = control.type === 'link' ? control.detail : selection?.label
@@ -85,6 +90,9 @@ export function SettingRow<T extends string = string>({ title, description, cont
 const styles = StyleSheet.create({
   row: { minHeight: size.row, justifyContent: 'center', paddingVertical: space.medium, paddingHorizontal: space.gutter, gap: space.small, borderBottomWidth: StyleSheet.hairlineWidth },
   inline: { flexDirection: 'row', alignItems: 'center' },
+  switchRow: { paddingVertical: space.small },
+  pressed: { opacity: 0.75 },
+  title: { flexShrink: 1 },
   disabled: { opacity: 0.5 },
   copy: { flex: 1, minWidth: 0 },
   detail: { maxWidth: '40%' },
