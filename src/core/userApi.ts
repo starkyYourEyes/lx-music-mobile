@@ -1,13 +1,13 @@
 import { action, state } from '@/store/userApi'
-import { addUserApi, getUserApiSyncData as getUserApiSyncDataFromStore, overwriteDesktopUserApis, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiRepository } from '@/utils/data'
+import { addUserApi, getUserApiSyncData as getUserApiSyncDataFromStore, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiCatalogKey, userApiRepository } from '@/utils/data'
 import { invalidateSourceRuntimes, loadPrimarySource } from '@/core/sourceRuntime'
 import { log as writeLog } from '@/utils/log'
 import settingState from '@/store/setting/state'
-import { normalizeSourceSettings } from '@/core/music/sourceSettings'
+import { normalizeSourceSettings, remapSourceSettingIds } from '@/core/music/sourceSettings'
 import { getAvailableSourceIds } from '@/core/music/sourceRegistry'
 import { updateSetting } from './common'
 import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
-import { IKUN_REPOSITORY } from './userApiSync/repos'
+import { buildUserApiOverwrite } from '@/core/userApiSync/helpers'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 
 
@@ -68,47 +68,79 @@ export const getUserApiSyncData = async() => {
   return getUserApiSyncDataFromStore()
 }
 
-export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
-  const list = await overwriteDesktopUserApis(data)
-  await applyUpdatedUserApiList(list)
-}
+type Replacement = Pick<ReturnType<typeof buildGitHubReplacement>, 'nextApis' | 'scriptsToSave'> & { idMap?: Record<string, string> }
 
-const applyUpdatedUserApiList = async(list: LX.UserApi.UserApiInfo[]) => {
-  playbackCoordinator.invalidate()
-  await invalidateSourceRuntimes()
-  setUserApiList(list)
-  const nextApiId = settingState.setting['common.apiSource']
-  if (!/^user_api/.test(nextApiId)) {
+const replaceUserApis = async(build: (existing: LX.UserApi.UserApiInfo[]) => Replacement) => {
+  let idMap: Record<string, string> = {}
+  await userApiRepository.mutate(existing => {
+    const result = build(existing)
+    idMap = result.idMap ?? {}
+    return result
+  }, {
+    async writeCatalog(catalog) {
+      const availableIds = getAvailableSourceIds(catalog.apis)
+      await updateSetting(current => normalizeSourceSettings({
+        ...current,
+        ...remapSourceSettingIds(current, idMap),
+      }, availableIds), [[userApiCatalogKey, catalog]])
+    },
+    onCommitted(list) {
+      action.setUserApiList(list)
+      playbackCoordinator.invalidate()
+    },
+  })
+  // The durable update is complete even if the new script cannot initialize.
+  try {
+    await invalidateSourceRuntimes()
     const { setApiSource } = await import('./apiSource')
-    setApiSource(nextApiId)
-    return
+    setApiSource(settingState.setting['common.apiSource'])
+  } catch (error) {
+    writeLog.error(error)
   }
-  await setUserApi(nextApiId)
 }
 
-let githubUpdate: Promise<{ count: number, skipped: string[], version: string }> | null = null
-export const updateGitHubUserApis = async() => {
-  githubUpdate ??= (async() => {
-    const client = createGitHubClient()
-    const { snapshot, items } = await (async() => {
-      try {
-        const snapshot = await client.getSnapshot(IKUN_REPOSITORY)
-        return { snapshot, items: await client.downloadSnapshot(snapshot) }
-      } catch (error: any) {
-        error.existingSourcesRetained = true
-        throw error
-      }
-    })()
-    let skipped: string[] = []
-    const list = await userApiRepository.mutate(existing => {
-      const result = buildGitHubReplacement(existing, items, IKUN_REPOSITORY)
-      skipped = result.skipped
-      return result
-    })
-    await applyUpdatedUserApiList(list)
-    return { count: items.length - skipped.length, skipped, version: snapshot.version }
-  })().finally(() => { githubUpdate = null })
-  return githubUpdate
+export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
+  await replaceUserApis(existing => buildUserApiOverwrite(existing, data))
+}
+
+export const testGitHubUserApiRepository = async(repository: string) => createGitHubClient().testRepository(repository)
+
+export const prepareGitHubUserApiUpdate = async(repository: string) => {
+  const client = createGitHubClient()
+  try {
+    const snapshot = await client.getSnapshot(repository)
+    const items = await client.downloadSnapshot(snapshot)
+    const existing = await userApiRepository.getList()
+    buildGitHubReplacement(existing, items, repository)
+
+    const commit = async() => {
+      let skipped: string[] = []
+      await replaceUserApis(current => {
+        // The list may have changed while the preview was open.
+        const result = buildGitHubReplacement(current, items, repository)
+        skipped = result.skipped
+        return result
+      })
+      return { imported: items.length - skipped.length, skipped }
+    }
+    let pending: ReturnType<typeof commit> | undefined
+    return {
+      repository,
+      version: snapshot.version,
+      localCount: existing.filter(api => api.remote?.repository == repository).length,
+      remoteCount: snapshot.files.length,
+      commit: async() => {
+        pending ??= commit().catch(error => {
+          pending = undefined
+          throw error
+        })
+        return pending
+      },
+    }
+  } catch (error: any) {
+    error.existingSourcesRetained = true
+    throw error
+  }
 }
 
 export const setUserApiAllowShowUpdateAlert = async(id: string, enable: boolean) => {

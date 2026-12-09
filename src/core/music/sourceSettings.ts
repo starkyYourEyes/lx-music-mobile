@@ -6,6 +6,27 @@ export interface SourceSettings {
 }
 export const sourcePlatforms: LX.OnlineSource[] = ['kw', 'kg', 'tx', 'wy', 'mg']
 
+export const remapSourceSettingIds = (setting: Partial<SourceSettings>, idMap: Record<string, string>): Partial<LX.AppSetting> => {
+  const patch: Partial<SourceSettings> = {}
+  const remap = (id: string) => Object.hasOwn(idMap, id) ? idMap[id] : id
+  const primary = setting['common.apiSource']
+  if (primary && remap(primary) != primary) patch['common.apiSource'] = remap(primary)
+  const platforms = setting['common.apiSourceByPlatform']
+  if (platforms) {
+    for (const platform of sourcePlatforms) {
+      const id = platforms[platform]
+      if (!id || remap(id) == id) continue
+      patch['common.apiSourceByPlatform'] ??= { ...platforms }
+      patch['common.apiSourceByPlatform'][platform] = remap(id)
+    }
+  }
+  for (const key of ['player.fallbackSources', 'player.disabledFallbackSources'] as const) {
+    const ids = setting[key]
+    if (ids?.some(id => remap(id) != id)) patch[key] = ids.map(remap)
+  }
+  return patch
+}
+
 // Omitted registry means loading, while an empty registry is authoritative.
 export const normalizeSourceSettings = (setting: Partial<SourceSettings>, availableIds?: ReadonlySet<string>): SourceSettings => {
   const valid = (id: unknown): id is string => typeof id == 'string' && id.length > 0 && (!availableIds || availableIds.has(id))

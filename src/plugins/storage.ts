@@ -57,16 +57,25 @@ export const getData = async<T = unknown>(key: string): Promise<T | null> => {
   }
   return parsed as T
 }
-export const saveDataMultiple = async(datas: Array<[string, any]>) => {
+export const saveDataMultiple = async(datas: Array<[string, any]>, requireAll = false) => {
   await initializeStorage()
-  if (writesSuspended) return
+  const skippedWrite = () => {
+    if (requireAll) throw new Error(global.i18n.t('metadata_edit_modal_failed'))
+  }
+  if (writesSuspended) {
+    skippedWrite()
+    return
+  }
   const rows: Array<[string, string]> = []
   for (const [key, value] of datas) {
     const provider = secretProvider(key)
     if (provider) {
       await secureTask(provider, async() => writeSecret(key, provider, value))
     } else if (key == '@setting_v1') {
-      if (webdavUnavailable && !value['webdav.password']) continue
+      if (webdavUnavailable && !value['webdav.password']) {
+        skippedWrite()
+        continue
+      }
       if (typeof value['webdav.password'] == 'string') {
         await secureTask('webdav', async() => writeSecret('@webdav_password', 'webdav', value['webdav.password']))
         // Writes to this provider are serialized by secureTask.
@@ -76,7 +85,8 @@ export const saveDataMultiple = async(datas: Array<[string, any]>) => {
       rows.push([key, JSON.stringify({ ...value, 'webdav.password': '' })])
     } else rows.push([key, JSON.stringify(value)])
   }
-  if (!writesSuspended) await db.write(rows, [], false)
+  if (writesSuspended) skippedWrite()
+  else await db.write(rows, [], false)
 }
 export const saveData = async(key: string, value: any) => saveDataMultiple([[key, value]])
 export const removeDataMultiple = async(keys: string[]) => {

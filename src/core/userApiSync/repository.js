@@ -17,10 +17,11 @@ const createUserApiRepository = ({ snapshot, loadLegacy, readScript, writeScript
     getList: () => enqueue(() => clone(state.apis)),
     getScript: id => enqueue(() => state.scripts[id] ? readScript(state.scripts[id]) : ''),
     readAll: () => enqueue(async() => Promise.all(state.apis.map(async api => ({ ...clone(api), script: await readScript(state.scripts[api.id]) })))),
-    mutate: build => enqueue(async() => {
+    mutate: (build, { writeCatalog = snapshot.write, onCommitted } = {}) => enqueue(async() => {
       const { nextApis, scriptsToSave = [] } = build(clone(state.apis))
       const scripts = { ...state.scripts }
       const staged = []
+      let next
       try {
         for (const [id, script] of scriptsToSave) {
           const key = createKey(id)
@@ -29,19 +30,21 @@ const createUserApiRepository = ({ snapshot, loadLegacy, readScript, writeScript
           scripts[id] = key
         }
         const nextScripts = Object.fromEntries(nextApis.map(api => [api.id, scripts[api.id]]))
-        const next = { apis: nextApis, scripts: nextScripts }
-        await snapshot.write(next)
-        const oldScripts = Object.values(state.scripts)
-        state = next
-        const retained = new Set(Object.values(nextScripts))
-        for (const key of oldScripts) {
-          if (!retained.has(key) && key.includes(':generation:')) await removeScript(key).catch(() => {})
-        }
-        return clone(nextApis)
+        next = { apis: nextApis, scripts: nextScripts }
+        await writeCatalog(next)
       } catch (error) {
         for (const key of staged) await removeScript(key).catch(() => {})
         throw error
       }
+      const oldScripts = Object.values(state.scripts)
+      state = next
+      const list = clone(nextApis)
+      onCommitted?.(list)
+      const retained = new Set(Object.values(next.scripts))
+      for (const key of oldScripts) {
+        if (!retained.has(key) && key.includes(':generation:')) await removeScript(key).catch(() => {})
+      }
+      return list
     }),
   }
 }

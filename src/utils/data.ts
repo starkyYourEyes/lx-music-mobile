@@ -1,7 +1,7 @@
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
-import { buildUserApiOverwrite, normalizeApiInfoForSync } from '@/core/userApiSync/helpers'
+import { normalizeApiInfoForSync } from '@/core/userApiSync/helpers'
 import { createUserApiRepository } from '@/core/userApiSync/repository'
 import { createAtomicSnapshot } from './atomicSnapshot'
 import { createLatestAsyncValue } from './latestAsyncValue'
@@ -538,8 +538,9 @@ export const removeSyncHostHistory = async(index: number) => {
   await saveData(syncHostHistoryPrefix, syncHostHistory)
 }
 
+export const userApiCatalogKey = '@user_api_catalog_v1'
 export const userApiRepository = createUserApiRepository({
-  snapshot: createAtomicSnapshot('@user_api_catalog_v1'),
+  snapshot: createAtomicSnapshot(userApiCatalogKey),
   loadLegacy: async() => {
     const apis = (await getData<LX.UserApi.UserApiInfo[]>(userApiPrefix) ?? []).map(info => {
       const { script, ...metadata } = info as LX.UserApi.UserApiInfo & { script?: string }
@@ -548,7 +549,7 @@ export const userApiRepository = createUserApiRepository({
     return { apis, scripts: Object.fromEntries(apis.map(api => [api.id, `${userApiPrefix}${api.id}`])) }
   },
   readScript: async key => await getData<string>(key) ?? '',
-  writeScript: saveData,
+  writeScript: async(key, script) => saveDataMultiple([[key, script]], true),
   removeScript: removeData,
   createKey: id => `${userApiPrefix}:generation:${id}:${Date.now()}:${Math.random().toString(36).slice(2)}`,
 })
@@ -605,9 +606,6 @@ export const addUserApi = async(script: string): Promise<LX.UserApi.UserApiInfo>
   }
   await userApiRepository.mutate(apis => ({ nextApis: [...apis, apiInfo], scriptsToSave: [[apiInfo.id, script]] }))
   return apiInfo
-}
-export const overwriteDesktopUserApis = async(data: LX.Sync.UserApi.Data): Promise<LX.UserApi.UserApiInfo[]> => {
-  return userApiRepository.mutate(apis => buildUserApiOverwrite(apis, data))
 }
 export const removeUserApi = async(ids: string[]) => {
   return userApiRepository.mutate(apis => ({ nextApis: apis.filter(api => !ids.includes(api.id)) }))

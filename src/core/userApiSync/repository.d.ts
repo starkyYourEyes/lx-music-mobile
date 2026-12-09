@@ -10,5 +10,8 @@ export function createUserApiRepository(io: {
   getList: () => Promise<LX.UserApi.UserApiInfo[]>
   getScript: (id: string) => Promise<string>
   readAll: () => Promise<Array<LX.UserApi.UserApiInfo & { script: string }>>
-  mutate: (build: (apis: LX.UserApi.UserApiInfo[]) => { nextApis: LX.UserApi.UserApiInfo[], scriptsToSave?: Array<[string, string]> }) => Promise<LX.UserApi.UserApiInfo[]>
+  mutate: (
+    build: (apis: LX.UserApi.UserApiInfo[]) => { nextApis: LX.UserApi.UserApiInfo[], scriptsToSave?: Array<[string, string]> },
+    options?: { writeCatalog?: (catalog: Catalog) => Promise<void>, onCommitted?: (list: LX.UserApi.UserApiInfo[]) => void },
+  ) => Promise<LX.UserApi.UserApiInfo[]>
 }

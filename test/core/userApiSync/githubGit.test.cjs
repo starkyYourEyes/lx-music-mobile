@@ -152,7 +152,7 @@ test('metadata and fallback failures never reach the real update catalog mutatio
     './common': { updateSetting() { throw new Error('failed download must not mutate settings') } },
     '@/core/userApiSync/githubClient': { createGitHubClient: () => createGitHubClient(request), buildGitHubReplacement },
   })
-  await assert.rejects(userApi.updateGitHubUserApis(), error => {
+  await assert.rejects(userApi.prepareGitHubUserApiUpdate(IKUN_REPOSITORY), error => {
     assert.equal(error.existingSourcesRetained, true)
     assert.equal(error.code, 'GITHUB_SNAPSHOT_FAILED')
     assert.deepEqual(error.failures.map(reason => reason.status), [403, 403])

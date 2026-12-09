@@ -17,7 +17,7 @@ export interface PlaybackSourceAdapter {
   capabilities: (signal?: AbortSignal) => Promise<Partial<Record<LX.OnlineSource, LX.Quality[]>>>
   resolve: (song: LX.Music.MusicInfoOnline, quality: LX.Quality, options: { purpose: 'play' | 'preload' | 'download', signal?: AbortSignal }) => Promise<SourceResolution>
 }
-export const getAvailableSourceIds = () => new Set([...builtinSources.filter(item => !item.disabled).map(item => item.id), ...state.list.map(item => item.id)])
+export const getAvailableSourceIds = (list = state.list) => new Set([...builtinSources.filter(item => !item.disabled).map(item => item.id), ...list.map(item => item.id)])
 const gdAdapter: PlaybackSourceAdapter = {
   id: 'gdstudio',
   fingerprint: 'gdstudio:1',

@@ -17,6 +17,7 @@
   "source_sync_provider": "Provider and API terms",
   "source_sync_gd_notice": "GD is a third-party public API for NetEase audio URLs. No login or account credentials are sent. The app shares 50 requests per 5 minutes, reserving the last 5 for foreground playback. Preloading and downloads count too. Reported quality may be unknown. Follow the provider’s API terms and applicable copyright rules.",
   "source_sync_preload_notice": "Preloading and skip-on-failure controls are in Playback settings and use these source rules. With playback cache disabled, only the resolved URL is reused; audio byte reuse is not guaranteed.",
+  "user_api_sync_pull_not_allowed": "The other device does not allow pulling custom sources",
   "source_sync_push_denied": "The desktop rejected the push. Enable receiving mobile sources in its source sync settings first.",
   "setting__play_preload_next": "Buffer the next track in advance",
   "setting__play_preload_next_tip": "Prepare the next track after 5 seconds of stable playback. With automatic skipping enabled, skip unavailable tracks for this run. After 5 consecutive failures, stop searching and stop playback when the current track ends.",

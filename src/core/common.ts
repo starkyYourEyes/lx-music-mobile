@@ -13,7 +13,7 @@ import commonActions from '@/store/common/action'
 import commonState, { type InitState as CommonStateType } from '@/store/common/state'
 
 import { storageDataPrefix } from '@/config/constant'
-import { saveData } from '@/plugins/storage'
+import { saveData, saveDataMultiple } from '@/plugins/storage'
 import { throttle } from '@/utils/common'
 import { getSelectedManagedFolder, saveFontSize, saveViewPrevState, setSelectedManagedFolder } from '@/utils/data'
 import { showPactModal as handleShowPactModal } from '@/navigation'
@@ -22,9 +22,13 @@ import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
 import { shutdownPartyRoom } from '@/core/party'
 
 
-const throttleSaveSetting = throttle(() => {
-  void saveData(storageDataPrefix.setting, settingState.setting)
-})
+let settingWrite = Promise.resolve()
+const enqueueSettingWrite = async(write: () => Promise<void>) => {
+  const result = settingWrite.then(write)
+  settingWrite = result.catch(() => {})
+  return result
+}
+const throttleSaveSetting = throttle(async() => enqueueSettingWrite(async() => saveData(storageDataPrefix.setting, settingState.setting)))
 
 /**
  * 初始化设置
@@ -35,11 +39,20 @@ export const initSetting = async() => {
   return setting
 }
 
-/**
- * 更新设置
- * @param setting 新设置
- */
-export const updateSetting = (setting: Partial<LX.AppSetting>) => {
+type SettingPatch = (current: LX.AppSetting) => Partial<LX.AppSetting>
+// With companion rows, persist the whole batch before notifying settings listeners.
+export function updateSetting(setting: Partial<LX.AppSetting>): void
+export function updateSetting(setting: SettingPatch, rows: Array<[string, unknown]>): Promise<void>
+export function updateSetting(setting: Partial<LX.AppSetting> | SettingPatch, rows: Array<[string, unknown]> = []) {
+  if (typeof setting == 'function') {
+    return enqueueSettingWrite(async() => {
+      const before = settingState.setting
+      const patch = setting(before)
+      await saveDataMultiple([...rows, [storageDataPrefix.setting, { ...before, ...patch }]], true)
+      // A normal settings edit during the write has its own queued save.
+      settingActions.updateSetting(before === settingState.setting ? patch : setting(settingState.setting))
+    })
+  }
   settingActions.updateSetting(setting)
   throttleSaveSetting()
 }

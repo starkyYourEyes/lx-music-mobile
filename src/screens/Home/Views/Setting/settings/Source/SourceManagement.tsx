@@ -12,7 +12,8 @@ import UserApiEditModal, { type UserApiEditModalType } from '../Basic/UserApiEdi
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
 import { pullUserApiFromServer, pushUserApiToServer } from '@/core/userApiSync'
-import { updateGitHubUserApis } from '@/core/userApi'
+import { prepareGitHubUserApiUpdate } from '@/core/userApi'
+import { IKUN_REPOSITORY } from '@/core/userApiSync/repos'
 // import { importUserApi, removeUserApi } from '@/core/userApi'
 
 export default memo(() => {
@@ -34,8 +35,9 @@ export default memo(() => {
     if (githubRunning) return
     setGithubRunning(true)
     try {
-      const result = await updateGitHubUserApis()
-      Alert.alert(result.version, [t('phase1_github_success', { count: result.count, skipped: result.skipped.length }), ...result.skipped].join('\n'))
+      const update = await prepareGitHubUserApiUpdate(IKUN_REPOSITORY)
+      const result = await update.commit()
+      Alert.alert(update.version, [t('phase1_github_success', { count: result.imported, skipped: result.skipped.length }), ...result.skipped].join('\n'))
     } catch (error: any) {
       const reasons = error.failures ?? [error]
       const messages = reasons.map((reason: any) => {

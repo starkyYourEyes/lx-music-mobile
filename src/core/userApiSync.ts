@@ -15,9 +15,11 @@ export const getRemoteUserApiMeta = async() => {
 
 export const pullUserApiFromServer = async(mode: LX.Sync.UserApi.SyncMode) => {
   const queue = getReadyUserApiQueue()
-  const data = mode == 'merge'
-    ? await queue.user_api_pull(mode, await getUserApiSyncData())
-    : await queue.user_api_pull(mode)
+  const local = mode == 'merge' ? await getUserApiSyncData() : undefined
+  const data = await (local ? queue.user_api_pull(mode, local) : queue.user_api_pull(mode)).catch((error: unknown) => {
+    if (String(error).includes('user_api_pull_not_allowed')) throw new Error(global.i18n.t('user_api_sync_pull_not_allowed'))
+    throw error
+  })
   await setUserApiSyncData(data)
   return data
 }
