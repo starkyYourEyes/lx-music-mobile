@@ -1,109 +1,57 @@
-import { memo, useEffect } from 'react'
-import { View, AppState } from 'react-native'
-import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
-import StatusBar from '@/components/common/StatusBar'
-import MoreBtn from './MoreBtn'
-
-import Header from './components/Header'
-import { setComponentId } from '@/core/common'
-import { COMPONENT_IDS } from '@/config/constant'
-import PageContent from '@/components/PageContent'
-import commonState, { type InitState as CommonState } from '@/store/common/state'
-
-import Pic from './Pic'
-// import ControlBtn from './ControlBtn'
-import Lyric from './Lyric'
-import Player from './Player'
-import { createStyle } from '@/utils/tools'
-import { marginLeftRaw } from './constant'
+import { useEffect } from 'react'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { GradientView, space } from '@/components/ui'
+import { getTargetMusicInfo } from '@/core/player/helpers'
+import { useI18n } from '@/lang'
+import { navigations } from '@/navigation'
 import { useStatusbarHeight } from '@/store/common/hook'
-// import MoreBtn from './MoreBtn2'
+import { usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook'
+import { useTheme } from '@/store/theme/hook'
+import { useUserApiList } from '@/store/userApi/hook'
+import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
+import { useCoverColor } from '@/utils/useCoverColor'
+import Header from '../Vertical/components/Header'
+import Lyric from '../Vertical/Lyric'
+import Pic from '../Vertical/Pic'
+import Player from '../Vertical/Player'
+import { getPlaybackSourceName } from '../Vertical/playbackSource'
 
-export default memo(({ componentId }: { componentId: string }) => {
-  const statusBarHeight = useStatusbarHeight()
+export default function Horizontal({ componentId, visible }: { componentId: string, visible: boolean }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const { width, height } = useWindowDimensions()
+  const statusHeight = useStatusbarHeight()
+  const info = usePlayerMusicInfo()
+  const { musicInfo } = usePlayMusicInfo()
+  const song = musicInfo && getTargetMusicInfo(musicInfo)
+  const scripts = useUserApiList()
+  const sourceName = getPlaybackSourceName(info, song?.source, scripts, t)
+  const color = useCoverColor(info.pic, visible)
+  const coverSize = Math.min(width * 0.15, (height - statusHeight) * 0.28)
 
   useEffect(() => {
-    setComponentId(COMPONENT_IDS.playDetail, componentId)
+    if (!visible) return
     screenkeepAwake()
-    let appstateListener = AppState.addEventListener('change', (state) => {
-      switch (state) {
-        case 'active':
-          if (!commonState.componentIds.comment) screenkeepAwake()
-          break
-        case 'background':
-          screenUnkeepAwake()
-          break
-      }
-    })
+    return screenUnkeepAwake
+  }, [visible])
 
-    const handleComponentIdsChange = (ids: CommonState['componentIds']) => {
-      if (ids.comment) screenUnkeepAwake()
-      else if (AppState.currentState == 'active') screenkeepAwake()
-    }
+  return <GradientView colors={[color, theme['c-bg']]} style={[styles.page, { paddingTop: statusHeight }]}>
+    <View style={styles.pane}>
+      <Header componentId={componentId} />
+      <ScrollView contentContainerStyle={styles.controls}>
+        <Player info={info} song={song} sourceName={sourceName} visible={visible}
+          artwork={<Pic uri={info.pic} size={coverSize} />} onComment={() => { navigations.pushCommentScreen(componentId) }} />
+      </ScrollView>
+    </View>
+    <View style={[styles.pane, styles.lyrics, { borderColor: theme['c-divider'] }]}>
+      <Lyric visible={visible} direction="horizontal" />
+    </View>
+  </GradientView>
+}
 
-    global.state_event.on('componentIdsUpdated', handleComponentIdsChange)
-
-    return () => {
-      global.state_event.off('componentIdsUpdated', handleComponentIdsChange)
-      appstateListener.remove()
-      screenUnkeepAwake()
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return (
-    <PageContent>
-      <StatusBar />
-      <View style={{ ...styles.container, paddingTop: statusBarHeight }}>
-        <View style={styles.left}>
-          <Header />
-          <View style={styles.leftContent}>
-            <MoreBtn />
-            <Pic componentId={componentId} />
-          </View>
-          <Player />
-          {/* <View style={styles.controlBtn} nativeID="pageIndicator">
-            <MoreBtn />
-            <ControlBtn />
-          </View> */}
-        </View>
-        <View style={styles.right}>
-          <Lyric />
-        </View>
-      </View>
-    </PageContent>
-  )
-})
-
-const styles = createStyle({
-  container: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  left: {
-    flex: 1,
-    width: '45%',
-    paddingBottom: 10,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-  },
-  leftContent: {
-    flexShrink: 1,
-    flexGrow: 0,
-    marginLeft: marginLeftRaw,
-    // flexDirection: 'row',
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    // alignItems: 'center',
-  },
-  right: {
-    width: '55%',
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  controlBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    // backgroundColor: '#eee',
-  },
+const styles = StyleSheet.create({
+  page: { flex: 1, flexDirection: 'row' },
+  pane: { flex: 1, minWidth: 0 },
+  controls: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space.gutter, paddingVertical: space.small },
+  lyrics: { borderLeftWidth: StyleSheet.hairlineWidth },
 })

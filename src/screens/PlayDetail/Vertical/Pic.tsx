@@ -6,9 +6,9 @@ import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { playNext, playPrev } from '@/core/player/player'
 import { resolveSwipeAction } from '@/core/player/resolveSwipeAction'
 
-export default function Pic({ uri }: { uri?: string | null }) {
+export default function Pic({ uri, size }: { uri?: string | null, size?: number }) {
   const { width } = useWindowDimensions()
-  const coverWidth = width - space.large * 2
+  const coverWidth = size ?? width - space.large * 2
   const responder = useMemo(() => {
     let startX = 0
     let startY = 0

@@ -5,6 +5,7 @@ import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModa
 import { updateSetting } from '@/core/common'
 import { toggleDesktopLyricLock } from '@/core/desktopLyric'
 import { getTargetMusicInfo } from '@/core/player/helpers'
+import { useHorizontalMode } from '@/utils/hooks'
 import { useI18n } from '@/lang'
 import { usePlayMusicInfo, usePlayerMusicInfo } from '@/store/player/hook'
 import settingState from '@/store/setting/state'
@@ -12,6 +13,7 @@ import SettingPopup, { type SettingPopupType } from '../../../../components/Sett
 
 export default function MoreBtn() {
   const t = useI18n()
+  const horizontal = useHorizontalMode()
   const { musicInfo, listId } = usePlayMusicInfo()
   const { name, singer, pic } = usePlayerMusicInfo()
   const add = useRef<MusicAddModalType>(null)
@@ -55,6 +57,6 @@ export default function MoreBtn() {
     <IconButton icon="dots-vertical" accessibilityLabel={t('ui_song_more')} onPress={showMenu} />
     <MusicAddModal ref={add} />
     <DesktopLyricEnable ref={desktopLyric} />
-    <SettingPopup ref={settings} section="playback" direction="vertical" />
+    <SettingPopup ref={settings} section="playback" direction={horizontal ? 'horizontal' : 'vertical'} position={horizontal ? 'left' : 'bottom'} />
   </>
 }

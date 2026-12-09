@@ -7,15 +7,15 @@ export default {
   _requestObj2: null,
   _requestObj3: null,
   lastCommentIds: new Map(),
-  async getComment(musicInfo, page = 1, limit = 20) {
+  async getComment(musicInfo, page = 1, limit = 20, cursors = this.lastCommentIds) {
     if (this._requestObj) this._requestObj.cancelHttp()
     if (!musicInfo.songId) {
       let id = await getSongId(musicInfo)
       if (!id) throw new Error('获取评论失败')
       musicInfo.songId = id
     }
-    if (page === 1) this.lastCommentIds.clear()
-    const lastCommentId = this.lastCommentIds.get(String(page)) || ''
+    if (page === 1) cursors.clear()
+    const lastCommentId = cursors.get(String(page)) || ''
     if (!lastCommentId && page > 1) throw new Error('获取评论失败')
     // const _requestObj = httpFetch(`https://music.migu.cn/v3/api/comment/listComments?targetId=${musicInfo.songId}&pageSize=${limit}&pageNo=${page}`, {
     const _requestObj = httpFetch(`https://app.c.nf.migu.cn/MIGUM3.0/user/comment/stack/v1.0?pageSize=${limit}&queryType=1&resourceId=${musicInfo.songId}&resourceType=2&commentId=${lastCommentId}`, {
@@ -29,7 +29,7 @@ export default {
     if (statusCode != 200 || body.code !== '000000') throw new Error('获取评论失败')
     const total = parseInt(body.data.commentNums)
     const list = this.filterComment(body.data.comments)
-    this.lastCommentIds.set(String(page + 1), list.length ? list[list.length - 1].id : '')
+    cursors.set(String(page + 1), list.length ? list[list.length - 1].id : '')
     return { source: 'mg', comments: list, total, page, limit, maxPage: Math.ceil(total / limit) || 1 }
   },
   async getHotComment(musicInfo, page = 1, limit = 20) {

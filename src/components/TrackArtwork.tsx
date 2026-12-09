@@ -5,7 +5,7 @@ import { getPicPath } from '@/core/music'
 const resolved = new Map<string, string>()
 const pending = new Map<string, Promise<string>>()
 
-export default memo(({ musicInfo, size = 40 }: { musicInfo: LX.Music.MusicInfo, size?: number }) => {
+export default memo(({ musicInfo, size = 40, borderRadius = 10 }: { musicInfo: LX.Music.MusicInfo, size?: number, borderRadius?: number }) => {
   const direct = musicInfo.meta?.picUrl
   const key = `${musicInfo.source}:${musicInfo.id}`
   const [loaded, setLoaded] = useState<{ key: string, url: string } | null>(null)
@@ -28,5 +28,5 @@ export default memo(({ musicInfo, size = 40 }: { musicInfo: LX.Music.MusicInfo, 
     void request.then(value => { if (active) setLoaded({ key, url: value }) }).catch(() => {})
     return () => { active = false }
   }, [key, directUrl, musicInfo])
-  return <Image url={url} style={{ width: size, height: size, borderRadius: 10 }} />
+  return <Image url={url} style={{ width: size, height: size, borderRadius }} />
 })

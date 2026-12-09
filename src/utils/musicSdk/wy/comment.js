@@ -70,11 +70,9 @@ const applyEmoji = text => {
   return text
 }
 
-let cursorTools = {
-  cache: {},
-  getCursor(id, page, limit) {
-    let cacheData = this.cache[id]
-    if (!cacheData) cacheData = this.cache[id] = {}
+const cursorsBySong = new Map()
+const cursorTools = {
+  getCursor(cacheData, page, limit) {
     let orderType
     let cursor
     let offset
@@ -103,9 +101,7 @@ let cursorTools = {
       offset,
     }
   },
-  setCursor(id, cursor, orderType, offset, page) {
-    let cacheData = this.cache[id]
-    if (!cacheData) cacheData = this.cache[id] = {}
+  setCursor(cacheData, cursor, orderType, offset, page) {
     cacheData.prevCursor = cacheData.cursor
     cacheData.cursor = cursor
     cacheData.orderType = orderType
@@ -117,12 +113,14 @@ let cursorTools = {
 export default {
   _requestObj: null,
   _requestObj2: null,
-  async getComment({ songmid }, page = 1, limit = 20) {
+  async getComment({ songmid }, page = 1, limit = 20, cursors = cursorsBySong) {
     if (this._requestObj) this._requestObj.cancelHttp()
 
     const id = 'R_SO_4_' + songmid
 
-    const cursorInfo = cursorTools.getCursor(songmid, page, limit)
+    if (page == 1 || !cursors.has(songmid)) cursors.set(songmid, {})
+    const cacheData = cursors.get(songmid)
+    const cursorInfo = cursorTools.getCursor(cacheData, page, limit)
 
     const _requestObj = httpFetch('https://music.163.com/weapi/comment/resource/comments/get', {
       method: 'post',
@@ -144,7 +142,7 @@ export default {
     const { body, statusCode } = await _requestObj.promise
     // console.log(body)
     if (statusCode != 200 || body.code !== 200) throw new Error('获取评论失败')
-    cursorTools.setCursor(songmid, body.data.cursor, cursorInfo.orderType, cursorInfo.offset, page)
+    cursorTools.setCursor(cacheData, body.data.cursor, cursorInfo.orderType, cursorInfo.offset, page)
     return { source: 'wy', comments: this.filterComment(body.data.comments), total: body.data.totalCount, page, limit, maxPage: Math.ceil(body.data.totalCount / limit) || 1 }
   },
   async getHotComment({ songmid }, page = 1, limit = 100) {

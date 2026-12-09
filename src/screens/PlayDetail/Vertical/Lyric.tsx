@@ -114,11 +114,15 @@ function LyricsList({ lines, fontSize, active }: { lines: Line[], fontSize: numb
   </View>
 }
 
-export default function Lyric({ visible, onClose }: { visible: boolean, onClose: () => void }) {
+export default function Lyric({ visible, direction = 'vertical', onClose }: {
+  visible: boolean
+  direction?: 'vertical' | 'horizontal'
+  onClose?: () => void
+}) {
   const t = useI18n()
   const info = usePlayerMusicInfo()
   const lines = useLrcSet()
-  const fontSize = useSettingValue('playDetail.vertical.style.lrcFontSize') / 10
+  const fontSize = useSettingValue(`playDetail.${direction}.style.lrcFontSize`) / 10
   const translation = useSettingValue('player.isShowLyricTranslation')
   const roma = useSettingValue('player.isShowLyricRoma')
   const appScale = useFontSize()
@@ -128,7 +132,7 @@ export default function Lyric({ visible, onClose }: { visible: boolean, onClose:
 
   return <>
     <View style={styles.header}>
-      <IconButton icon="chevron-left" accessibilityLabel={t('phase1_back')} onPress={onClose} />
+      {onClose && <IconButton icon="chevron-left" accessibilityLabel={t('phase1_back')} onPress={onClose} />}
       <View style={styles.heading}>
         <Text size={font.title} numberOfLines={1} style={styles.bold}>{info.name || t('player_lyrics')}</Text>
         <Text size={font.secondary} numberOfLines={1}>{info.singer}</Text>
@@ -151,7 +155,7 @@ export default function Lyric({ visible, onClose }: { visible: boolean, onClose:
     {visible && (lines.length
       ? <LyricsList key={[info.id, width, fontScale, appScale, fontSize, translation, roma].join(':')} lines={lines} fontSize={fontSize} active={!settingsOpen} />
       : <Text size={font.title} style={styles.empty}>{t('player_no_lyrics')}</Text>)}
-    <SettingPopup direction="vertical" section="lyrics" ref={settings} onHide={() => { setSettingsOpen(false) }} />
+    <SettingPopup direction={direction} position={direction == 'horizontal' ? 'right' : 'bottom'} section="lyrics" ref={settings} onHide={() => { setSettingsOpen(false) }} />
   </>
 }
 

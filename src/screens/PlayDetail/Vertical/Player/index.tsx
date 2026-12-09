@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { IconButton, font, radius, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
@@ -42,15 +42,18 @@ interface Props {
   song: LX.Music.MusicInfo | null
   sourceName: string
   visible: boolean
+  artwork?: ReactElement
+  onComment?: () => void
 }
 
-export default function Player({ info, song, sourceName, visible }: Props) {
+export default function Player({ info, song, sourceName, visible, artwork, onComment }: Props) {
   const t = useI18n()
   const theme = useTheme()
   const [queue, setQueue] = useState(false)
 
   return <View nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_player}>
-    <View style={styles.row}>
+    <View style={[styles.row, artwork && styles.withArtwork]}>
+      {artwork}
       <View style={styles.text}>
         <Text size={font.pageTitle} numberOfLines={1} style={styles.title}>{info.name || t('ui_player_empty')}</Text>
         <Text size={font.title} numberOfLines={1} color={theme['c-text-sub']}>{info.singer}</Text>
@@ -64,6 +67,7 @@ export default function Player({ info, song, sourceName, visible }: Props) {
         <Text size={font.caption}>{info.qualityVerified && info.quality ? info.quality.toUpperCase() : t('player_quality_unknown')}</Text>
       </View>}
       <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.text}>{sourceName}</Text>
+      {onComment && <IconButton icon="comment" disabled={!song} accessibilityLabel={t('ui_song_comments')} onPress={onComment} />}
       <TimeoutExitBtn />
       <IconButton icon="share" disabled={!song} accessibilityLabel={t('share_title_music')} onPress={() => {
         if (song) shareMusic(settingState.setting['common.shareType'], settingState.setting['download.fileName'], song)
@@ -76,6 +80,7 @@ export default function Player({ info, song, sourceName, visible }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
+  withArtwork: { gap: space.small },
   text: { flex: 1, minWidth: 0 },
   title: { fontWeight: font.bold },
   badge: { borderWidth: 1, borderRadius: radius.cover, paddingHorizontal: space.tiny, marginRight: space.small },

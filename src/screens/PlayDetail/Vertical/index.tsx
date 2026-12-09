@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AppState, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { GradientView, font, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { getTargetMusicInfo } from '@/core/player/helpers'
 import { useI18n } from '@/lang'
-import { navigations, useNavigationComponentDidAppear, useNavigationComponentDidDisappear } from '@/navigation'
+import { navigations } from '@/navigation'
 import { useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { useSourceNames, useStatusbarHeight } from '@/store/common/hook'
 import { usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook'
@@ -36,7 +36,7 @@ function LyricCard({ color, visible, onPress }: { color: string, visible: boolea
   </TouchableOpacity>
 }
 
-export default function Vertical({ componentId }: { componentId: string }) {
+export default function Vertical({ componentId, visible }: { componentId: string, visible: boolean }) {
   const t = useI18n()
   const theme = useTheme()
   const info = usePlayerMusicInfo()
@@ -48,18 +48,9 @@ export default function Vertical({ componentId }: { componentId: string }) {
   const platform = song?.source == 'webdav' ? 'WebDAV' : song?.source == 'local' ? t('player_local') : song && names[song.source]
   const statusHeight = useStatusbarHeight()
   const [lyricsOpen, setLyricsOpen] = useState(false)
-  const [focused, setFocused] = useState(true)
-  const [foreground, setForeground] = useState(AppState.currentState == 'active')
-  const visible = focused && foreground
   const color = useCoverColor(info.pic, visible)
   const closeLyrics = () => { setLyricsOpen(false) }
 
-  useNavigationComponentDidAppear(componentId, useCallback(() => { setFocused(true) }, []))
-  useNavigationComponentDidDisappear(componentId, useCallback(() => { setFocused(false) }, []))
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', state => { setForeground(state == 'active') })
-    return () => { sub.remove() }
-  }, [])
   useEffect(() => {
     if (!lyricsOpen || !visible) return
     screenkeepAwake()

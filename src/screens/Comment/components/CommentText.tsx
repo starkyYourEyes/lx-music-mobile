@@ -1,7 +1,8 @@
 import { memo, useMemo, useState } from 'react'
-import { TouchableOpacity, View } from 'react-native'
-import { createStyle } from '@/utils/tools'
-import Text from '@/components/common/Text'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import { font, size, space } from '@/components/ui'
+import { useI18n } from '@/lang'
+import Text from '@/components/ui/Text'
 import { useTheme } from '@/store/theme/hook'
 
 const TEXT_LIMIT = 160
@@ -11,6 +12,7 @@ const SUB_TEXT_LIMIT = TEXT_LIMIT * 1.2
 export default memo(({ text }: { text: string }) => {
   const [show, setShow] = useState(false)
   const theme = useTheme()
+  const t = useI18n()
 
   const length = useMemo(() => {
     // text.length + (text.match(CHAR_RXP)?.length ?? 0) * 40
@@ -36,25 +38,25 @@ export default memo(({ text }: { text: string }) => {
     length ? (
       <View>
         {
-          show ? <Text selectable style={styles.text}>{text}</Text>
-            : <Text selectable style={styles.text}>{text.substring(0, length)} <Text color={theme['c-font-label']}>……</Text></Text>
+          show ? <Text selectable size={font.title} style={styles.text}>{text}</Text>
+            : <Text selectable size={font.title} style={styles.text}>{text.substring(0, length)} <Text size={font.title} color={theme['c-text-sub']}>……</Text></Text>
         }
-        <TouchableOpacity style={styles.toggle} onPress={() => { setShow(!show) }}>
-          <Text color={theme['c-primary-font']}>{show ? global.i18n.t('comment_hide_text') : global.i18n.t('comment_show_text')}</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={() => { setShow(!show) }}>
+          <Text size={font.secondary} color={theme['c-accent']}>{show ? t('comment_hide_text') : t('comment_show_text')}</Text>
         </TouchableOpacity>
 
       </View>
-    ) : <Text selectable style={styles.text}>{text}</Text>
+    ) : <Text selectable size={font.title} style={styles.text}>{text}</Text>
   )
 })
 
-const styles = createStyle({
+const styles = StyleSheet.create({
   text: {
-    marginTop: 5,
-    lineHeight: 19,
+    marginTop: space.small,
   },
   toggle: {
-    marginTop: 15,
+    minHeight: size.touch,
+    justifyContent: 'center',
     alignSelf: 'flex-end',
   },
 })
