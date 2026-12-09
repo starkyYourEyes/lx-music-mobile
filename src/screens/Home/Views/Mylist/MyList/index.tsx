@@ -147,7 +147,7 @@ export default function MyList() {
     }
   } else sections.push({ id: 'lists', entries: sorted })
 
-  const controls = <LibraryControls filter={filter} onFilter={setFilter} sort={sort} grid={grid} />
+  const controls = <LibraryControls filter={filter} onFilter={setFilter} sort={sort} grid={grid} landscape={landscape} />
   const listHeader = landscape ? <></> : controls
   return <>
     <LibraryHeader query={query} onQuery={setQuery} onCreate={() => nameEdit.current?.showCreate(0)} />
@@ -158,8 +158,8 @@ export default function MyList() {
       }]} keyboardShouldPersistTaps="handled">{controls}</ScrollView>}
       <View style={styles.results}>
         {filter == 'platform'
-          ? <PlatformLists controls={listHeader} grid={grid} sort={sort} query={search} />
-          : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} header={listHeader} scrollKey={filter ?? 'all'}
+          ? <PlatformLists controls={listHeader} grid={grid} landscape={landscape} sort={sort} query={search} />
+          : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} landscape={landscape} header={listHeader} scrollKey={filter ?? 'all'}
               onVisible={setVisibleIds} onDrop={sort == 'custom' ? drop : undefined} />}
       </View>
     </View>

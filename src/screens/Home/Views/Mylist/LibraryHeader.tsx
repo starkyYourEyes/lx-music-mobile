@@ -37,11 +37,12 @@ const filterLabels = { playlist: 'nav_songlist', platform: 'library_platform', l
 const sortLabels = { custom: 'library_sort_custom', name: 'library_sort_name', created: 'library_sort_created' } as const
 const sortModes = Object.keys(sortLabels) as Array<keyof typeof sortLabels>
 
-export function LibraryControls({ filter, onFilter, sort, grid }: {
+export function LibraryControls({ filter, onFilter, sort, grid, landscape }: {
   filter: LibraryFilter
   onFilter: (filter: LibraryFilter) => void
   sort: LX.AppSetting['list.librarySort']
   grid: boolean
+  landscape: boolean
 }) {
   const t = useI18n()
   const theme = useTheme()
@@ -53,7 +54,7 @@ export function LibraryControls({ filter, onFilter, sort, grid }: {
     })
   }
   return <View style={styles.controls}>
-    <ChipBar items={Object.entries(filterLabels).map(([id, label]) => ({ id, label: t(label) }))} value={filter}
+    <ChipBar wrap={landscape} items={Object.entries(filterLabels).map(([id, label]) => ({ id, label: t(label) }))} value={filter}
       onChange={id => { onFilter(id as LibraryFilter) }} />
     <View style={styles.toolbar}>
       <Pressable style={styles.sort} accessibilityRole="button" accessibilityLabel={t('library_sort') + ' · ' + t(sortLabels[sort])} onPress={showSort}>

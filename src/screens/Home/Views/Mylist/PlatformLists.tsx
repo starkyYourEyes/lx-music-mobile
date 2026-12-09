@@ -41,11 +41,12 @@ function useCatalog(provider: Provider, kind: LX.PlatformPlaylistKind, loggedIn:
 interface Props {
   controls: ReactElement
   grid: boolean
+  landscape: boolean
   sort: LX.AppSetting['list.librarySort']
   query: string
 }
 
-function AccountLists({ provider, selector, loggedIn, controls, grid, sort, query }: Props & {
+function AccountLists({ provider, selector, loggedIn, controls, grid, landscape, sort, query }: Props & {
   provider: Provider
   loggedIn: boolean
   selector: ReactElement
@@ -79,7 +80,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, sort, quer
     {!loggedIn && <PlatformLogin provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) }) }} />}
     {[created.error, collected.error].filter(Boolean).map((error, i) => <Text key={i} size={font.secondary}>{error}</Text>)}
   </>
-  return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} scrollKey={'platform:' + provider} />
+  return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} landscape={landscape} scrollKey={'platform:' + provider} />
 }
 
 export default function PlatformLists(props: Props) {

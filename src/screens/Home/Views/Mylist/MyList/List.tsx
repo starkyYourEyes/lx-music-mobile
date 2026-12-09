@@ -9,6 +9,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { getListPosition, saveListPosition } from '@/utils/data'
 import { LIST_SCROLL_POSITION_KEY } from '@/config/constant'
+import { getLibraryGridLayout } from '../libraryLayout'
 
 export interface Entry {
   id: string
@@ -37,6 +38,7 @@ interface Row {
 interface Props {
   sections: Section[]
   grid: boolean
+  landscape: boolean
   header: ReactElement
   scrollKey: string
   onDrop?: (from: string, to: string) => void
@@ -59,11 +61,11 @@ function Artwork({ item, side, visible }: { item: Entry, side: number, visible: 
   return <Cover uri={visible ? item.cover : undefined} size={side} />
 }
 
-export default function LibraryList({ sections, grid, header, scrollKey, onDrop, onVisible }: Props) {
+export default function LibraryList({ sections, grid, landscape, header, scrollKey, onDrop, onVisible }: Props) {
   const t = useI18n()
   const theme = useTheme()
   const list = useRef<FlatList<Row>>(null)
-  const [width, setWidth] = useState(0)
+  const [listSize, setListSize] = useState({ width: 0, height: 0 })
   const [headerHeight, setHeaderHeight] = useState(0)
   const [visible, setVisible] = useState<Set<string>>(new Set())
   const notifyVisible = useRef(onVisible)
@@ -75,12 +77,16 @@ export default function LibraryList({ sections, grid, header, scrollKey, onDrop,
   })
   const appFont = useFontSize()
   const { fontScale } = useWindowDimensions()
-  const innerWidth = width - space.gutter * 2
-  const columns = grid ? Math.max(2, Math.floor((innerWidth + space.medium) / (160 + space.medium))) : 1
-  const columnWidth = Math.max(size.cover, (innerWidth - (columns - 1) * space.medium) / columns)
-  const side = grid ? columnWidth : size.cover
-  const labelHeight = Math.max(size.touch, Math.ceil((font.title + font.secondary) * appFont * fontScale * 1.5))
-  const rowHeight = grid ? side + labelHeight + space.gutter : size.row
+  let firstRowTop = headerHeight
+  if (grid && landscape) {
+    for (const section of sections) {
+      if (section.heading) firstRowTop += size.touch
+      if (section.entries.length) break
+    }
+  }
+  const { columns, side, rowHeight } = grid
+    ? getLibraryGridLayout(listSize.width, listSize.height - firstRowTop, landscape, appFont * fontScale)
+    : { columns: 1, side: size.cover, rowHeight: size.row }
   const rows = useMemo(() => {
     const rows: Row[] = []
     let offset = 0
@@ -130,7 +136,7 @@ export default function LibraryList({ sections, grid, header, scrollKey, onDrop,
     const dy = nativeEvent.pageY - current.y
     if (Math.abs(dx) + Math.abs(dy) > 12) current.moved = true
     const index = current.row + Math.round(dy / rowHeight)
-    const column = grid ? Math.max(0, Math.min(columns - 1, current.col + Math.round(dx / (columnWidth + space.medium)))) : 0
+    const column = grid ? Math.max(0, Math.min(columns - 1, current.col + Math.round(dx / (side + space.medium)))) : 0
     const target = rows[index]?.entries[column]
     current.target = target?.group === current.item.group ? target : undefined
     setHighlight(current.target?.id ?? current.item.id)
@@ -148,7 +154,7 @@ export default function LibraryList({ sections, grid, header, scrollKey, onDrop,
   const renderEntry = (item: Entry, row: number, col: number) => {
     const subtitle = [item.pinned && t('ui_pinned'), item.subtitle].filter(Boolean).join(' · ')
     const more = item.onMore && <IconButton icon="dots-vertical" accessibilityLabel={t('ui_playlist_more') + ' · ' + item.name} onPress={item.onMore} />
-    return <View key={item.id} style={[styles.cell, grid && { flex: 0, flexBasis: columnWidth },
+    return <View key={item.id} style={[styles.cell, grid && { flex: 0, flexBasis: side },
       highlight == item.id && { backgroundColor: theme['c-surface-2'] }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={[item.name, subtitle].filter(Boolean).join(' · ')}
         style={[styles.main, grid && styles.gridMain]} onPress={item.onPress}
@@ -172,7 +178,7 @@ export default function LibraryList({ sections, grid, header, scrollKey, onDrop,
 
   return <View style={styles.page} onLayout={({ nativeEvent: { layout } }) => {
     viewport.current = layout.height
-    setWidth(layout.width)
+    setListSize({ width: layout.width, height: layout.height })
     restore()
   }}
     onTouchMove={move} onTouchEnd={() => { finish(false) }} onTouchCancel={() => { finish(true) }}>
