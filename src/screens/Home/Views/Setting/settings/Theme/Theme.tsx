@@ -12,7 +12,7 @@ export default memo(() => {
   return (
     <View style={styles.list}>
       {ACCENT_OPTIONS.map(({ id, color }) => {
-        const selected = theme['c-accent'] == color
+        const selected = theme.id == id
         return (
           <TouchableOpacity key={id} accessibilityRole="radio" accessibilityLabel={t(`theme_${id}`)}
             accessibilityState={{ checked: selected }}

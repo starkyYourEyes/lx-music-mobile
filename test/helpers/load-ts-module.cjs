@@ -10,7 +10,12 @@ module.exports = (file, mocks = {}) => {
   loaded.paths = Module._nodeModulePaths(path.dirname(filename))
   loaded.require = request => Object.hasOwn(mocks, request) ? mocks[request] : Module.prototype.require.call(loaded, request)
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
     fileName: filename,
   }).outputText
   loaded._compile(code, filename)

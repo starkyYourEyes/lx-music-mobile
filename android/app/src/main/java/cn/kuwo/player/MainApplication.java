@@ -15,6 +15,7 @@ import cn.kuwo.player.lyric.LyricPackage;
 import cn.kuwo.player.userApi.UserApiPackage;
 import cn.kuwo.player.utils.UtilsPackage;
 import cn.kuwo.player.platform.PlatformPackage;
+import cn.kuwo.player.ui.UiPackage;
 
 public class MainApplication extends NavigationApplication {
 
@@ -37,6 +38,7 @@ public class MainApplication extends NavigationApplication {
           packages.add(new CryptoPackage());
           packages.add(new UserApiPackage());
           packages.add(new PlatformPackage());
+          packages.add(new UiPackage());
           return packages;
         }
 

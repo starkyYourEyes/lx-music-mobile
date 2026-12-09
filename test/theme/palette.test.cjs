@@ -8,6 +8,7 @@ const defaults = load('src/config/defaultSetting.ts', { './constant': constants 
 const defaultAccent = 'rgb(77, 175, 124)'
 const primary = id => themes.find(theme => theme.id == id).config.themeColors['c-primary']
 const palette = (source = themes) => load('src/theme/palette.ts', {
+  '@/utils/color': load('src/utils/color.ts'),
   './themes/themes': source,
   '@/config/defaultSetting': defaults,
 })
@@ -65,14 +66,45 @@ test('accent options are deduplicated theme primaries', () => {
 test('on-accent picks the readable color', () => {
   const { buildPalette } = palette()
   for (const mode of ['dark', 'light']) {
-    for (const [accent, foreground] of [
-      [defaultAccent, '#000000'], [primary('china_ink'), '#FFFFFF'],
+    for (const [accent, foreground, unchangedMode] of [
+      [defaultAccent, '#000000', 'dark'], [primary('china_ink'), '#FFFFFF', 'light'],
       ['#757575', '#FFFFFF'], ['#767676', '#000000'],
     ]) {
       const colors = buildPalette(mode, accent)
       assert.equal(colors['c-on-accent'], foreground)
-      assert.equal(colors['c-accent'], accent)
+      if (!unchangedMode || mode == unchangedMode) assert.equal(colors['c-accent'], accent)
     }
+  }
+})
+
+test('low-contrast accents are adjusted per mode', () => {
+  const { buildPalette } = palette()
+  const luminance = rgb => {
+    const [r, g, b] = rgb.map(channel => {
+      const v = channel / 255
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return r * 0.2126 + g * 0.7152 + b * 0.0722
+  }
+  for (const [mode, accent, bg] of [
+    ['dark', 'rgb(51,51,51)', [18, 18, 18]],
+    ['light', 'rgb(232,248,240)', [255, 255, 255]],
+  ]) {
+    const theme = buildPalette(mode, accent)
+    const color = theme['c-accent']
+    const rgb = color.match(/\d+/g).map(Number)
+    const lum = luminance(rgb)
+    const base = luminance(bg)
+    assert.ok((Math.max(lum, base) + 0.05) / (Math.min(lum, base) + 0.05) >= 3, color)
+    assert.equal(theme['c-on-accent'], (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? '#000000' : '#FFFFFF')
+    assert.equal(theme['c-primary'], color)
+    if (mode == 'dark') assert.ok(rgb[0] == rgb[1] && rgb[1] == rgb[2])
+    else {
+      const [r, g, b] = rgb
+      assert.ok(g > b && Math.abs(b - (g + r) / 2) <= 1)
+      assert.ok(Math.abs((g - r) / Math.min(g + r, 510 - g - r) - 16 / 30) < 0.015)
+    }
+    assert.equal(buildPalette(mode == 'dark' ? 'light' : 'dark', accent)['c-accent'], accent)
   }
 })
 
@@ -80,6 +112,25 @@ test('migrates auto theme to system', () => {
   assert.deepEqual(palette().migrateThemeSetting({
     'common.isAutoTheme': true, 'theme.lightId': 'blue', 'theme.darkId': 'black', 'theme.id': 'pink',
   }), { 'theme.mode': 'system', 'theme.accent': primary('blue') })
+})
+
+test('adjusted theme accents keep their swatch selected', () => {
+  const { ACCENT_OPTIONS, buildPalette } = palette()
+  let theme
+  const { default: Swatches } = load('src/screens/Home/Views/Setting/settings/Theme/Theme.tsx', {
+    react: { memo: component => component },
+    'react-native': { View: 'View', TouchableOpacity: 'TouchableOpacity', StyleSheet: { create: styles => styles } },
+    '@/components/common/Icon': { Icon: 'Icon' },
+    '@/core/common': {},
+    '@/lang': { useI18n: () => key => key },
+    '@/store/theme/hook': { useTheme: () => theme },
+    '@/theme/palette': { ACCENT_OPTIONS },
+  })
+  for (const [mode, id] of [['light', 'green'], ['dark', 'china_ink']]) {
+    theme = buildPalette(mode, primary(id))
+    const checked = Swatches().props.children.filter(item => item.props.accessibilityState.checked)
+    assert.deepEqual(checked.map(item => item.key), [id])
+  }
 })
 
 test('migrates fixed theme to dark with its accent', () => {

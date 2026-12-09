@@ -1,4 +1,5 @@
 import defaultSetting from '@/config/defaultSetting'
+import { hslToRgb, parseRgb, rgbToHsl, type Rgb } from '@/utils/color'
 import themes from './themes/themes'
 import { createThemeColors } from './themes/utils'
 
@@ -35,47 +36,53 @@ export const resolveMode = (mode: LX.AppSetting['theme.mode'], systemIsDark: boo
   return mode == 'light' ? 'light' : 'dark'
 }
 
-// The legacy shade generator takes rgb()/rgba(). Keep the stored accent spelling in the public palette.
-const asRgb = (accent: string) => {
-  if (/^#(?:[0-9a-f]{3}){1,2}$/i.test(accent)) {
-    const hex = accent.length == 4 ? [...accent.slice(1)].map(char => char + char).join('') : accent.slice(1)
-    const channels = [0, 2, 4].map(start => parseInt(hex.slice(start, start + 2), 16))
-    return `rgb(${channels.join(', ')})`
-  }
-  const match = /^(rgb|rgba)\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\s*(,\s*1(?:\.0+)?)?\s*\)$/.exec(accent)
-  if (!match || (match[1] == 'rgba') != Boolean(match[5])) return
-  if (match.slice(2, 5).some(channel => Number(channel) > 255)) return
-  return accent
-}
-
-const onAccent = (rgb: string) => {
-  const [red, green, blue] = rgb.match(/\d+/g)!.map(channel => {
-    const srgb = Number(channel) / 255
+const luminance = (rgb: Rgb) => {
+  const [red, green, blue] = rgb.map(channel => {
+    const srgb = channel / 255
     return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
   })
-  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-  return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? '#000000' : '#FFFFFF'
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+const adjustContrast = (rgb: Rgb, mode: Mode) => {
+  const background = luminance(parseRgb(neutrals[mode]['c-bg'])!)
+  const meetsContrast = (value: number) =>
+    (Math.max(value, background) + 0.05) / (Math.min(value, background) + 0.05) >= 3
+  if (meetsContrast(luminance(rgb))) return rgb
+  let [h, s, l] = rgbToHsl(...rgb)
+  const step = (mode == 'dark' ? 1 : -1) / 255
+  do {
+    l = Math.min(1, Math.max(0, l + step))
+    rgb = hslToRgb(h, s, l)
+  } while (!meetsContrast(luminance(rgb)))
+  return rgb
 }
 
 export const buildPalette = (mode: Mode, accent: string): LX.ActiveTheme => {
-  let rgb = asRgb(accent)
+  let rgb = parseRgb(accent)
   if (!rgb) {
     accent = defaultSetting['theme.accent']
-    rgb = accent
+    rgb = parseRgb(accent)!
   }
   const base = neutrals[mode]
   const isDark = mode == 'dark'
-  const colors = createThemeColors(rgb, isDark ? 'rgb(255, 255, 255)' : 'rgb(18, 18, 18)', isDark) as LX.ThemeColors
   const option = ACCENT_OPTIONS.find(option => option.color == accent)
+  const adjusted = adjustContrast(rgb, mode)
+  const rgbString = `rgb(${adjusted.join(', ')})`
+  const displayAccent = adjusted == rgb ? accent : rgbString
+  const lum = luminance(adjusted)
+  // The legacy shade generator takes rgb()/rgba(), including for hex accent settings.
+  const colors = createThemeColors(displayAccent.startsWith('#') ? rgbString : displayAccent,
+    isDark ? 'rgb(255, 255, 255)' : 'rgb(18, 18, 18)', isDark) as LX.ThemeColors
   return {
     ...colors,
     ...base,
     id: option?.id ?? accent,
     name: option?.name ?? accent,
     isDark,
-    'c-accent': accent,
-    'c-on-accent': onAccent(rgb),
-    'c-primary': accent,
+    'c-accent': displayAccent,
+    'c-on-accent': (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? '#000000' : '#FFFFFF',
+    'c-primary': displayAccent,
     'c-app-background': base['c-bg'],
     'c-content-background': base['c-bg'],
     'c-main-background': base['c-surface-1'],
@@ -96,7 +103,7 @@ export const buildPalette = (mode: Mode, accent: string): LX.ActiveTheme => {
     'c-button-background-hover': colors['c-primary-light-300-alpha-600'],
     'c-button-background-active': colors['c-primary-light-100-alpha-600'],
     'c-list-header-border-bottom': colors['c-primary-alpha-900'],
-    'c-badge-primary': accent,
+    'c-badge-primary': displayAccent,
     'c-badge-secondary': '#4baed5',
     'c-badge-tertiary': '#e7aa36',
     'bg-image': undefined,
