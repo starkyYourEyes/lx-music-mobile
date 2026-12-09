@@ -4,7 +4,8 @@ import Text from '@/components/common/Text'
 import { View } from 'react-native'
 import Input, { type InputType } from '@/components/common/Input'
 import { createUserList, updateUserList } from '@/core/list'
-import { confirmDialog, createStyle } from '@/utils/tools'
+import { applyListProfiles } from '@/core/listProfile'
+import { confirmDialog, createStyle, toast } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import listState from '@/store/list/state'
 
@@ -58,9 +59,8 @@ export default forwardRef<ListNameEditType, {}>((props, ref) => {
   const selectedListInfo = useRef<LX.List.UserListInfo>(initSelectInfo as LX.List.UserListInfo)
   const [visible, setVisible] = useState(false)
 
-  const handleShow = () => {
+  const handleShow = (name: string) => {
     alertRef.current?.setVisible(true)
-    const name = position == -1 ? '' : (selectedListInfo.current.name ?? '')
     requestAnimationFrame(() => {
       nameInputRef.current?.setName(name)
       setTimeout(() => {
@@ -71,22 +71,22 @@ export default forwardRef<ListNameEditType, {}>((props, ref) => {
   useImperativeHandle(ref, () => ({
     showCreate(position) {
       setPosition(position)
-      if (visible) handleShow()
+      if (visible) handleShow('')
       else {
         setVisible(true)
         requestAnimationFrame(() => {
-          handleShow()
+          handleShow('')
         })
       }
     },
     show(listInfo) {
       setPosition(-1)
       selectedListInfo.current = listInfo
-      if (visible) handleShow()
+      if (visible) handleShow(listInfo.name)
       else {
         setVisible(true)
         requestAnimationFrame(() => {
-          handleShow()
+          handleShow(listInfo.name)
         })
       }
     },
@@ -104,7 +104,10 @@ export default forwardRef<ListNameEditType, {}>((props, ref) => {
       }) : Promise.resolve(true)).then(confirmed => {
         if (!confirmed) return
         const now = Date.now()
-        void createUserList(position, [{ id: `userlist_${now}`, name, locationUpdateTime: now }])
+        const id = `userlist_${now}`
+        void createUserList(position, [{ id, name, locationUpdateTime: now }])
+          .then(async() => applyListProfiles({ [id]: { createdAt: now } }))
+          .catch(error => { toast(String(error.message ?? error)) })
       })
     }
     alertRef.current?.setVisible(false)

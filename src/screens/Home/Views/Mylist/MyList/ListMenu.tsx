@@ -1,170 +1,71 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
-import { useI18n } from '@/lang'
-import Menu, { type Menus, type MenuType, type Position } from '@/components/common/Menu'
+import { ActionSheet, type ActionItem } from '@/components/ui'
 import { LIST_IDS } from '@/config/constant'
-import musicSdk from '@/utils/musicSdk'
-import { scaleSizeW } from '@/utils/pixelRatio'
 import listState from '@/store/list/state'
+import settingState from '@/store/setting/state'
+import musicSdk from '@/utils/musicSdk'
+import type { Message } from '@/lang'
 
-export interface SelectInfo {
-  listInfo: LX.List.MyListInfo
-  // selectedList: LX.Music.MusicInfo[]
-  index: number
-  // listId: string
-  // single: boolean
-}
-const initSelectInfo = {}
-
-const menuItemWidth = scaleSizeW(110)
-
-
-export interface ListMenuProps {
-  onNew: (position: number) => void
-  onRename: (listInfo: LX.List.UserListInfo) => void
-  onProfile: (listInfo: LX.List.UserListInfo) => void
-  onSort: (listInfo: LX.List.MyListInfo) => void
-  onDuplicateMusic: (listInfo: LX.List.MyListInfo) => void
-  onImport: (listInfo: LX.List.MyListInfo, index: number) => void
-  onExport: (listInfo: LX.List.MyListInfo, index: number) => void
-  onSync: (listInfo: LX.List.UserListInfo) => void
-  onSelectLocalFile: (listInfo: LX.List.MyListInfo, index: number) => void
-  onRefreshWebDAV: () => void
-  onRemove: (listInfo: LX.List.UserListInfo) => void
-}
-export interface ListMenuType {
-  show: (selectInfo: SelectInfo, position: Position) => void
+interface MenuAction {
+  action: string
+  label: keyof Message
+  icon: string
+  disabled?: boolean
+  danger?: boolean
+  run: () => void
 }
 
-export type {
-  Position,
-}
-
-export default forwardRef<ListMenuType, ListMenuProps>(({
-  onNew,
-  onRename,
-  onProfile,
-  onSort,
-  onDuplicateMusic,
-  onImport,
-  onExport,
-  onSync,
-  onSelectLocalFile,
-  onRefreshWebDAV,
-  onRemove,
-}, ref) => {
-  const t = useI18n()
-  const menuRef = useRef<MenuType>(null)
-  const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
-  const [menus, setMenus] = useState<Menus>([])
-  const [visible, setVisible] = useState(false)
-
-  useImperativeHandle(ref, () => ({
-    show(selectInfo, position) {
-      selectInfoRef.current = selectInfo
-      handleSetMenu(selectInfo.listInfo)
-      if (visible) menuRef.current?.show(position)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          menuRef.current?.show(position)
-        })
-      }
-    },
-  }))
-
-  const handleSetMenu = (listInfo: LX.List.MyListInfo) => {
-    const isWebDAVList = listInfo.id == LIST_IDS.WEBDAV
-    let rename = false
-    let sync = false
-    let remove = false
-    let local_file = !listState.fetchingListStatus[listInfo.id]
-    let webdav_refresh = false
-    let userList: LX.List.UserListInfo
-    switch (listInfo.id) {
-      case LIST_IDS.WEBDAV:
-        local_file = false
-        webdav_refresh = !listState.fetchingListStatus[listInfo.id]
-        break
-      case LIST_IDS.DEFAULT:
-      case LIST_IDS.LOVE:
-        break
-      default:
-        userList = listInfo as LX.List.UserListInfo
-        rename = true
-        remove = true
-        sync = !!(userList.source && musicSdk[userList.source]?.songList)
-        break
+export function showListMenu(listInfo: LX.List.MyListInfo, title: string, actions: {
+  create: () => void
+  rename: (list: LX.List.UserListInfo) => void
+  profile: (list: LX.List.UserListInfo) => void
+  sort: () => void
+  duplicate: () => void
+  importFile: () => void
+  exportFile: () => void
+  local: () => void
+  refresh: () => void
+  sync: (list: LX.List.UserListInfo) => void
+  remove: (list: LX.List.UserListInfo) => void
+  moveGroup: (list: LX.List.UserListInfo) => void
+  move: (offset: number) => void
+}) {
+  const isWebDAVList = listInfo.id == LIST_IDS.WEBDAV
+  const userList = listState.userList.find(item => item.id == listInfo.id)
+  const busy = !!listState.fetchingListStatus[listInfo.id]
+  const menus: MenuAction[] = [
+    { action: 'new', label: 'list_create', icon: 'add_folder', run: actions.create },
+  ]
+  if (userList) {
+    menus.push(
+      { action: 'rename', label: 'list_rename', icon: 'lyric-on', run: () => { actions.rename(userList) } },
+      { action: 'profile', label: 'phase1_profile_edit', icon: 'slider', run: () => { actions.profile(userList) } },
+      { action: 'group', label: 'library_move_group', icon: 'add_folder', run: () => { actions.moveGroup(userList) } },
+    )
+    if (settingState.setting['list.librarySort'] == 'custom') {
+      menus.push(
+        { action: 'up', label: 'phase1_move_up', icon: 'list-order', run: () => { actions.move(-1) } },
+        { action: 'down', label: 'phase1_move_down', icon: 'list-order', run: () => { actions.move(1) } },
+      )
     }
-
-    setMenus([
-      { action: 'new', label: t('list_create') },
-      { action: 'rename', disabled: !rename, label: t('list_rename') },
-      { action: 'profile', disabled: !rename, label: t('phase1_profile_edit') },
-      { action: 'sort', disabled: isWebDAVList, label: t('list_sort') },
-      { action: 'duplicateMusic', disabled: isWebDAVList, label: t('lists__duplicate') },
-      { action: 'local_file', disabled: !local_file, label: t('list_select_local_file') },
-      { action: 'webdav_refresh', disabled: !webdav_refresh, label: t('list_webdav_refresh') },
-      { action: 'sync', disabled: !sync || !local_file, label: t('list_sync') },
-      { action: 'import', disabled: isWebDAVList, label: t('list_import') },
-      { action: 'export', label: t('list_export') },
-      // { action: 'changePosition', label: t('change_position') },
-      { action: 'remove', disabled: !remove, label: t('list_remove') },
-    ])
-  }
-
-  const handleMenuPress = ({ action }: typeof menus[number]) => {
-    const selectInfo = selectInfoRef.current
-    switch (action) {
-      case 'new':
-        onNew(Math.max(selectInfo.index - 1, 0))
-        break
-      case 'rename':
-        onRename(selectInfo.listInfo as LX.List.UserListInfo)
-        break
-      case 'profile':
-        onProfile(selectInfo.listInfo as LX.List.UserListInfo)
-        break
-      case 'sort':
-        onSort(selectInfo.listInfo)
-        break
-      case 'duplicateMusic':
-        onDuplicateMusic(selectInfo.listInfo)
-        break
-      case 'import':
-        onImport(selectInfo.listInfo, selectInfo.index)
-        break
-      case 'export':
-        onExport(selectInfo.listInfo, selectInfo.index)
-        break
-      case 'sync':
-        onSync(selectInfo.listInfo as LX.List.UserListInfo)
-        break
-        // case 'changePosition':
-
-        //   break
-      case 'local_file':
-        onSelectLocalFile(selectInfo.listInfo, selectInfo.index)
-        break
-      case 'webdav_refresh':
-        onRefreshWebDAV()
-        break
-      case 'remove':
-        onRemove(selectInfo.listInfo as LX.List.UserListInfo)
-        break
-
-      default:
-        break
+    if (userList.source && musicSdk[userList.source]?.songList) {
+      menus.push({ action: 'sync', disabled: busy, label: 'list_sync', icon: 'available_updates', run: () => { actions.sync(userList) } })
     }
   }
-
-  return (
-    visible
-      ? <Menu
-          ref={menuRef}
-          menus={menus}
-          onPress={handleMenuPress}
-          width={menuItemWidth}
-        />
-      : null
+  menus.push(
+    { action: 'sort', disabled: isWebDAVList, label: 'list_sort', icon: 'list-order', run: actions.sort },
+    { action: 'duplicateMusic', disabled: isWebDAVList, label: 'lists__duplicate', icon: 'eraser', run: actions.duplicate },
+    { action: 'import', disabled: isWebDAVList, label: 'list_import', icon: 'download-2', run: actions.importFile },
+    { action: 'export', label: 'list_export', icon: 'share', run: actions.exportFile },
   )
-})
+  if (isWebDAVList) {
+    menus.push({ action: 'refresh', disabled: busy, label: 'list_webdav_refresh', icon: 'available_updates', run: actions.refresh })
+  } else {
+    menus.push({ action: 'local', disabled: busy, label: 'list_select_local_file', icon: 'sd-card', run: actions.local })
+  }
+  if (userList) menus.push({ action: 'remove', label: 'list_remove', icon: 'remove', danger: true, run: () => { actions.remove(userList) } })
+  void ActionSheet.show({
+    header: { title },
+    items: menus.map(({ action, icon, label, disabled, danger }): ActionItem => ({ id: action, icon, label, translateLabel: true, disabled, danger })),
+    onSelect: id => menus.find(item => item.action == id && !item.disabled)?.run(),
+  })
+}

@@ -779,5 +779,20 @@
   "version_title_latest": "🎉 目前版本已是最新 🎊",
   "version_title_new": "🌟 發現新版本 🌟",
   "version_title_unknown": "❓ 獲取最新版本資訊失敗 ❓",
-  "version_title_update": "🚀 軟體更新 🚀"
+  "version_title_update": "🚀 軟體更新 🚀",
+  "library_platform": "平台歌單",
+  "library_local": "本機",
+  "library_cloud": "雲端硬碟",
+  "library_liked": "喜歡的音樂",
+  "library_search": "搜尋音樂庫",
+  "library_sort": "歌單排序",
+  "library_sort_custom": "自訂順序",
+  "library_sort_name": "名稱",
+  "library_sort_created": "加入時間",
+  "library_list": "清單檢視",
+  "library_grid": "格狀檢視",
+  "library_created": "建立的歌單",
+  "library_collected": "收藏的歌單",
+  "library_tracks": "{count} 首歌曲",
+  "library_move_group": "移到另一個群組"
 }

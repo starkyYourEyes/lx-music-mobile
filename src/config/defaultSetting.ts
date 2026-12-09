@@ -83,6 +83,8 @@ const defaultSetting: LX.AppSetting = {
   'list.isShowInterval': true,
   'list.isSaveScrollLocation': true,
   'list.addMusicLocationType': 'top',
+  'list.librarySort': 'custom',
+  'list.libraryView': 'list',
   'list.myListSidebarScale': 100,
   'list.playlistProfileScale': 100,
 

@@ -395,6 +395,9 @@ declare global {
        */
       'list.playlistProfileScale': number
 
+      'list.librarySort': 'custom' | 'name' | 'created'
+      'list.libraryView': 'list' | 'grid'
+
       /**
        * 文件命名方式
        */

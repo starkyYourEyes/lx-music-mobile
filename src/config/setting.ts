@@ -184,7 +184,12 @@ export const initSetting = async() => {
   }
 
   if (setting && compareVer(setting.version ?? '0', '2.8') < 0) {
-    setting = { ...setting, ...migrateThemeSetting(setting) }
+    setting = {
+      ...setting,
+      ...migrateThemeSetting(setting),
+      'list.librarySort': defaultSetting['list.librarySort'],
+      'list.libraryView': defaultSetting['list.libraryView'],
+    }
   }
 
   const updatedSetting = updateSetting(setting, true)

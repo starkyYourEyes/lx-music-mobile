@@ -9,12 +9,14 @@ import { useTheme } from '@/store/theme/hook'
 import { applyListProfiles, getListProfiles } from '@/core/listProfile'
 import { isPortableCover, moveWithinGroup, resolveGroup } from '@/core/listProfile/helpers'
 import { updateUserListPosition } from '@/core/list'
+import { useSettingValue } from '@/store/setting/hook'
 import listState from '@/store/list/state'
 import { toast } from '@/utils/tools'
 
 export interface ListProfileEditType { show: (list: LX.List.UserListInfo) => void }
 
 export default forwardRef<ListProfileEditType, {}>((_, ref) => {
+  const customOrder = useSettingValue('list.librarySort') == 'custom'
   const t = useI18n()
   const theme = useTheme()
   const alertRef = useRef<ConfirmAlertType>(null)
@@ -64,8 +66,8 @@ export default forwardRef<ListProfileEditType, {}>((_, ref) => {
           ))}
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Button disabled={busy} onPress={() => { void save(-1) }} style={{ padding: 12 }}><Text>{t('phase1_move_up')}</Text></Button>
-          <Button disabled={busy} onPress={() => { void save(1) }} style={{ padding: 12 }}><Text>{t('phase1_move_down')}</Text></Button>
+          <Button disabled={busy || !customOrder} onPress={() => { void save(-1) }} style={{ padding: 12 }}><Text>{t('phase1_move_up')}</Text></Button>
+          <Button disabled={busy || !customOrder} onPress={() => { void save(1) }} style={{ padding: 12 }}><Text>{t('phase1_move_down')}</Text></Button>
         </View>
       </View>
     </ConfirmAlert>

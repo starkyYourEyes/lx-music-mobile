@@ -779,5 +779,20 @@
   "version_title_latest": "🎉 当前版本已是最新 🎊",
   "version_title_new": "🌟 发现新版本 🌟",
   "version_title_unknown": "❓ 获取最新版本信息失败 ❓",
-  "version_title_update": "🚀 软件更新 🚀"
+  "version_title_update": "🚀 软件更新 🚀",
+  "library_platform": "平台歌单",
+  "library_local": "本地",
+  "library_cloud": "云盘",
+  "library_liked": "喜欢的音乐",
+  "library_search": "搜索音乐库",
+  "library_sort": "歌单排序",
+  "library_sort_custom": "自定义顺序",
+  "library_sort_name": "名称",
+  "library_sort_created": "添加时间",
+  "library_list": "列表视图",
+  "library_grid": "网格视图",
+  "library_created": "创建的歌单",
+  "library_collected": "收藏的歌单",
+  "library_tracks": "{count} 首歌曲",
+  "library_move_group": "移动到另一分组"
 }

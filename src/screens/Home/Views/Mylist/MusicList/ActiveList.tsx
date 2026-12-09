@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
 import { TouchableOpacity } from 'react-native'
 
 import { Icon } from '@/components/common/Icon'
@@ -7,8 +7,6 @@ import { useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching } from '@/store/list/hook'
 import listState from '@/store/list/state'
 import { createStyle } from '@/utils/tools'
-import { getListPrevSelectId } from '@/utils/data'
-import { setActiveList } from '@/core/list'
 import Text from '@/components/common/Text'
 import { LIST_IDS } from '@/config/constant'
 import Loading from '@/components/common/Loading'
@@ -37,7 +35,7 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
       case LIST_IDS.DEFAULT:
         return global.i18n.t('list_name_default')
       case LIST_IDS.LOVE:
-        return global.i18n.t('list_name_love')
+        return global.i18n.t('library_liked')
       default:
         return listState.allList.find(l => l.id === currentListId)?.name ?? ''
     }
@@ -59,14 +57,8 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
     global.app_event.changeLoveListVisible(true)
   }
 
-  useEffect(() => {
-    void getListPrevSelectId().then((id) => {
-      setActiveList(id)
-    })
-  }, [])
-
   return (
-    <TouchableOpacity onPress={showList} onLongPress={onScrollToTop} style={{ ...styles.currentList, opacity: visibleBar ? 1 : 0, borderBottomColor: theme['c-border-background'] }}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={global.i18n.t('nav_library') + ' · ' + currentListName} onPress={showList} onLongPress={onScrollToTop} style={{ ...styles.currentList, opacity: visibleBar ? 1 : 0, borderBottomColor: theme['c-border-background'] }}>
       {
         onBack
           ? <Icon style={styles.currentListIcon} color={theme['c-button-font']} name="chevron-left" size={18} />
@@ -74,7 +66,7 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
       }
       { fetching ? <Loading color={theme['c-button-font']} style={styles.loading} /> : null }
       <Text style={styles.currentListText} numberOfLines={1} color={theme['c-button-font']}>{currentListName}</Text>
-      <TouchableOpacity style={styles.currentListBtns} onPress={onShowSearchBar}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={global.i18n.t('nav_search')} style={styles.currentListBtns} onPress={onShowSearchBar}>
         <Icon color={theme['c-button-font']} name="search-2" />
       </TouchableOpacity>
     </TouchableOpacity>
@@ -86,7 +78,7 @@ const styles = createStyle({
   currentList: {
     flexDirection: 'row',
     paddingRight: 2,
-    height: 36,
+    height: 44,
     alignItems: 'center',
     borderBottomWidth: BorderWidths.normal,
     // backgroundColor: 'rgba(0,0,0,0.2)',

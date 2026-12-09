@@ -1,24 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
-import { PlatformPlaylistsEntry } from '../Recommend/components/PlatformHub'
-import settingState from '@/store/setting/state'
+import { useCallback, useEffect, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import commonState from '@/store/common/state'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
+import { useTheme } from '@/store/theme/hook'
 import MusicList from './MusicList'
 import MyList from './MyList'
-import { useTheme } from '@/store/theme/hook'
-import DrawerLayoutFixed, { type DrawerLayoutFixedType } from '@/components/common/DrawerLayoutFixed'
-import { COMPONENT_IDS } from '@/config/constant'
-import { scaleSizeW } from '@/utils/pixelRatio'
-import commonState, { type InitState as CommonState } from '@/store/common/state'
-import { useBackHandler } from '@/utils/hooks/useBackHandler'
 
-const MAX_WIDTH = scaleSizeW(400)
-
-export default () => {
-  const drawer = useRef<DrawerLayoutFixedType>(null)
+export default function Library() {
   const theme = useTheme()
   const [showDetail, setShowDetail] = useState(global.lx.jumpMyListPosition)
-  // const [width, setWidth] = useState(0)
-
   useBackHandler(useCallback(() => {
     if (Object.keys(commonState.componentIds).length > 1 || commonState.navActiveId != 'nav_library' || !showDetail) return false
     setShowDetail(false)
@@ -26,66 +16,24 @@ export default () => {
   }, [showDetail]))
 
   useEffect(() => {
-    const handleFixDrawer = (id: CommonState['navActiveId']) => {
-      if (id == 'nav_library') drawer.current?.fixWidth()
-    }
-    const showPlayingList = () => { setShowDetail(true) }
-    const changeVisible = (visible: boolean) => {
-      if (visible) {
-        requestAnimationFrame(() => {
-          drawer.current?.openDrawer()
-        })
-      } else {
-        drawer.current?.closeDrawer()
-      }
-    }
-
-    // setWidth(getWindowSise().width * 0.82)
-
-    global.app_event.on('jumpListPosition', showPlayingList)
-    global.state_event.on('navActiveIdUpdated', handleFixDrawer)
-    global.app_event.on('changeLoveListVisible', changeVisible)
-
-    // 就放旋转屏幕后的宽度没有更新的问题
-    // const changeEvent = onDimensionChange(({ window }) => {
-    //   setWidth(window.width * 0.82)
-    //   drawer.current?.setNativeProps({
-    //     width: window.width,
-    //   })
-    // })
-
+    const showPlaying = () => { setShowDetail(true) }
+    const showOverview = (visible: boolean) => { if (visible) setShowDetail(false) }
+    global.app_event.on('jumpListPosition', showPlaying)
+    global.app_event.on('changeLoveListVisible', showOverview)
     return () => {
-      global.app_event.off('jumpListPosition', showPlayingList)
-      global.state_event.off('navActiveIdUpdated', handleFixDrawer)
-      global.app_event.off('changeLoveListVisible', changeVisible)
-    // changeEvent.remove()
+      global.app_event.off('jumpListPosition', showPlaying)
+      global.app_event.off('changeLoveListVisible', showOverview)
     }
   }, [])
 
-  const navigationView = () => <MyList onSelectList={() => { setShowDetail(true) }} />
-  // console.log('render drawer content')
-
-  return (
-    <DrawerLayoutFixed
-      ref={drawer}
-      visibleNavNames={[COMPONENT_IDS.home]}
-      // drawerWidth={width}
-      widthPercentage={0.82}
-      widthPercentageMax={MAX_WIDTH}
-      drawerPosition={settingState.setting['common.drawerLayoutPosition']}
-      renderNavigationView={navigationView}
-      drawerBackgroundColor={theme['c-content-background']}
-      style={{ elevation: 1 }}
-    >
-      {
-        showDetail
-          ? <MusicList onBack={() => { setShowDetail(false) }} />
-          : <View style={{ flex: 1 }}><PlatformPlaylistsEntry /><MyList
-              alwaysVisible
-              variant="overview"
-              onSelectList={() => { setShowDetail(true) }}
-            /></View>
-      }
-    </DrawerLayoutFixed>
-  )
+  return <View style={[styles.page, { backgroundColor: theme['c-bg'] }]}>
+    <View style={styles.page} pointerEvents={showDetail ? 'none' : 'auto'}
+      importantForAccessibility={showDetail ? 'no-hide-descendants' : 'auto'}>
+      <MyList visible={!showDetail} onSelectList={() => { setShowDetail(true) }} />
+    </View>
+    {showDetail && <View style={[StyleSheet.absoluteFill, { backgroundColor: theme['c-bg'] }]}>
+      <MusicList onBack={() => { setShowDetail(false) }} />
+    </View>}
+  </View>
 }
+const styles = StyleSheet.create({ page: { flex: 1 } })

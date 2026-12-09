@@ -1,75 +1,156 @@
-import { useEffect, useRef, useState } from 'react'
-
-import ListMenu, { type ListMenuType } from './ListMenu'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { LIST_IDS } from '@/config/constant'
+import { setActiveList, updateUserListPosition } from '@/core/list'
+import { applyListProfiles, setGroupCollapsed, useListProfiles } from '@/core/listProfile'
+import { resolveGroup, moveWithinGroup } from '@/core/listProfile/helpers'
+import { useI18n } from '@/lang'
+import { navigations } from '@/navigation'
+import commonState from '@/store/common/state'
+import { useMyList } from '@/store/list/hook'
+import listState from '@/store/list/state'
+import { useSettingValue } from '@/store/setting/hook'
+import settingState from '@/store/setting/state'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
+import { toast } from '@/utils/tools'
+import { LibraryControls, LibraryHeader, LibrarySectionHeading } from '../LibraryHeader'
+import { filterLibraryLists, sortLibraryLists, type LibraryFilter } from '../librarySort'
+import PlatformLists from '../PlatformLists'
+import { useListSummaries } from '../useListSummaries'
+import { showListMenu } from './ListMenu'
 import ListNameEdit, { type ListNameEditType } from './ListNameEdit'
-import List from './List'
+import LibraryList, { type Entry, type Section } from './List'
 import ListImportExport, { type ListImportExportType } from './ListImportExport'
 import { handleRefreshWebDAV, handleRemove, handleSync } from './listAction'
 import ListMusicSort, { type ListMusicSortType } from './ListMusicSort'
 import DuplicateMusic, { type DuplicateMusicType } from './DuplicateMusic'
 import ListProfileEdit, { type ListProfileEditType } from './ListProfileEdit'
 
-interface Props {
-  alwaysVisible?: boolean
-  variant?: 'drawer' | 'overview'
-  onSelectList?: (info: LX.List.MyListInfo) => void
-}
+const report = (error: Error) => { toast(String(error.message ?? error)) }
 
-export default ({ alwaysVisible = false, variant = 'drawer', onSelectList }: Props) => {
-  const [visible, setVisible] = useState(alwaysVisible)
-  const listMenuRef = useRef<ListMenuType>(null)
-  const listNameEditRef = useRef<ListNameEditType>(null)
-  const listMusicSortRef = useRef<ListMusicSortType>(null)
-  const duplicateMusicRef = useRef<DuplicateMusicType>(null)
-  const listImportExportRef = useRef<ListImportExportType>(null)
-  const profileRef = useRef<ListProfileEditType>(null)
+export default function MyList({ onSelectList, visible }: { onSelectList: () => void, visible: boolean }) {
+  const t = useI18n()
+  const allLists = useMyList()
+  const { profiles, collapsed } = useListProfiles()
+  const sort = useSettingValue('list.librarySort')
+  const grid = useSettingValue('list.libraryView') == 'grid'
+  const [filter, setFilter] = useState<LibraryFilter>(null)
+  const [query, setQuery] = useState<string | null>(null)
+  const [visibleIds, setVisibleIds] = useState<string[]>([])
+  const listIds = useMemo(() => allLists.filter(item => item.id != LIST_IDS.DEFAULT).map(item => item.id), [allLists])
+  const localIds = useMemo(() => listIds.filter(id => id != LIST_IDS.WEBDAV), [listIds])
+  const visibleLists = useMemo(() => visibleIds.filter(id => listIds.includes(id)), [visibleIds, listIds])
+  const summaries = useListSummaries(filter == 'local' ? localIds : visibleLists)
+  const nameEdit = useRef<ListNameEditType>(null)
+  const musicSort = useRef<ListMusicSortType>(null)
+  const duplicates = useRef<DuplicateMusicType>(null)
+  const files = useRef<ListImportExportType>(null)
+  const profile = useRef<ListProfileEditType>(null)
+  const search = query?.trim().toLocaleLowerCase() ?? ''
+  const matches = (item: Entry) => item.name.toLocaleLowerCase().includes(search)
 
-  useEffect(() => {
-    let isInited = false
-    const changeVisible = (visibleList: boolean) => {
-      if (visibleList && !isInited) {
-        requestAnimationFrame(() => {
-          setVisible(true)
-        })
-        isInited = true
-      }
+  useBackHandler(useCallback(() => {
+    if (!visible || commonState.navActiveId != 'nav_library' || Object.keys(commonState.componentIds).length > 1) return false
+    if (query != null) setQuery(null)
+    else if (filter != null) setFilter(null)
+    else return false
+    return true
+  }, [visible, query, filter]))
+
+  const move = (id: string, offset: number) => {
+    if (settingState.setting['list.librarySort'] != 'custom' || !offset) return
+    const lists = listState.userList
+    const order = moveWithinGroup(lists, profiles, id, offset)
+    if (order.some((next, i) => next != lists[i].id)) void updateUserListPosition(0, order).catch(report)
+  }
+  const drop = (from: string, to: string) => {
+    const lists = listState.userList
+    const item = lists.find(item => item.id == from)
+    if (!item) return
+    const group = resolveGroup(item, profiles[from])
+    const siblings = lists.filter(item => resolveGroup(item, profiles[item.id]) == group)
+    const target = siblings.findIndex(item => item.id == to)
+    if (target >= 0) move(from, target - siblings.findIndex(item => item.id == from))
+  }
+
+  const entry = (info: LX.List.MyListInfo): Entry => {
+    const { id } = info
+    const group = id == LIST_IDS.WEBDAV || id == LIST_IDS.LOVE ? undefined : resolveGroup(info as LX.List.UserListInfo, profiles[id])
+    const name = id == LIST_IDS.LOVE ? t('library_liked') : info.name
+    const summary = summaries[id]
+    const menu = () => {
+      const position = Math.max(0, listState.userList.findIndex(item => item.id == id))
+      showListMenu(info, name, {
+        create: () => nameEdit.current?.showCreate(position),
+        rename: list => nameEdit.current?.show(list),
+        profile: list => profile.current?.show(list),
+        moveGroup: list => {
+          void applyListProfiles({ [list.id]: { group: group == 'external' ? 'mine' : 'external' } }).catch(report)
+        },
+        move: offset => { move(id, offset) },
+        sort: () => musicSort.current?.show(info),
+        duplicate: () => duplicates.current?.show(info),
+        importFile: () => files.current?.import(info, position),
+        exportFile: () => files.current?.export(info, position),
+        local: () => files.current?.selectFile(info, position),
+        refresh: handleRefreshWebDAV,
+        sync: handleSync,
+        remove: handleRemove,
+      })
     }
-    global.app_event.on('changeLoveListVisible', changeVisible)
-
-    return () => {
-      global.app_event.off('changeLoveListVisible', changeVisible)
+    return {
+      id,
+      name,
+      group,
+      cover: profiles[id]?.coverUrl ? profiles[id].coverUrl : summary?.cover,
+      subtitle: profiles[id]?.description ? profiles[id].description : summary && t('library_tracks', { count: summary.count }),
+      onPress: () => {
+        setActiveList(id)
+        onSelectList()
+      },
+      onMore: menu,
     }
-  }, [])
+  }
+  const personal = allLists.filter(item => item.id != LIST_IDS.DEFAULT && item.id != LIST_IDS.LOVE)
+    .map(info => ({ ...entry(info), kind: info.id == LIST_IDS.WEBDAV ? 'cloud' as const : 'playlist' as const }))
+  const filtered = filterLibraryLists(personal, filter, { hasLocalSongs: id => !!summaries[id]?.local }).filter(matches)
+  const sorted = sortLibraryLists(filtered, sort, profiles)
+  const sections: Section[] = []
+  const pinned: Entry[] = []
+  if (!filter || filter == 'playlist' || (filter == 'local' && summaries[LIST_IDS.LOVE]?.local)) {
+    pinned.push({ ...entry(listState.loveList), pinned: 'love' })
+    if (filter != 'local') {
+      pinned.push({
+        id: '__recent_play',
+        name: t('recent_play'),
+        pinned: 'recent',
+        onPress: () => { navigations.pushRecentPlayScreen(commonState.componentIds.home!) },
+      })
+    }
+  }
+  sections.push({ id: 'pinned', entries: pinned.filter(matches) })
+  if (filter == 'playlist') {
+    for (const group of ['mine', 'external'] as const) {
+      const entries = sorted.filter(item => item.group == group)
+      sections.push({
+        id: group,
+        entries: collapsed[group] ? [] : entries,
+        heading: <LibrarySectionHeading label={group == 'mine' ? 'phase1_group_mine' : 'phase1_group_external'}
+          count={entries.length} expanded={!collapsed[group]} onPress={() => { void setGroupCollapsed(group, !collapsed[group]).catch(report) }} />,
+      })
+    }
+  } else sections.push({ id: 'lists', entries: sorted })
 
-  return (
-    visible
-      ? <>
-          <List
-            onShowMenu={(info, position) => listMenuRef.current?.show(info, position)}
-            variant={variant}
-            onSelectList={onSelectList}
-          />
-          <ListNameEdit ref={listNameEditRef} />
-          <ListProfileEdit ref={profileRef} />
-          <ListMusicSort ref={listMusicSortRef} />
-          <DuplicateMusic ref={duplicateMusicRef} />
-          <ListImportExport ref={listImportExportRef} />
-          <ListMenu
-            ref={listMenuRef}
-            onNew={index => listNameEditRef.current?.showCreate(index)}
-            onRename={info => listNameEditRef.current?.show(info)}
-            onProfile={info => profileRef.current?.show(info)}
-            onSort={info => listMusicSortRef.current?.show(info)}
-            onDuplicateMusic={info => duplicateMusicRef.current?.show(info)}
-            onImport={(info, position) => listImportExportRef.current?.import(info, position)}
-            onExport={(info, position) => listImportExportRef.current?.export(info, position)}
-            onRemove={info => { handleRemove(info) }}
-            onSync={info => { handleSync(info) }}
-            onSelectLocalFile={(info, position) => listImportExportRef.current?.selectFile(info, position)}
-            onRefreshWebDAV={handleRefreshWebDAV}
-          />
-          {/* <ImportExport actionType={actionType} visible={isShowChoosePath} hide={() => setShowChoosePath(false)} selectedListRef={selectedListRef} /> */}
-        </>
-      : null
-  )
+  const controls = <LibraryControls filter={filter} onFilter={setFilter} sort={sort} grid={grid} />
+  return <>
+    <LibraryHeader query={query} onQuery={setQuery} onCreate={() => nameEdit.current?.showCreate(0)} />
+    {filter == 'platform'
+      ? <PlatformLists controls={controls} grid={grid} sort={sort} query={search} />
+      : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} header={controls} scrollKey={filter ?? 'all'}
+          onVisible={setVisibleIds} onDrop={sort == 'custom' ? drop : undefined} />}
+    <ListNameEdit ref={nameEdit} />
+    <ListProfileEdit ref={profile} />
+    <ListMusicSort ref={musicSort} />
+    <DuplicateMusic ref={duplicates} />
+    <ListImportExport ref={files} />
+  </>
 }

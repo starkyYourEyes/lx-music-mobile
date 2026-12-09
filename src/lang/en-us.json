@@ -779,5 +779,20 @@
   "version_title_latest": "🎉 The current version is already the latest 🎊",
   "version_title_new": "🌟 New version found 🌟",
   "version_title_unknown": "❓ Failed to get the latest version information ❓",
-  "version_title_update": "🚀 App update 🚀"
+  "version_title_update": "🚀 App update 🚀",
+  "library_platform": "Platform playlists",
+  "library_local": "Local",
+  "library_cloud": "Cloud drive",
+  "library_liked": "Liked songs",
+  "library_search": "Search library",
+  "library_sort": "Sort playlists",
+  "library_sort_custom": "Custom order",
+  "library_sort_name": "Name",
+  "library_sort_created": "Date added",
+  "library_list": "List view",
+  "library_grid": "Grid view",
+  "library_created": "Created playlists",
+  "library_collected": "Saved playlists",
+  "library_tracks": "{count} tracks",
+  "library_move_group": "Move to the other group"
 }

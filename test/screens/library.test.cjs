@@ -1,0 +1,38 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const load = require('../helpers/load-ts-module.cjs')
+
+const library = () => load('src/screens/Home/Views/Mylist/librarySort.ts')
+const playlist = (id, name = id) => ({ id, name, kind: 'playlist' })
+const ids = items => items.map(item => item.id)
+
+test('local filter includes archive and lists with local songs', () => {
+  const { filterLibraryLists } = library()
+  const lists = [playlist('archive'), playlist('online'), playlist('mixed'),
+    { id: 'webdav', kind: 'cloud' }, { id: 'account', kind: 'platform' }]
+  const ctx = { hasLocalSongs: id => id !== 'archive' && id !== 'online' }
+  assert.deepEqual(ids(filterLibraryLists(lists, 'local', ctx)), ['archive', 'mixed'])
+  assert.deepEqual(ids(filterLibraryLists(lists, 'playlist', ctx)), ['archive', 'online', 'mixed'])
+  assert.deepEqual(ids(filterLibraryLists(lists, 'platform', ctx)), ['account'])
+  assert.deepEqual(ids(filterLibraryLists(lists, 'cloud', ctx)), ['webdav'])
+  assert.deepEqual(filterLibraryLists(lists, null, ctx), lists)
+})
+
+test('custom sort keeps stored order', () => {
+  const lists = [playlist('b'), playlist('c'), playlist('a')]
+  assert.deepEqual(ids(library().sortLibraryLists(lists, 'custom', { a: { createdAt: 20 } })), ['b', 'c', 'a'])
+})
+
+test('created sort puts missing dates last', () => {
+  const lists = ['legacy', 'epoch', 'new', 'empty', 'tie'].map(id => playlist(id))
+  const profiles = { new: { createdAt: 50 }, epoch: { createdAt: 0 }, tie: { createdAt: 50 }, empty: {} }
+  assert.deepEqual(ids(library().sortLibraryLists(lists, 'created', profiles)), ['new', 'tie', 'epoch', 'legacy', 'empty'])
+})
+
+test('sorting never mutates stored lists', () => {
+  const { sortLibraryLists } = library()
+  const lists = Object.freeze([playlist('z', '中'), playlist('a', '安'), playlist('b', '北')].map(Object.freeze))
+  assert.deepEqual(ids(sortLibraryLists(lists, 'name', {})), ['a', 'b', 'z'])
+  sortLibraryLists(lists, 'created', { b: { createdAt: 20 } })
+  assert.deepEqual(ids(sortLibraryLists(lists, 'custom', {})), ['z', 'a', 'b'])
+})
