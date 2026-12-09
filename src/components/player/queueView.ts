@@ -14,6 +14,7 @@ export function buildQueueView(sections: QueueSection[], played: boolean): Queue
   if (!sections.some(section => section.kind != 'history' && section.data.length)) return []
   return (['current', 'later', 'pending'] as const).flatMap<QueueViewItem>(kind => {
     const rows = sections.find(section => section.kind == kind)?.data ?? []
+    if (kind != 'current' && !rows.length) return []
     return [{ kind: 'header', section: kind, count: rows.length, key: 'section:' + kind }, ...rows]
   })
 }
