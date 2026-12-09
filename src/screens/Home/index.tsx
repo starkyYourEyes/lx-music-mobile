@@ -6,6 +6,7 @@ import { COMPONENT_IDS } from '@/config/constant'
 import Vertical from './Vertical'
 import Horizontal from './Horizontal'
 import { navigations } from '@/navigation'
+import DialogHost from '@/navigation/components/DialogHost'
 import settingState from '@/store/setting/state'
 
 
@@ -33,6 +34,7 @@ export default ({ componentId }: Props) => {
           ? <Horizontal />
           : <Vertical />
       }
+      <DialogHost />
     </PageContent>
   )
 }

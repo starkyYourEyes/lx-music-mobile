@@ -1,6 +1,5 @@
 import { Alert } from 'react-native'
-import { Navigation } from 'react-native-navigation'
-import { ALERT_SCREEN } from './screenNames'
+import { presentDialog } from './dialogHost'
 
 export interface AlertProps {
   title: string
@@ -20,11 +19,5 @@ export function showAlert(title: string, message: string, buttons: Array<{ text:
     else buttons[index].onPress?.()
   }
   const passProps: AlertProps = { title, message, labels: buttons.map(button => button.text), cancelable: !!options?.cancelable, onResult }
-  void Navigation.showOverlay({
-    component: {
-      name: ALERT_SCREEN,
-      passProps,
-      options: { layout: { componentBackgroundColor: 'transparent' }, overlay: { interceptTouchOutside: true } },
-    },
-  }).catch(() => { if (!settled) Alert.alert(title, message, buttons, options) })
+  if (presentDialog({ type: 'alert', options: passProps }) == null) Alert.alert(title, message, buttons, options)
 }

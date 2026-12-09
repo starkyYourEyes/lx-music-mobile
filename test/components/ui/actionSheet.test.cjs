@@ -58,3 +58,79 @@ test('local metadata editing requires an existing file', () => {
   assert.equal(edit({ localFileExists: false }).disabled, true)
   assert.ok(!edit({ localFileExists: true }).disabled)
 })
+
+function loadSheet(host) {
+  return load('src/components/ui/ActionSheet.tsx', {
+    'react-native': { Modal: 'Modal', View: 'View', FlatList: 'List', Pressable: 'Backdrop', TouchableOpacity: 'Button', StyleSheet: { create: value => value } },
+    'react-native-navigation': { Navigation: { registerComponent() {}, showOverlay() { assert.fail('a temporary navigation root owns the dialog') } } },
+    '@/navigation/dialogHost': host,
+    '@/components/common/Icon': { Icon: 'Icon' },
+    './musicActionItems': {}, './Text': 'Text', './Cover': {},
+    './tokens': load('src/components/ui/tokens.ts'), '@/store/theme/hook': { useTheme: () => ({}) }, '@/lang': { useI18n: () => key => key },
+  })
+}
+
+test('opening a sheet over a dialog uses the mounted host', async() => {
+  const host = load('src/navigation/dialogHost.ts')
+  let dialogs
+  const detach = host.attachDialogHost(next => { dialogs = next })
+  host.presentDialog({ type: 'alert', options: { onResult() {} } })
+  const [parent] = dialogs
+  const { ActionSheet } = loadSheet(host)
+  const options = { items: [], onSelect() {} }
+  await ActionSheet.show(options)
+  assert.deepEqual(dialogs[1].request, { type: 'sheet', options })
+  dialogs[1].dismiss()
+  assert.deepEqual(dialogs, [parent])
+  assert.equal(parent.dismiss(), true)
+  detach()
+})
+
+test('back, backdrop and selection remove the whole sheet and ignore late presses', async() => {
+  const host = load('src/navigation/dialogHost.ts')
+  let dialogs = []
+  let afterRemoval
+  const detach = host.attachDialogHost((next, onCommit) => { dialogs = next; afterRemoval = onCommit })
+  const { ActionSheet, ActionSheetDialog } = loadSheet(host)
+  const actions = []
+  const item = { id: 'up', label: 'Up', icon: 'list-order' }
+  const options = { items: [item], onSelect: id => { assert.equal(dialogs.length, 0); actions.push(id) } }
+  for (const event of ['back', 'backdrop', 'select']) {
+    await ActionSheet.show(options)
+    const [entry] = dialogs
+    const modal = ActionSheetDialog({ ...entry.request.options, dismiss: entry.dismiss })
+    const children = modal.props.children.props.children
+    const backdrop = children.find(child => child?.type === 'Backdrop')
+    const list = children.at(-1).props.children.at(-1)
+    const select = list.props.renderItem({ item }).props.onPress
+    if (event === 'back') modal.props.onRequestClose()
+    else if (event === 'backdrop') backdrop.props.onPress()
+    else select()
+    assert.deepEqual(dialogs, [])
+    select()
+    modal.props.onRequestClose()
+    assert.deepEqual(actions, [], 'a selection may open another dialog and must wait for removal to commit')
+    afterRemoval?.()
+  }
+  assert.deepEqual(actions, ['up'])
+  detach()
+})
+
+test('detaching the host cancels pending alerts and old events cannot dismiss a new dialog', () => {
+  const host = load('src/navigation/dialogHost.ts')
+  let dialogs
+  const results = []
+  const detach = host.attachDialogHost(next => { dialogs = next })
+  host.presentDialog({ type: 'alert', options: { onResult: result => results.push(result) } })
+  const [old] = dialogs
+  detach()
+  assert.deepEqual(results, [null])
+  const detachNext = host.attachDialogHost(next => { dialogs = next })
+  host.presentDialog({ type: 'sheet', options: { items: [] } })
+  const [next] = dialogs
+  assert.equal(old.dismiss(), false)
+  assert.deepEqual(dialogs, [next])
+  assert.equal(next.dismiss(), true)
+  assert.deepEqual(dialogs, [])
+  detachNext()
+})

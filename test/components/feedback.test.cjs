@@ -3,23 +3,33 @@ const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
 
 test('feedback dialogs keep button order and dispatch only the selected action or dismissal', async() => {
-  let overlay
+  let request
   const actions = []
   const { showAlert } = load('src/navigation/showAlert.ts', {
-    'react-native-navigation': { Navigation: { showOverlay: async layout => { overlay = layout.component } } },
+    './dialogHost': { presentDialog: dialog => { request = dialog; return 'dialog' } },
     'react-native': { Alert: { alert() { assert.fail('unexpected native fallback') } } },
-    './screenNames': { ALERT_SCREEN: 'alert' },
   })
   const buttons = ['cancel', 'yes'].map(text => ({ text, onPress: () => actions.push(text) }))
   for (const result of [1, 0, null]) {
     showAlert('Title', 'Body', buttons, { cancelable: true, onDismiss: () => actions.push('dismiss') })
-    assert.equal(overlay.name, 'alert')
-    assert.deepEqual(overlay.passProps.labels, ['cancel', 'yes'])
-    assert.equal(overlay.passProps.cancelable, true)
-    overlay.passProps.onResult(result)
-    overlay.passProps.onResult(null)
+    assert.equal(request.type, 'alert')
+    assert.deepEqual(request.options.labels, ['cancel', 'yes'])
+    assert.equal(request.options.cancelable, true)
+    request.options.onResult(result)
+    request.options.onResult(null)
   }
   assert.deepEqual(actions, ['yes', 'cancel', 'dismiss'])
+})
+
+test('startup alerts use the native dialog before Home is mounted', () => {
+  const shown = []
+  const { showAlert } = load('src/navigation/showAlert.ts', {
+    './dialogHost': load('src/navigation/dialogHost.ts'),
+    'react-native': { Alert: { alert: (...args) => shown.push(args) } },
+  })
+  const buttons = [{ text: 'Exit' }]
+  showAlert('Startup', 'Error', buttons)
+  assert.deepEqual(shown, [['Startup', 'Error', buttons, undefined]])
 })
 
 test('toast uses the active palette and preserves foreground position and background delivery', () => {
