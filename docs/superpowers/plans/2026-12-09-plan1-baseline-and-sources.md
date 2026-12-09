@@ -226,4 +226,9 @@ test('remote canonicalization accepts registered repos and keeps old ikun remote
 
 ## 执行记录
 
-（验收方在此记录每个任务的提交号、检查结果和模拟器证据路径。）
+| 任务 | 提交 | 结果 |
+| --- | --- | --- |
+| Task 0 | `db48db6` | `npm ci`（npm 12 需临时 `--allow-remote=all --allow-git=all`，安装脚本保持禁用，仅 macOS 的 `fsevents` 受影响）。修复两处 Linux 问题：`test:logic` 通配符在 sh 下只展开一层（原先只跑 7 项），听歌时长测试写死 UTC+8。基线 173 项逻辑测试、tsc、lint 通过；`assembleRelease`（x86_64）12 分 8 秒成功；`LX_API34` 安装冷启动正常，无 `FATAL EXCEPTION`。 |
+| Task 1 | `bcd45d0` | Codex 实现；验收：190 项测试、tsc、lint 通过；独立计算确认 ID 与桌面算法一致；审阅 zip 读取器的路径、加密、限额、CRC 与解压上限检查。 |
+| Task 2 | `851e3c0` | Codex 实现；验收：200 项测试、tsc、lint 通过；真实网络快照：pdone 17 个脚本（全部下载校验通过）、ikun `V261204` 189 个、guoyue Release 25 个（全部校验通过；其 Release 标签为 `V120609`，压缩包目录为 `V261209`，与桌面处理一致）。 |
+
