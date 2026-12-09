@@ -2,7 +2,6 @@ package cn.kuwo.player.platform;
 
 import android.content.*;
 import android.os.*;
-import android.net.Uri;
 import androidx.media3.common.*;
 import androidx.media3.datasource.*;
 import androidx.media3.datasource.cache.*;
@@ -10,7 +9,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import com.facebook.react.bridge.*;
 import com.guichaguri.trackplayer.service.*;
-import com.guichaguri.trackplayer.service.player.LocalPlayback;
+import com.guichaguri.trackplayer.service.player.AudioCacheStore;
 import java.lang.reflect.Proxy;
 import java.net.*;
 import java.io.*;
@@ -18,7 +17,7 @@ import java.nio.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
-/** Uses the exact TrackPlayer cache factory that MediaProbe binds to. */
+/** Verifies that silent preparation and playback share the same cache. */
 @androidx.media3.common.util.UnstableApi
 public class SourceSyncChecks {
   static class Result {
@@ -70,12 +69,16 @@ public class SourceSyncChecks {
       Result setup = new Result(); Bundle options = new Bundle(); options.putDouble("maxCacheSize", 4096); options.putBoolean("autoUpdateMetadata", false);
       main(() -> binder.get().setupPlayer(options, setup.promise)); setup.await();
       String url = "http://127.0.0.1:" + server.getLocalPort() + "/warm.wav";
-      Result warm = new Result(); probe.warm("source-sync-warm", url, new JavaOnlyMap(), warm.promise); warm.await();
+      AudioCacheStore store = AudioCacheStore.get(context);
+      String cacheKey = "source_sync_warm";
+      store.configure(true, 4L * 1024 * 1024);
+      store.cache().removeResource(cacheKey);
+      Result warm = new Result(); probe.warm("source-sync-warm", url, new JavaOnlyMap(), cacheKey, true, warm.promise); warm.await();
       int beforePlay = requests.get(); check(beforePlay > 0, "warm fetched actual audio bytes");
       AtomicLong cachedBytes = new AtomicLong(); AtomicReference<ExoPlayer> player = new AtomicReference<>();
       CountDownLatch ended = new CountDownLatch(1); AtomicReference<String> failure = new AtomicReference<>();
       main(() -> {
-        DataSource.Factory source = ((LocalPlayback) binder.get().getPlayback()).enableCaching(new DefaultHttpDataSource.Factory());
+        DataSource.Factory source = store.wrap(new DefaultHttpDataSource.Factory(), false);
         check(source instanceof CacheDataSource.Factory, "TrackPlayer cache enabled");
         ((CacheDataSource.Factory) source).setEventListener(new CacheDataSource.EventListener() {
           public void onCachedBytesRead(long cacheSize, long bytes) { cachedBytes.addAndGet(bytes); }
@@ -87,7 +90,7 @@ public class SourceSyncChecks {
           public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) ended.countDown(); }
           public void onPlayerError(PlaybackException error) { failure.set(error.getErrorCodeName()); ended.countDown(); }
         });
-        p.setMediaItem(MediaItem.fromUri(Uri.parse(url))); p.prepare(); p.setPlayWhenReady(true);
+        p.setMediaItem(new MediaItem.Builder().setUri(url).setCustomCacheKey(cacheKey).build()); p.prepare(); p.setPlayWhenReady(true);
       });
       try {
         check(ended.await(15, TimeUnit.SECONDS), "cached playback reaches end");
@@ -95,12 +98,11 @@ public class SourceSyncChecks {
       // CacheDataSource reports its byte total when the data source is closed.
       check(failure.get() == null && cachedBytes.get() > 0, "playback reads cached bytes: bytes=" + cachedBytes.get() + ", error=" + failure.get() + ", requests=" + beforePlay + "->" + requests.get());
       check(requests.get() == beforePlay, "cached playback adds no network request");
-      Result uncachedSetup = new Result(); options.putDouble("maxCacheSize", 0);
-      main(() -> binder.get().setupPlayer(options, uncachedSetup.promise)); uncachedSetup.await();
+      store.configure(false, 0);
       int beforeDisabled = requests.get();
-      Result disabled = new Result(); probe.warm("source-sync-disabled", url + "?disabled", new JavaOnlyMap(), disabled.promise); disabled.await();
+      Result disabled = new Result(); probe.warm("source-sync-disabled", url + "?disabled", new JavaOnlyMap(), cacheKey, true, disabled.promise); disabled.await();
       check(requests.get() == beforeDisabled, "disabled cache does not warm bytes");
-      Result validation = new Result(); probe.validate("source-sync-uncached", url + "?uncached", new JavaOnlyMap(), validation.promise); validation.await();
+      Result validation = new Result(); probe.validate("source-sync-uncached", url + "?uncached", new JavaOnlyMap(), cacheKey, true, validation.promise); validation.await();
       check(requests.get() > beforeDisabled, "cache disabled still loads valid media");
       return "TrackPlayer shared cache: " + cachedBytes.get() + " cached bytes read; " + beforePlay + " warm requests; 0 new playback requests; cache-disabled validation passed.\n";
     } finally {

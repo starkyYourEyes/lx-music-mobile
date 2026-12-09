@@ -13,7 +13,7 @@ function fixture() {
   const registry = load('src/core/music/sourceRegistry.ts', { '@/store/userApi': { state: scripts }, '@/core/sourceRuntime': runtime, '@/utils': util, '@/utils/musicSdk/gdstudio': { ...gdModule, default: client, __esModule: true } })
   const session = load('src/core/music/playbackSession.ts')
   const resolver = load('src/core/music/orderedSource.ts', {
-    'react-native': { NativeModules: { MediaProbe: { validate: async(id, url, headers) => probes.push([url, headers]), cancel() {} } } },
+    'react-native': { NativeModules: { MediaProbe: { validate: async(id, ...args) => probes.push(args), cancel() {} } } },
     '@/store/setting/state': { setting }, '@/store/userApi': { state: scripts }, '@/core/sourceRuntime': runtime, '@/utils': util,
     './sourceRegistry': registry, './sourceSettings': load('src/core/music/sourceSettings.ts'), '@/utils/musicSdk/gdstudio': gdModule,
     './utils': { getOtherSource: async() => candidates }, './playbackSession': session,
@@ -33,6 +33,11 @@ test('real resolver routes original platforms, including built-in-only cold star
   assert.equal(result.sourceId, 'gdstudio')
   assert.equal(result.quality, '192k')
   assert.equal(result.availableQuality, '320k')
+})
+test('native validation receives the optional cache key and write flag', async() => {
+  const f = fixture()
+  await f.resolveOrderedSource({ musicInfo: f.song('tx') })
+  assert.deepEqual(f.probes[0].slice(2), [null, true])
 })
 test('media validation uses response headers and source cache is invalidated on generation changes', async() => {
   const f = fixture()

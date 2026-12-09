@@ -12,7 +12,7 @@ export const validateAudio = async(url: string, signal?: AbortSignal, headers: R
   const id = `audio:${++probeSequence}`
   const cancel = () => { NativeModules.MediaProbe.cancel(id) }
   signal?.addEventListener('abort', cancel, { once: true })
-  try { await NativeModules.MediaProbe.validate(id, url, headers) } finally { signal?.removeEventListener('abort', cancel) }
+  try { await NativeModules.MediaProbe.validate(id, url, headers, null, true) } finally { signal?.removeEventListener('abort', cancel) }
   if (signal?.aborted) throw new Error('cancel request')
 }
 export const resolveOrderedSource = async({ musicInfo, quality, signal, purpose = 'play', isRefresh = false, allowToggleSource = true, onToggleSource }: {

@@ -29,7 +29,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 
 import com.guichaguri.trackplayer.service.Utils;
-import com.guichaguri.trackplayer.service.player.LocalPlayback;
+import com.guichaguri.trackplayer.service.player.AudioCacheStore;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -69,6 +69,8 @@ public class Track extends TrackMetadata {
 
     public Map<String, String> headers;
 
+    public final String cacheKey;
+    public final boolean cacheWrite;
     public final long queueId;
 
     public Track(Context context, Bundle bundle, int ratingType) {
@@ -89,6 +91,8 @@ public class Track extends TrackMetadata {
             }
         }
 
+        cacheKey = bundle.getString("cacheKey");
+        cacheWrite = bundle.getBoolean("cacheWrite", true);
         contentType = bundle.getString("contentType");
         userAgent = bundle.getString("userAgent");
 
@@ -134,11 +138,13 @@ public class Track extends TrackMetadata {
         return new QueueItem(descr, queueId);
     }
 
-    public MediaSource toMediaSource(Context ctx, LocalPlayback playback) {
+    public MediaSource toMediaSource(Context ctx) {
         // Updates the user agent if not set
         if(userAgent == null || userAgent.isEmpty())
             userAgent = Util.getUserAgent(ctx, "react-native-track-player");
 
+        boolean keyedHttp = cacheKey != null && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()));
+        MediaItem item = new MediaItem.Builder().setUri(uri).setCustomCacheKey(keyedHttp ? cacheKey : null).build();
         DataSource.Factory ds;
 
         if(resourceId != 0) {
@@ -152,7 +158,7 @@ public class Track extends TrackMetadata {
                 throw new RuntimeException(ex);
             }
 
-        } else if(Utils.isLocal(uri)) {
+        } else if(!keyedHttp && Utils.isLocal(uri)) {
 
             // Creates a local source factory
             ds = new DefaultDataSource.Factory(ctx);
@@ -170,37 +176,42 @@ public class Track extends TrackMetadata {
                 factory.setDefaultRequestProperties(headers);
             }
 
-            ds = playback.enableCaching(factory);
+            if (keyedHttp) {
+                AudioCacheStore store = AudioCacheStore.get(ctx);
+                ds = () -> store.wrap(factory, cacheWrite).createDataSource();
+            } else {
+                ds = factory;
+            }
 
         }
 
         switch(type) {
             case DASH:
-                return createDashSource(ds);
+                return createDashSource(ds, item);
             case HLS:
-                return createHlsSource(ds);
+                return createHlsSource(ds, item);
             case SMOOTH_STREAMING:
-                return createSsSource(ds);
+                return createSsSource(ds, item);
             default:
                 return new ProgressiveMediaSource.Factory(ds, new DefaultExtractorsFactory()
                         .setConstantBitrateSeekingEnabled(true))
-                        .createMediaSource(MediaItem.fromUri(uri));
+                        .createMediaSource(item);
         }
     }
 
-    private MediaSource createDashSource(DataSource.Factory factory) {
+    private MediaSource createDashSource(DataSource.Factory factory, MediaItem item) {
         return new DashMediaSource.Factory(new DefaultDashChunkSource.Factory(factory), factory)
-                .createMediaSource(MediaItem.fromUri(uri));
+                .createMediaSource(item);
     }
 
-    private MediaSource createHlsSource(DataSource.Factory factory) {
+    private MediaSource createHlsSource(DataSource.Factory factory, MediaItem item) {
         return new HlsMediaSource.Factory(factory)
-                .createMediaSource(MediaItem.fromUri(uri));
+                .createMediaSource(item);
     }
 
-    private MediaSource createSsSource(DataSource.Factory factory) {
+    private MediaSource createSsSource(DataSource.Factory factory, MediaItem item) {
         return new SsMediaSource.Factory(new DefaultSsChunkSource.Factory(factory), factory)
-                .createMediaSource(MediaItem.fromUri(uri));
+                .createMediaSource(item);
     }
 
 }

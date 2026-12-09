@@ -12,7 +12,12 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs in the target UID against the actual release Keystore bridge, with synthetic data only. */
 public class PlatformCredentialTest extends Instrumentation {
-  @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
+  private boolean audioOnly;
+  @Override public void onCreate(Bundle arguments) {
+    super.onCreate(arguments);
+    audioOnly = arguments != null && AudioCacheChecks.class.getName().equals(arguments.getString("class"));
+    start();
+  }
 
   private Promise promise(AtomicReference<Object> result, AtomicReference<Boolean> rejected) {
     return (Promise) Proxy.newProxyInstance(Promise.class.getClassLoader(), new Class<?>[]{Promise.class}, (proxy, method, args) -> {
@@ -24,6 +29,16 @@ public class PlatformCredentialTest extends Instrumentation {
   private void check(boolean valid, String name) { if (!valid) throw new AssertionError(name); }
   @Override public void onStart() {
     Bundle result = new Bundle();
+    if (audioOnly) {
+      try {
+        result.putString("stream", AudioCacheChecks.run(getTargetContext()));
+        finish(Activity.RESULT_OK, result);
+      } catch (Throwable error) {
+        result.putString("error", error.getClass().getSimpleName() + ": " + error.getMessage());
+        finish(Activity.RESULT_CANCELED, result);
+      }
+      return;
+    }
     SharedPreferences prefs = getTargetContext().getSharedPreferences("platform_credentials_v1", Context.MODE_PRIVATE);
     // Do not run against a real logged-in device.
     if (prefs.contains("qq_music")) { result.putString("error", "Refusing to replace an existing QQ credential"); finish(Activity.RESULT_CANCELED, result); return; }
@@ -54,7 +69,7 @@ public class PlatformCredentialTest extends Instrumentation {
       rejected.set(false);
       credentials.remove("qq_music", callback);
       check(!rejected.get() && !prefs.contains("qq_music"), "logout removes ciphertext");
-      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n" + Phase3Checks.run(getTargetContext()));
+      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n" + AudioCacheChecks.run(getTargetContext()) + Phase3Checks.run(getTargetContext()));
       finish(Activity.RESULT_OK, result);
     } catch (Throwable error) {
       result.putString("error", error.getClass().getSimpleName() + ": " + error.getMessage());

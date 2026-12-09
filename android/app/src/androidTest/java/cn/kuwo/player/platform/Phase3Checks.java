@@ -123,9 +123,9 @@ public class Phase3Checks {
     }); requests.setDaemon(true); requests.start();
     try {
       MediaProbe probe=new MediaProbe(context); String url="http://127.0.0.1:"+server.getLocalPort();
-      Result result=new Result(); probe.validate("valid",url+"/audio.wav",new JavaOnlyMap(),result.promise); check(!result.await().rejected,"valid media prepares");
-      result=new Result(); probe.validate("bad",url+"/bad",new JavaOnlyMap(),result.promise); check(result.await().rejected,"HTML rejected as media");
-      result=new Result(); probe.validate("cancel",url+"/slow.wav",new JavaOnlyMap(),result.promise); probe.cancel("cancel"); check(result.await().rejected,"cancel rejects and releases validator");
+      Result result=new Result(); probe.validate("valid",url+"/audio.wav",new JavaOnlyMap(),null,true,result.promise); check(!result.await().rejected,"valid media prepares");
+      result=new Result(); probe.validate("bad",url+"/bad",new JavaOnlyMap(),null,true,result.promise); check(result.await().rejected,"HTML rejected as media");
+      result=new Result(); probe.validate("cancel",url+"/slow.wav",new JavaOnlyMap(),null,true,result.promise); probe.cancel("cancel"); check(result.await().rejected,"cancel rejects and releases validator");
       probe.invalidate();
     } finally { server.close(); }
   }

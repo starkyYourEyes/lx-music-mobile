@@ -13,7 +13,7 @@ export const nextMusicPreload = createNextPreload({
     const id = `preload:${++sequence}`
     const cancel = () => { NativeModules.MediaProbe.cancel(id) }
     signal.addEventListener('abort', cancel, { once: true })
-    try { await NativeModules.MediaProbe.warm(id, url, headers ?? {}) } finally { signal.removeEventListener('abort', cancel) }
+    try { await NativeModules.MediaProbe.warm(id, url, headers ?? {}, null, true) } finally { signal.removeEventListener('abort', cancel) }
     if (signal.aborted) throw new Error('cancel request')
   },
 })

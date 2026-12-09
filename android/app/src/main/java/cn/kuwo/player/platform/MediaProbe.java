@@ -1,28 +1,26 @@
 package cn.kuwo.player.platform;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.content.ServiceConnection;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import androidx.media3.common.*;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.Cache;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import com.facebook.react.bridge.*;
-import com.guichaguri.trackplayer.service.MusicBinder;
-import com.guichaguri.trackplayer.service.MusicService;
-import com.guichaguri.trackplayer.service.Utils;
-import com.guichaguri.trackplayer.service.player.LocalPlayback;
+import com.guichaguri.trackplayer.service.player.AudioCacheStore;
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Silent preparation; no native queue, audio focus, notification or listening events. */
@@ -34,12 +32,10 @@ public class MediaProbe extends ReactContextBaseJavaModule {
     ExoPlayer player;
     Promise promise;
     Runnable timeout;
-    Runnable bindTimeout;
-    ServiceConnection connection;
-    boolean bound;
     boolean warm;
     Cache cache;
-    String url;
+    ProbeDataSources sources;
+    String cacheKey;
   }
   public MediaProbe(ReactApplicationContext context) { super(context); }
   @Override public String getName() { return "MediaProbe"; }
@@ -54,16 +50,65 @@ public class MediaProbe extends ReactContextBaseJavaModule {
     Probe probe = probes.remove(id);
     if (probe == null) return;
     handler.removeCallbacks(probe.timeout);
-    if (probe.bindTimeout != null) handler.removeCallbacks(probe.bindTimeout);
     if (probe.player != null) probe.player.release();
-    if (probe.bound) getReactApplicationContext().unbindService(probe.connection);
-    // Invalid media must not poison a later retry at the same URL. Cancellation
-    // keeps valid partial spans, just like stopping ordinary cached playback.
-    if (!success && !"cancel request".equals(message) && probe.cache != null) {
-      try { probe.cache.removeResource(probe.url); } catch (Exception ignored) { }
+    Runnable settle = () -> {
+      if (!success && !"cancel request".equals(message) && probe.cache != null) {
+        probe.cache.removeResource(probe.cacheKey);
+      }
+      if (success) probe.promise.resolve(true);
+      else probe.promise.reject("MEDIA_UNAVAILABLE", message);
+    };
+    if (probe.sources == null) settle.run();
+    else probe.sources.afterClose(settle);
+  }
+
+  // ExoPlayer releases its loader asynchronously. A close can commit a final span after
+  // player.release(), so settle the promise and purge failed writes only after it finishes.
+  static final class ProbeDataSources implements DataSource.Factory {
+    private final DataSource.Factory factory;
+    private int openSources;
+    private Runnable settled;
+
+    ProbeDataSources(DataSource.Factory factory) { this.factory = factory; }
+
+    synchronized void afterClose(Runnable action) {
+      settled = action;
+      if (openSources == 0) action.run();
     }
-    if (success) probe.promise.resolve(true);
-    else probe.promise.reject("MEDIA_UNAVAILABLE", message);
+
+    @Override public DataSource createDataSource() {
+      DataSource source = factory.createDataSource();
+      return new DataSource() {
+        private boolean opened;
+
+        @Override public long open(DataSpec spec) throws IOException {
+          synchronized (ProbeDataSources.this) {
+            if (settled != null) throw new IOException("Media probe has finished");
+            opened = true;
+            openSources++;
+          }
+          return source.open(spec);
+        }
+
+        @Override public void close() throws IOException {
+          if (!opened) return;
+          try { source.close(); }
+          finally {
+            synchronized (ProbeDataSources.this) {
+              opened = false;
+              if (--openSources == 0 && settled != null) settled.run();
+            }
+          }
+        }
+
+        @Override public Uri getUri() { return source.getUri(); }
+        @Override public void addTransferListener(TransferListener listener) { source.addTransferListener(listener); }
+        @Override public Map<String, List<String>> getResponseHeaders() { return source.getResponseHeaders(); }
+        @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+          return source.read(buffer, offset, length);
+        }
+      };
+    }
   }
 
   private DataSource.Factory http(ReadableMap headers) {
@@ -82,8 +127,11 @@ public class MediaProbe extends ReactContextBaseJavaModule {
   private void prepare(String id, Probe probe, String url, DataSource.Factory source) {
     if (probes.get(id) != probe) return;
     try {
-      probe.url = url;
-      if (source instanceof CacheDataSource.Factory) probe.cache = ((CacheDataSource.Factory) source).getCache();
+      if (source instanceof CacheDataSource.Factory) {
+        probe.cache = ((CacheDataSource.Factory) source).getCache();
+        probe.sources = new ProbeDataSources(source);
+        source = probe.sources;
+      }
       probe.player = new ExoPlayer.Builder(getReactApplicationContext())
         .setMediaSourceFactory(new DefaultMediaSourceFactory(source))
         .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(5000, 10000, 1500, 2000)
@@ -100,9 +148,11 @@ public class MediaProbe extends ReactContextBaseJavaModule {
           }
           finish(id, audio, audio ? "" : "No decodable audio track");
         }
-        @Override public void onPlayerError(PlaybackException error) { finish(id, false, "Audio could not be loaded"); }
+        @Override public void onPlayerError(PlaybackException error) {
+          if (probes.get(id) == probe) finish(id, false, "Audio could not be loaded");
+        }
       });
-      probe.player.setMediaItem(MediaItem.fromUri(url));
+      probe.player.setMediaItem(new MediaItem.Builder().setUri(url).setCustomCacheKey(probe.cacheKey).build());
       probe.player.prepare();
     } catch (Exception error) { finish(id, false, "Audio preparation failed"); }
   }
@@ -125,57 +175,25 @@ public class MediaProbe extends ReactContextBaseJavaModule {
     return probe;
   }
 
-  @ReactMethod public void validate(String id, String url, ReadableMap headers, Promise promise) {
-    startPreparation(id, url, headers, promise, false);
+  @ReactMethod public void validate(String id, String url, ReadableMap headers, String cacheKey, boolean cacheWrite, Promise promise) {
+    startPreparation(id, url, headers, cacheKey, cacheWrite, promise, false);
   }
 
-  @ReactMethod public void warm(String id, String url, ReadableMap headers, Promise promise) {
-    startPreparation(id, url, headers, promise, true);
+  @ReactMethod public void warm(String id, String url, ReadableMap headers, String cacheKey, boolean cacheWrite, Promise promise) {
+    startPreparation(id, url, headers, cacheKey, cacheWrite, promise, true);
   }
 
-  private void withoutCache(String id, Probe probe, String url, ReadableMap headers) {
-    if (probe.warm) finish(id, true, "");
-    else prepare(id, probe, url, http(headers));
-  }
-
-  private void startPreparation(String id, String url, ReadableMap headers, Promise promise, boolean warm) {
+  private void startPreparation(String id, String url, ReadableMap headers, String cacheKey, boolean cacheWrite,
+                                Promise promise, boolean warm) {
     handler.post(() -> {
       Probe probe = begin(id, promise, warm);
       if (probe == null) return;
-      probe.connection = new ServiceConnection() {
-        @Override public void onServiceConnected(ComponentName name, IBinder service) {
-          if (probes.get(id) != probe) return;
-          if (probe.bindTimeout != null) handler.removeCallbacks(probe.bindTimeout);
-          try {
-            MusicBinder binder = (MusicBinder) service;
-            if (!(binder.getPlayback() instanceof LocalPlayback)) { withoutCache(id, probe, url, headers); return; }
-            DataSource.Factory source = ((LocalPlayback) binder.getPlayback()).enableCaching(http(headers));
-            // With the user's cache disabled there is no reusable buffer to fill.
-            if (!(source instanceof CacheDataSource.Factory)) { withoutCache(id, probe, url, headers); return; }
-            prepare(id, probe, url, source);
-          } catch (Exception error) { finish(id, false, "Audio cache unavailable"); }
-        }
-        @Override public void onServiceDisconnected(ComponentName name) { finish(id, false, "cancel request"); }
-        @Override public void onNullBinding(ComponentName name) { withoutCache(id, probe, url, headers); }
-      };
-      Intent intent = new Intent(getReactApplicationContext(), MusicService.class).setAction(Utils.CONNECT_INTENT);
-      // Bind only to the already-playing service; prefetch must never start playback.
       try {
-        probe.bound = getReactApplicationContext().bindService(intent, probe.connection, 0);
-        if (!probe.bound) withoutCache(id, probe, url, headers);
-        else {
-          // Binding without AUTO_CREATE may return true for a stopped service
-          // without ever delivering a binder. Cold URL validation still works.
-          probe.bindTimeout = () -> {
-            if (probes.get(id) != probe || probe.player != null) return;
-            if (probe.bound) {
-              getReactApplicationContext().unbindService(probe.connection);
-              probe.bound = false;
-            }
-            withoutCache(id, probe, url, headers);
-          };
-          handler.postDelayed(probe.bindTimeout, 500);
-        }
+        probe.cacheKey = cacheKey;
+        DataSource.Factory source = http(headers);
+        if (cacheKey != null) source = AudioCacheStore.get(getReactApplicationContext()).wrap(source, cacheWrite);
+        if (warm && (!cacheWrite || !(source instanceof CacheDataSource.Factory))) finish(id, true, "");
+        else prepare(id, probe, url, source);
       } catch (Exception error) { finish(id, false, "Audio cache unavailable"); }
     });
   }

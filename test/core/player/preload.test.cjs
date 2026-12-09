@@ -196,7 +196,7 @@ test('native warming preserves headers, cancels work on source invalidation, and
   const module = load('src/core/player/preloadResource.ts', {
     'react-native': { NativeModules: { MediaProbe: {
       isNetworkAvailable: async() => false,
-      warm: (id, url, headers) => { calls.push([id, url, headers]); return new Promise(resolve => { complete = resolve }) },
+      warm: (...args) => { calls.push(args); return new Promise(resolve => { complete = resolve }) },
       cancel: id => { calls.push(['cancel', id]); complete() },
     } } },
     '@/core/music/playbackSession': { playbackCoordinator: coordinator }, './nextPreload': { createNextPreload },
@@ -208,6 +208,6 @@ test('native warming preserves headers, cancels work on source invalidation, and
   const operation = service.start(song('remote'), async() => ({ url: 'https://test/audio', headers: { Authorization: 'fixture' } }), new AbortController().signal)
   const rejected = assert.rejects(operation, /cancel request/)
   await settle(); coordinator.invalidate(); await rejected
-  assert.deepEqual(calls[0].slice(1), ['https://test/audio', { Authorization: 'fixture' }])
+  assert.deepEqual(calls[0].slice(1), ['https://test/audio', { Authorization: 'fixture' }, null, true])
   assert.deepEqual(calls[1], ['cancel', calls[0][0]])
 })

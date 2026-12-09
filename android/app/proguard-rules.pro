@@ -14,6 +14,10 @@
     public androidx.media3.datasource.cache.CacheDataSource$Factory setEventListener(androidx.media3.datasource.cache.CacheDataSource$EventListener);
 }
 -keep interface androidx.media3.datasource.cache.CacheDataSource$EventListener { *; }
+# AudioCacheChecks verifies the isolated cache directory lock before destructive fixture operations.
+-keepclassmembers class androidx.media3.datasource.cache.SimpleCache {
+    public static boolean isCacheFolderLocked(java.io.File);
+}
 
 -keep class com.reactnativenavigation.views.element.animators.** { *; }
 # -keepclassmembers class com.reactnativenavigation.views.element.animators.** { *; }
