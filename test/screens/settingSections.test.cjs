@@ -2,6 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const React = require('react')
+const Renderer = require('react-shallow-renderer')
 const load = require('../helpers/load-ts-module.cjs')
 
 const base = 'src/screens/Home/Views/Setting'
@@ -57,9 +59,18 @@ test('drawer destinations and diagnostic logs return to their settings parent', 
   assert.equal(parentSettingPage('diagnostics'), 'about')
 })
 
-test('settings screen handles toolbar and Android back after drawer entry', () => {
-  let page
-  let initialized = false
+function mountSettings(section) {
+  const routes = load(base + '/sections.ts')
+  const lang = { useI18n: () => key => key }
+  const mocks = {
+    '../sections': routes, '@/lang': lang,
+    'react-native': { FlatList: 'List', ScrollView: 'Scroll', View: 'View' },
+    '@/components/ui': { size: { row: 64, touch: 44 }, SectionHeader: 'Header', SettingRow: 'Row' },
+  }
+  for (const section of routes.SETTING_SECTIONS) {
+    for (const block of section.blocks) mocks['../settings/' + block.replace(/\/index$/, '')] = block
+  }
+  const main = load(base + '/Vertical/Main.tsx', mocks)
   let listener
   const pops = []
   let nativeBack
@@ -70,29 +81,56 @@ test('settings screen handles toolbar and Android back after drawer entry', () =
     },
     events: () => ({ registerComponentListener: value => { listener = value; return { remove() {} } } }),
   }
-  const render = load('src/screens/SettingScreen.tsx', {
-    react: {
-      useState: initial => {
-        if (!initialized) { page = initial(); initialized = true }
-        return [page, value => { page = value }]
-      },
-      useLayoutEffect: effect => effect(),
-    },
+  const Screen = load('src/screens/SettingScreen.tsx', {
+    react: { ...React, useLayoutEffect: effect => effect() },
     'react-native-navigation': { Navigation: navigation },
-    '@/config/constant': { COMPONENT_IDS: { setting: 'setting' } }, '@/lang': { useI18n: () => key => key },
+    '@/config/constant': { COMPONENT_IDS: { setting: 'setting' } }, '@/lang': lang,
     '@/navigation/utils': { pop: id => { pops.push(id) } }, './StackPage': 'StackPage',
-    './Home/Views/Setting/Vertical/Main': { __esModule: true, default: 'Main', Diagnostics: 'Diagnostics' }, './Home/Views/Setting/sections': load(base + '/sections.ts'),
+    './Home/Views/Setting/Vertical/Main': main, './Home/Views/Setting/sections': routes,
   }).default
-  const open = () => render({ componentId: 'settings-id', section: 'about' })
-  assert.equal(open().props.title, 'setting_page_about')
-  assert.equal(nativeBack, false)
-  open().props.children.props.onOpen('diagnostics')
-  assert.equal(open().props.title, 'setting_diagnostics')
-  listener.navigationButtonPressed({ buttonId: 'RNN.hardwareBackButton' })
-  assert.equal(open().props.title, 'setting_page_about')
-  open().props.onBack()
-  assert.equal(open().props.title, 'nav_setting')
-  assert.equal(nativeBack, true)
-  open().props.onBack()
+  const renderer = new Renderer()
+  renderer.render(React.createElement(Screen, { componentId: 'settings-id', section }))
+  const screen = () => renderer.getRenderOutput().props
+  const page = () => {
+    const child = screen().children
+    return child.type(child.props)
+  }
+  return { screen, page, pops, nativeBack: () => nativeBack, hardwareBack: () => listener.navigationButtonPressed({ buttonId: 'RNN.hardwareBackButton' }) }
+}
+
+test('settings screen handles toolbar and Android back after drawer entry', () => {
+  const { screen, pops, nativeBack, hardwareBack } = mountSettings('about')
+  assert.equal(screen().title, 'setting_page_about')
+  assert.equal(nativeBack(), false)
+  screen().children.props.onOpen('diagnostics')
+  assert.equal(screen().title, 'setting_diagnostics')
+  hardwareBack()
+  assert.equal(screen().title, 'setting_page_about')
+  screen().onBack()
+  assert.equal(screen().title, 'nav_setting')
+  assert.equal(nativeBack(), true)
+  screen().onBack()
   assert.deepEqual(pops, ['settings-id'])
+})
+
+test('settings home restores its scroll offset after nested and direct returns', () => {
+  const { screen, page, hardwareBack } = mountSettings()
+  const scroll = y => page().props.onScroll?.({ nativeEvent: { contentOffset: { x: 0, y } } })
+  const offset = element => element.props.contentOffset?.y ?? 0
+
+  scroll(347.5)
+  screen().children.props.onOpen('about')
+  assert.equal(offset(page()), 0)
+  screen().children.props.onOpen('diagnostics')
+  hardwareBack()
+  assert.equal(offset(page()), 0)
+  screen().onBack()
+  assert.equal(offset(page()), 347.5)
+
+  scroll(215)
+  screen().children.props.onOpen('listening_time')
+  assert.equal(offset(page()), 0)
+  hardwareBack()
+  assert.equal(offset(page()), 215)
+  assert.equal(offset(mountSettings().page()), 0)
 })

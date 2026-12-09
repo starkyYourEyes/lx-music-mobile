@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Navigation } from 'react-native-navigation'
 import { COMPONENT_IDS } from '@/config/constant'
 import { useI18n } from '@/lang'
@@ -10,6 +10,7 @@ import StackPage from './StackPage'
 export default function SettingScreen({ componentId, section }: { componentId: string, section?: string }) {
   const t = useI18n()
   const [page, setPage] = useState(() => resolveSettingPage(section))
+  const homeScrollY = useRef(0)
   const selected = SETTING_SECTIONS.find(item => item.id === page)
   const goBack = () => {
     if (page) setPage(parentSettingPage(page))
@@ -28,6 +29,7 @@ export default function SettingScreen({ componentId, section }: { componentId: s
 
   const title = page === 'diagnostics' ? 'setting_diagnostics' : selected?.titleKey ?? 'nav_setting'
   return <StackPage componentId={componentId} name={COMPONENT_IDS.setting} title={t(title)} onBack={goBack}>
-    {page === 'diagnostics' ? <Diagnostics /> : <Main section={selected} onOpen={setPage} />}
+    {page === 'diagnostics' ? <Diagnostics /> : <Main section={selected} onOpen={setPage}
+      homeScrollY={homeScrollY.current} onHomeScroll={y => { homeScrollY.current = y }} />}
   </StackPage>
 }

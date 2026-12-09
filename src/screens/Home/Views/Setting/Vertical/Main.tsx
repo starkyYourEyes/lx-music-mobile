@@ -65,10 +65,19 @@ const homeRows = SETTING_SECTIONS.map((section, index) => {
 })
 const offsets = homeRows.map((_, index) => homeRows.slice(0, index).reduce((sum, row) => sum + row.length, 0))
 
-export default function Settings({ section, onOpen }: { section?: SettingSection, onOpen: (page: SettingPage) => void }) {
+interface Props {
+  section?: SettingSection
+  onOpen: (page: SettingPage) => void
+  homeScrollY: number
+  onHomeScroll: (y: number) => void
+}
+
+export default function Settings({ section, onOpen, homeScrollY, onHomeScroll }: Props) {
   const t = useI18n()
   if (!section) {
     return <FlatList data={homeRows} keyExtractor={row => row.section.id}
+      contentOffset={{ x: 0, y: homeScrollY }} scrollEventThrottle={16}
+      onScroll={({ nativeEvent }) => { onHomeScroll(nativeEvent.contentOffset.y) }}
       getItemLayout={(_, index) => ({ index, length: homeRows[index].length, offset: offsets[index] })}
       renderItem={({ item }) => <View style={{ height: item.length }}>
         {item.firstInGroup && <SectionHeader title={t(GROUP_TITLES[item.section.group])} />}
