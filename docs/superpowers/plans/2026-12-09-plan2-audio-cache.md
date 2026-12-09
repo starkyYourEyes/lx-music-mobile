@@ -171,3 +171,4 @@
 | Task 1 | `3b3c617` | 复制 `lyswhut/react-native-track-player@10d844d0`；去掉其开发依赖与 `prepare` 脚本（否则 npm 会安装第二套 eslint/typescript 等），ESLint 忽略 `native-modules`。190 项测试、tsc、lint 通过；Release 构建成功；原有原生检查全部通过（8 Keystore、10 SQLite、3 QuickJS、3 Media3，共享缓存读取 176444 字节、新增播放请求 0 次，与 10 月交付记录一致）。 |
 | Task 2 | `f6cc8a3` | Codex 实现（未运行 Gradle，用本机 SDK 与 Media3 1.8.0 独立 javac 校验）。验收：Release 构建成功；模拟器 instrumentation 新增 9 项音频缓存检查全部通过，原有 Keystore/SQLite/QuickJS/Media3/共享缓存检查无回归；冷启动无崩溃。 |
 | Task 3 | `774121f` | Codex 实现；验收：224 项测试、tsc、lint 通过；审阅确认无歌曲 ID 时不建键、断网降级按“前缀+音质+下划线”匹配不会串歌。 |
+| Task 4 | `0269b53` | Codex 实现（另修正：清理原始歌词不再删除用户编辑稿）。模拟器验收：升级后旧值 1024 MB 迁移为“1 GB”档且开启；旧格式 URL 键不再计入统计（索引库在下次写入时落盘）；存储页分项显示（音频 7.90 MB、完整 3／分片 1，图片 24.72 MB 等），清理确认提示保留当前歌曲，清理后为 0 B、0／0。 |
