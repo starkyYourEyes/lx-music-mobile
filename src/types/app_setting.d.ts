@@ -171,6 +171,11 @@ declare global {
        * 缓存大小设置 unit MB
        */
       'player.cacheSize': string
+      'player.audioCache.enable': boolean
+      'player.audioCache.maxSizeMb': number
+      'player.audioCache.onlyMyLists': boolean
+      'player.audioCache.autoArchive': boolean
+      'player.audioCache.archiveDir': string
 
       /**
        * 定时暂停播放-倒计时时间

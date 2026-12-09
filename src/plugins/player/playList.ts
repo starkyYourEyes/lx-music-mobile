@@ -4,6 +4,7 @@ import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
 import { isPlaceholderUrl } from '@/core/music/audioCacheKey'
+import { audioCache } from './audioCache'
 import type { PlayerResource, PlayerResourceInput } from './utils'
 
 
@@ -213,6 +214,15 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
   }
 }
 let playPromise = Promise.resolve()
+export const clearAudioCache = async() => {
+  // Read the loaded key after any pending native skip and before the next queue change.
+  const clearing = playPromise.then(async() => {
+    const key = loadedResource?.cacheKey
+    await audioCache.clear(key ? [key] : [])
+  })
+  playPromise = clearing.catch(() => {})
+  return clearing
+}
 let actionId = Math.random()
 export const playMusic = (musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
   const id = actionId = Math.random()

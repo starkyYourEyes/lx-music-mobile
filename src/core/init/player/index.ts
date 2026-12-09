@@ -8,7 +8,7 @@ import initPreloadNextMusic from './preloadNextMusic'
 import initLyric from './lyric'
 
 export default async(setting: LX.AppSetting) => {
-  await initPlayer(setting)
+  await initPlayer()
   await initLyric(setting)
   await initPlayInfo(setting)
   initPlayStatus()

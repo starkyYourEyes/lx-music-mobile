@@ -17,8 +17,8 @@ export const getMusicExistListIds = async(id: string): Promise<string[]> => {
 }
 
 export const audioCachePolicy = {
-  getAudioCacheEnabled: () => Number(settingState.setting['player.cacheSize']) > 0,
-  onlyMyLists: false,
+  getAudioCacheEnabled: () => settingState.setting['player.audioCache.enable'],
+  get onlyMyLists() { return settingState.setting['player.audioCache.onlyMyLists'] },
   getMusicExistListIds,
 }
 

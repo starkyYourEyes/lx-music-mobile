@@ -49,6 +49,7 @@ export const storageDataPrefix = {
 
   lyric: '@lyric__',
   musicUrl: '@music_url__',
+  audioCacheLegacyPurged: '@audio_cache_legacy_purged',
   musicOtherSource: '@music_other_source__',
   playInfo: '@play_info',
 

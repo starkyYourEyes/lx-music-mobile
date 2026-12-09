@@ -35,6 +35,7 @@ test('cancellation during native skip removes old tracks before the next song ca
       },
     },
     'react-native-background-timer': { setTimeout, clearTimeout },
+    './audioCache': {},
     '@/core/music/audioCacheKey': load('src/core/music/audioCacheKey.ts'),
     '@/config': { defaultUrl: 'asset:///silent.mp3' },
     '@/store/setting/state': { setting: {} },

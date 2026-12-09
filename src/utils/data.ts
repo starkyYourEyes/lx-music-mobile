@@ -389,8 +389,9 @@ export const clearMusicUrl = async(keys?: string[]) => {
 
 export const getLyric = async(musicInfo: LX.Music.MusicInfo) => getData<LX.Music.LyricInfo>(`${storageDataPrefix.lyric}${musicInfo.id}`).then(lrcInfo => lrcInfo ?? { lyric: '' })
 export const saveLyric = async(musicInfo: LX.Music.MusicInfo, lyricInfo: LX.Music.LyricInfo) => saveData(`${storageDataPrefix.lyric}${musicInfo.id}`, lyricInfo)
+const isRawLyricKey = (key: string) => key.startsWith(storageDataPrefix.lyric) && !key.endsWith('_edited')
 export const clearLyric = async(keys?: string[]) => {
-  if (!keys) keys = (await getAllKeys()).filter(key => key.startsWith(storageDataPrefix.lyric))
+  if (!keys) keys = (await getAllKeys()).filter(isRawLyricKey)
   await removeDataMultiple(keys)
 }
 export const saveEditedLyric = async(musicInfo: LX.Music.MusicInfo, lyricInfo: LX.Music.LyricInfo) => saveData(`${storageDataPrefix.lyric}${musicInfo.id}_edited`, lyricInfo)
@@ -450,13 +451,14 @@ export const getMetaCache = async() => {
   const keys = await getAllKeys()
   const info = {
     otherSourceKeys: [] as string[],
-    // musicUrlKeys: [] as string[],
+    musicUrlKeys: [] as string[],
     lyricKeys: [] as string[],
   }
 
   for (const key of keys) {
     if (key.startsWith(storageDataPrefix.musicOtherSource)) info.otherSourceKeys.push(key)
-    else if (key.startsWith(storageDataPrefix.lyric)) info.lyricKeys.push(key)
+    else if (key.startsWith(storageDataPrefix.musicUrl)) info.musicUrlKeys.push(key)
+    else if (isRawLyricKey(key)) info.lyricKeys.push(key)
   }
 
   return info

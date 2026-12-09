@@ -199,7 +199,7 @@ export const resetPlay = async() => Promise.all([setPause(), setCurrentTime(0)])
 export const isCached = async(url: string) => TrackPlayer.isCached(url)
 export const getCacheSize = async() => TrackPlayer.getCacheSize()
 export const clearCache = async() => TrackPlayer.clearCache()
-export const migratePlayerCache = async() => {
+const moveLegacyPlayerCache = async() => {
   const newCachePath = privateStorageDirectoryPath + '/TrackPlayer'
   if (await existsFile(newCachePath)) return
   const oldCachePath = temporaryDirectoryPath + '/TrackPlayer'
@@ -211,6 +211,15 @@ export const migratePlayerCache = async() => {
   await moveFile(oldCachePath, newCachePath).finally(() => {
     if (timeout) BackgroundTimer.clearTimeout(timeout)
   })
+}
+
+let cacheMigration: Promise<void> | undefined
+export const migratePlayerCache = async() => {
+  cacheMigration ??= moveLegacyPlayerCache().catch(err => {
+    cacheMigration = undefined
+    throw err
+  })
+  return cacheMigration
 }
 
 export const destroy = async() => {

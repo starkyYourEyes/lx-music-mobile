@@ -48,7 +48,8 @@ export default () => {
   const configUpdated: typeof global.state_event.configUpdated = keys => {
     if (!keys.some(key => ['player.togglePlayMethod', 'player.preloadNext', 'player.autoSkipOnError',
       'player.playQuality', 'common.apiSource', 'common.apiSourceByPlatform', 'player.fallbackSources', 'player.disabledFallbackSources',
-      'player.cacheSize', 'webdav.url', 'webdav.username', 'webdav.password'].includes(key))) return
+      'player.audioCache.enable', 'player.audioCache.onlyMyLists', 'player.audioCache.maxSizeMb',
+      'webdav.url', 'webdav.username', 'webdav.password'].includes(key))) return
     preloadFailureState.reset()
     nextMusicPreload.cancel()
     changed()

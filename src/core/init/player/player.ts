@@ -6,9 +6,26 @@ import { setStop } from '@/plugins/player'
 import { delayUpdateMusicInfo } from '@/plugins/player/playList'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
+import { migratePlayerCache } from '@/plugins/player/utils'
+import { audioCache } from '@/plugins/player/audioCache'
+import { applyAudioCacheSetting } from '@/core/music/audioCacheSetting'
+import { getData, saveData } from '@/plugins/storage'
+import { storageDataPrefix } from '@/config/constant'
+import { log } from '@/utils/log'
 
+const configureCache = async() => {
+  // Both native setup and configure can open files/TrackPlayer.
+  await migratePlayerCache()
+  await applyAudioCacheSetting(settingState.setting)
+}
 
-export default async(setting: LX.AppSetting) => {
+const purgeLegacyKeys = async() => {
+  if (await getData<boolean>(storageDataPrefix.audioCacheLegacyPurged)) return
+  await audioCache.purgeLegacyKeys()
+  await saveData(storageDataPrefix.audioCacheLegacyPurged, true)
+}
+
+const initPlayer = async() => {
   const setPlayStatus = () => {
     setIsPlay(true)
   }
@@ -45,6 +62,9 @@ export default async(setting: LX.AppSetting) => {
   }
 
   const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
+    if (keys.some(key => key == 'player.audioCache.enable' || key == 'player.audioCache.maxSizeMb' || key == 'player.audioCache.onlyMyLists')) {
+      void configureCache().catch(err => { log.warn(err) })
+    }
     if (keys.includes('player.togglePlayMethod')) {
       const newValue = settings['player.togglePlayMethod']
       if (playerState.playedList.length) clearPlayedList()
@@ -61,4 +81,16 @@ export default async(setting: LX.AppSetting) => {
   global.app_event.on('playerEnded', handleEnded)
   global.app_event.on('picUpdated', updatePic)
   global.state_event.on('configUpdated', handleConfigUpdated)
+  try {
+    await configureCache()
+    await purgeLegacyKeys()
+  } catch (err) {
+    log.warn('Audio cache initialization failed', err)
+  }
+}
+
+let initialization: Promise<void> | undefined
+export default async() => {
+  initialization ??= initPlayer()
+  return initialization
 }

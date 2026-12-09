@@ -5,7 +5,7 @@ const { canonicalizeRemote } = require('../userApiSync/remote')
 const { isRecord } = require('../listProfile/helpers')
 const { builtinSources } = require('../music/builtinSources')
 
-const portableSettingKey = key => !/password|cookie|token|secret|auth|sync|webdav|path|directory|device|window|tray|hotkey|apiSource|fallbackSources|disabledFallbackSources/i.test(key)
+const portableSettingKey = key => !key.startsWith('player.audioCache.') && !/password|cookie|token|secret|auth|sync|webdav|path|directory|device|window|tray|hotkey|apiSource|fallbackSources|disabledFallbackSources/i.test(key)
 const portableSettings = setting => Object.fromEntries(Object.entries(setting).filter(([key]) => portableSettingKey(key)))
 const mapSettings = (incoming, current) => {
   if (!isRecord(incoming)) throw new Error('备份设置格式无效')

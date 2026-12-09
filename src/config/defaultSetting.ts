@@ -1,7 +1,7 @@
 import { RECOMMEND_HOME_SECTION_IDS } from './constant'
 
 const defaultSetting: LX.AppSetting = {
-  version: '2.6',
+  version: '2.7',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -32,6 +32,11 @@ const defaultSetting: LX.AppSetting = {
   'player.volume': 1,
   'player.playbackRate': 1,
   'player.cacheSize': '1024',
+  'player.audioCache.enable': true,
+  'player.audioCache.maxSizeMb': 2048,
+  'player.audioCache.onlyMyLists': false,
+  'player.audioCache.autoArchive': false,
+  'player.audioCache.archiveDir': '',
   'player.timeoutExit': '',
   'player.timeoutExitPlayed': true,
   'player.isAutoCleanPlayedList': false,

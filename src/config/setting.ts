@@ -7,6 +7,7 @@ import { migrateMetaData, migrateListData } from './migrate'
 import { exitApp, tipDialog } from '@/utils/tools'
 import { compareVer } from '@/utils'
 import { normalizeSourceSettings } from '@/core/music/sourceSettings'
+import { migrateAudioCacheSetting } from '@/core/music/audioCacheSetting'
 
 // 业务相关工具方法
 
@@ -176,7 +177,11 @@ export const initSetting = async() => {
     }
   }
 
-  // console.log(setting)
+  if (setting && compareVer(setting.version ?? '0', '2.7') < 0) {
+    const { enable, maxSizeMb } = migrateAudioCacheSetting(setting['player.cacheSize'])
+    setting = { ...setting, 'player.audioCache.enable': enable, 'player.audioCache.maxSizeMb': maxSizeMb }
+  }
+
   const updatedSetting = updateSetting(setting, true)
   void saveData(storageDataPrefix.setting, updatedSetting.setting)
 

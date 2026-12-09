@@ -1,52 +1,33 @@
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import { View } from 'react-native'
-
-import InputItem, { type InputItemProps } from '../../components/InputItem'
-import { createStyle, toast } from '@/utils/tools'
-import { useSettingValue } from '@/store/setting/hook'
-import { useI18n } from '@/lang'
+import CheckBox from '@/components/common/CheckBox'
+import Text from '@/components/common/Text'
 import { updateSetting } from '@/core/common'
+import { AUDIO_CACHE_SIZE_TIERS_MB } from '@/core/music/audioCacheSetting'
+import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
+import SubTitle from '../../components/SubTitle'
 
-const MAX_SIZE = 1024 * 1024 * 1024
 export default memo(() => {
   const t = useI18n()
-  const cacheSize = useSettingValue('player.cacheSize')
-  const setCacheSize = (size: string) => {
-    updateSetting({ 'player.cacheSize': size })
-  }
-
-  const size = useMemo(() => {
-    let size: number | string = parseInt(cacheSize)
-    if (size == 0 || Number.isNaN(size)) size = ''
-    return size.toString()
-  }, [cacheSize])
-
-  const setSize: InputItemProps['onChanged'] = (value, callback) => {
-    let size: number | string = parseInt(value)
-    if (Number.isNaN(size) || size < 0) size = ''
-    else if (size > MAX_SIZE) size = MAX_SIZE
-    size = size.toString()
-    callback(size)
-    if (cacheSize == size) return
-    setCacheSize(size)
-    toast(t('setting_play_cache_size_save_tip'))
-  }
+  const enabled = useSettingValue('player.audioCache.enable')
+  const size = useSettingValue('player.audioCache.maxSizeMb')
+  const onlyMyLists = useSettingValue('player.audioCache.onlyMyLists')
 
   return (
-    <View style={styles.content} >
-      <InputItem
-        value={size}
-        label={t('setting_play_cache_size')}
-        onChanged={setSize}
-        keyboardType="number-pad"
-        placeholder={t('setting_play_cache_size_no_cache')} />
-    </View>
+    <SubTitle title={t('setting__play_audio_cache')}>
+      <CheckBox check={enabled} label={t('setting__play_audio_cache_enable')}
+        onChange={enable => { updateSetting({ 'player.audioCache.enable': enable }) }} />
+      <Text style={{ marginTop: 8 }}>{t('setting__play_audio_cache_max_size')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {AUDIO_CACHE_SIZE_TIERS_MB.map(tier => (
+          <CheckBox key={tier} need disabled={!enabled} check={size == tier} label={`${tier / 1024} GB`}
+            onChange={() => { updateSetting({ 'player.audioCache.maxSizeMb': tier }) }} />
+        ))}
+      </View>
+      <Text size={12} style={{ marginBottom: 8 }}>{t('setting__play_audio_cache_max_size_tip')}</Text>
+      <CheckBox disabled={!enabled} check={onlyMyLists} label={t('setting__play_audio_cache_only_my_lists')}
+        onChange={value => { updateSetting({ 'player.audioCache.onlyMyLists': value }) }} />
+    </SubTitle>
   )
 })
-
-const styles = createStyle({
-  content: {
-    marginTop: 10,
-  },
-})
-
