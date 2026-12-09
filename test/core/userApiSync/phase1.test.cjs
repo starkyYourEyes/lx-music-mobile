@@ -32,6 +32,19 @@ test('GitHub replacement preserves local sources, uses desktop IDs and rejects a
   assert.throws(() => buildGitHubReplacement(existing, [items[0], { remote: { ...items[1].remote, commitSha: 'c'.repeat(40) }, script: api.script }]), /Mixed/)
 })
 
+test('the ikun-only client rejects other repositories before download or replacement', async() => {
+  const other = { ...remote, repository: 'guoyue2010/lxmusic-' }
+  const existing = [{ id: 'selected', remote }]
+  assert.throws(() => buildGitHubReplacement(existing, [{ remote: other, script: api.script }]), /GitHub source/)
+  const snapshot = { repository: other.repository, commitSha: other.commitSha, version: other.version, files: [
+    { path: other.path, group: other.group, blobSha: other.blobSha, size: 0 },
+  ] }
+  let requests = 0
+  const client = createGitHubClient(async() => { requests++; return new Response('') })
+  await assert.rejects(client.downloadSnapshot(snapshot), { code: 'GITHUB_INVALID_RESPONSE' })
+  assert.equal(requests, 0)
+})
+
 test('downloads verify the exact Git blob and incomplete batches reject', async() => {
   const script = api.script
   const size = Buffer.byteLength(script)
@@ -39,7 +52,7 @@ test('downloads verify the exact Git blob and incomplete batches reject', async(
   const file = { path: remote.path, group: 'A', size, blobSha }
   assert.equal(verifyScriptBlob(file, script), script)
   assert.throws(() => verifyScriptBlob(file, script + ' '), /verification/)
-  const snapshot = { commitSha: remote.commitSha, version: remote.version, files: [file, { ...file, path: 'v260911/A/other.js' }] }
+  const snapshot = { repository: remote.repository, commitSha: remote.commitSha, version: remote.version, files: [file, { ...file, path: 'v260911/A/other.js' }] }
   await assert.rejects(downloadGitHubUserApiScripts(snapshot, async item => {
     if (item.path != file.path) throw new Error('Disconnected')
     return script
@@ -53,7 +66,7 @@ test('verified binary .js files are skipped without rejecting valid scripts in t
     const index = url.endsWith('0.js') ? 0 : 1
     return new Response(contents[index])
   })
-  const items = await client.downloadSnapshot({ commitSha: remote.commitSha, version: remote.version, files })
+  const items = await client.downloadSnapshot({ repository: remote.repository, commitSha: remote.commitSha, version: remote.version, files })
   const result = buildGitHubReplacement([], items)
   assert.equal(result.nextApis.length, 1)
   assert.equal(result.scriptsToSave[0][1], api.script)

@@ -1,9 +1,9 @@
-const { REPOSITORY } = require('./remote')
+const { IKUN_REPOSITORY } = require('./repos')
 const { GITHUB_USER_API_LIMITS, parseGitHubUserApiSnapshot, createGitHubUserApiError } = require('./github')
 const { packet, readMainRef, readUploadPack } = require('./gitPack')
 const { bytesToHex } = require('@noble/hashes/utils')
 
-const baseUrl = `https://github.com/${REPOSITORY}`
+const baseUrl = `https://github.com/${IKUN_REPOSITORY}`
 const invalid = detail => { throw createGitHubUserApiError('GITHUB_GIT_INVALID', detail) }
 const readTree = (objects, sha) => {
   const object = objects.get(sha)
@@ -84,7 +84,7 @@ const readGitHubGitSnapshot = async(fetchContent, knownCommit) => {
     file.size = blob.bytes.length
     scripts.set(file.sha, blob.bytes)
   }
-  const snapshot = parseGitHubUserApiSnapshot({ commit: { sha: commitSha } }, {
+  const snapshot = parseGitHubUserApiSnapshot(IKUN_REPOSITORY, { commit: { sha: commitSha } }, {
     truncated: false,
     tree: [{ type: 'tree', path: version, sha: versions[0].sha }, ...files],
   })

@@ -12,7 +12,7 @@ const response = (status, content = '', headers = {}) => ({
 })
 const script = '/*\n * @name 中文音源\n */\n'
 const file = { path: 'V260911/中文/测试.js', group: '中文', size: Buffer.byteLength(script), blobSha: createHash('sha1').update(`blob ${Buffer.byteLength(script)}\0${script}`).digest('hex') }
-const snapshot = { commitSha: 'a'.repeat(40), version: 'V260911', files: [file] }
+const snapshot = { repository: 'Macrohard0001/lx-ikun-music-sources', commitSha: 'a'.repeat(40), version: 'V260911', files: [file] }
 
 test('the complete download and replacement works without the TextEncoder missing in Hermes', async() => {
   const encoder = global.TextEncoder

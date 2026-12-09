@@ -1,14 +1,14 @@
-const { sha1 } = require('@noble/hashes/sha1')
 const { sha256 } = require('@noble/hashes/sha256')
 const { bytesToHex } = require('@noble/hashes/utils')
 const { createGitHubRequest } = require('./githubRequest')
 const { readGitHubGitSnapshot } = require('./githubGit')
-const { canonicalizeRemote, REPOSITORY } = require('./remote')
-const { parseGitHubUserApiSnapshot, downloadGitHubUserApiScripts, buildGitHubUserApiRawUrl, buildGitHubUserApiCdnUrl, GITHUB_USER_API_LIMITS } = require('./github')
+const { canonicalizeRemote } = require('./remote')
+const { IKUN_REPOSITORY, createGitHubUserApiError } = require('./repos')
+const { computeGitBlobSha, parseGitHubUserApiSnapshot, downloadGitHubUserApiScripts, buildGitHubUserApiRawUrl, buildGitHubUserApiCdnUrl, GITHUB_USER_API_LIMITS } = require('./github')
 
 const verifyScriptBlob = (file, script) => {
   const bytes = typeof script == 'string' ? Buffer.from(script, 'utf8') : script
-  const actual = bytesToHex(sha1.create().update(Buffer.from(`blob ${bytes.length}\0`, 'utf8')).update(bytes).digest())
+  const actual = computeGitBlobSha(bytes)
   if (bytes.length != file.size || actual != file.blobSha.toLowerCase()) throw new Error(`GitHub file verification failed: ${file.path}`)
   return script
 }
@@ -17,13 +17,13 @@ const createGitHubClient = (request = fetch) => {
   const gitScripts = new WeakMap()
   return {
     async getSnapshot() {
-      const base = `https://api.github.com/repos/${REPOSITORY}`
+      const base = `https://api.github.com/repos/${IKUN_REPOSITORY}`
       let branch
       try {
         branch = JSON.parse(await fetchContent(`${base}/branches/main`, 1000000))
         if (!/^[a-f0-9]{40}$/i.test(branch?.commit?.sha ?? '')) throw new Error('Invalid GitHub commit')
         const tree = JSON.parse(await fetchContent(`${base}/git/trees/${branch.commit.sha}?recursive=1`, 10000000))
-        return parseGitHubUserApiSnapshot(branch, tree)
+        return parseGitHubUserApiSnapshot(IKUN_REPOSITORY, branch, tree)
       } catch (error) {
         // Protocol/size validation errors must not be bypassed through another transport.
         if (!['GITHUB_RATE_LIMIT', 'GITHUB_FORBIDDEN', 'GITHUB_NOT_FOUND', 'GITHUB_HTTP_ERROR', 'GITHUB_TIMEOUT', 'GITHUB_NETWORK_ERROR'].includes(error.code)) throw error
@@ -37,13 +37,14 @@ const createGitHubClient = (request = fetch) => {
       }
     },
     async downloadSnapshot(snapshot) {
+      if (snapshot?.repository != IKUN_REPOSITORY) throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'repository')
       const invalid = new Map()
       const items = await downloadGitHubUserApiScripts(snapshot, async file => {
         const read = async url => verifyScriptBlob(file, await fetchContent(url, GITHUB_USER_API_LIMITS.maxScriptBytes, { binary: true, attempts: 2 }))
         let bytes = gitScripts.get(snapshot)?.get(file.blobSha)
         if (bytes) verifyScriptBlob(file, bytes)
         const failures = []
-        for (const url of [buildGitHubUserApiRawUrl(snapshot.commitSha, file.path), buildGitHubUserApiCdnUrl(snapshot.commitSha, file.path)]) {
+        for (const url of [buildGitHubUserApiRawUrl(IKUN_REPOSITORY, snapshot.commitSha, file.path), buildGitHubUserApiCdnUrl(IKUN_REPOSITORY, snapshot.commitSha, file.path)]) {
           if (bytes) break
           try { bytes = await read(url); break } catch (error) { failures.push(error) }
         }
@@ -51,7 +52,7 @@ const createGitHubClient = (request = fetch) => {
           // The official blob endpoint avoids raw/CDN routing and missing CDN cache entries.
           // Decode the pinned blob, then apply the same byte length and Git SHA checks.
           try {
-            const data = JSON.parse(await fetchContent(`https://api.github.com/repos/${REPOSITORY}/git/blobs/${file.blobSha}`, Math.ceil(file.size * 1.5) + 4096))
+            const data = JSON.parse(await fetchContent(`https://api.github.com/repos/${IKUN_REPOSITORY}/git/blobs/${file.blobSha}`, Math.ceil(file.size * 1.5) + 4096))
             if (data.encoding != 'base64' || data.sha != file.blobSha || typeof data.content != 'string') throw new Error('Invalid GitHub blob response')
             bytes = verifyScriptBlob(file, Buffer.from(data.content, 'base64'))
           } catch (error) {
@@ -79,7 +80,7 @@ const buildGitHubReplacement = (existing, items) => {
   let size = 0
   for (const item of items) {
     const remote = canonicalizeRemote(item.remote)
-    if (!remote || typeof item.script != 'string' || paths.has(remote.path)) throw new Error('Invalid or duplicate GitHub source')
+    if (remote?.repository != IKUN_REPOSITORY || typeof item.script != 'string' || paths.has(remote.path)) throw new Error('Invalid or duplicate GitHub source')
     const key = remote.commitSha + remote.version
     if (snapshot && snapshot != key) throw new Error('Mixed GitHub snapshots')
     snapshot = key
@@ -100,7 +101,7 @@ const buildGitHubReplacement = (existing, items) => {
   }
   if (!incoming.length) throw new Error(`No valid GitHub sources; existing sources retained. ${skipped.join('; ')}`)
   const isManaged = api => {
-    try { return canonicalizeRemote(api.remote)?.repository == REPOSITORY } catch { return false }
+    try { return canonicalizeRemote(api.remote)?.repository == IKUN_REPOSITORY } catch { return false }
   }
   const preserved = existing.filter(api => !isManaged(api))
   const used = new Set(preserved.map(api => api.id))

@@ -1,6 +1,11 @@
-const REPOSITORY = 'Macrohard0001/lx-ikun-music-sources'
-const VERSION_RXP = /^[vV](\d{6})$/
+const { sha1 } = require('@noble/hashes/sha1')
+const { sha256 } = require('@noble/hashes/sha256')
+const { bytesToHex } = require('@noble/hashes/utils')
+const { VERSION_RXP, requireGitHubUserApiRepo, getGitHubUserApiSourceGroup, createGitHubUserApiError } = require('./repos')
+const { readZipEntries } = require('./zipReader')
+
 const SHA_RXP = /^[0-9a-f]{40}$/i
+const SHA256_DIGEST_RXP = /^sha256:([0-9a-f]{64})$/i
 const ENTRY_TYPES = new Set(['blob', 'tree', 'commit'])
 
 const GITHUB_USER_API_LIMITS = Object.freeze({
@@ -8,12 +13,9 @@ const GITHUB_USER_API_LIMITS = Object.freeze({
   maxFiles: 200,
   maxTotalBytes: 50_000_000,
   maxConcurrency: 4,
+  maxArchiveBytes: 50_000_000,
+  maxArchiveEntries: 500,
 })
-
-const createGitHubUserApiError = (code, detail = '') => Object.assign(
-  new Error(detail ? `${code}: ${detail}` : code),
-  { code, detail },
-)
 
 const assertTreeEntry = item => {
   if (!item || !ENTRY_TYPES.has(item.type) || typeof item.path != 'string' || !item.path) {
@@ -45,7 +47,35 @@ const assertBatchLimits = files => {
   }
 }
 
-const parseGitHubUserApiSnapshot = (branchData, treeData) => {
+const exceedsBatchLimits = files => {
+  if (files.length > GITHUB_USER_API_LIMITS.maxFiles) return true
+  let totalBytes = 0
+  for (const file of files) totalBytes += file.size
+  return totalBytes > GITHUB_USER_API_LIMITS.maxTotalBytes
+}
+
+const getPathDepth = file => file.path.split('/').length
+
+/**
+ * Repositories change shape without notice. When everything found is too much to import, drop the
+ * deepest folder level and try again: a top-level folder such as A级 holds the current sources,
+ * while deeper ones such as 全版本收集/<series>/ hold archived versions. A list that is already
+ * within the limits is returned as is.
+ */
+const fitWithinBatchLimits = files => {
+  let kept = files
+  while (exceedsBatchLimits(kept)) {
+    const deepest = kept.reduce((depth, file) => Math.max(depth, getPathDepth(file)), 0)
+    const shallower = kept.filter(file => getPathDepth(file) < deepest)
+    if (!shallower.length) break
+    kept = shallower
+  }
+  return kept
+}
+
+const parseGitHubUserApiSnapshot = (repository, branchData, treeData) => {
+  const repo = requireGitHubUserApiRepo(repository)
+  if (repo.layout == 'release') throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'repository layout')
   const commitSha = branchData?.commit?.sha
   if (!SHA_RXP.test(commitSha ?? '')) {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'commit SHA')
@@ -57,33 +87,122 @@ const parseGitHubUserApiSnapshot = (branchData, treeData) => {
 
   treeData.tree.forEach(assertTreeEntry)
 
-  const versions = treeData.tree.flatMap(item => {
-    if (item.type != 'tree' || item.path.includes('/')) return []
-    const match = VERSION_RXP.exec(item.path)
-    return match ? [{ path: item.path, number: Number(match[1]) }] : []
-  }).sort((a, b) => b.number - a.number || b.path.localeCompare(a.path))
-  if (!versions.length) throw createGitHubUserApiError('GITHUB_VERSION_NOT_FOUND')
+  let version = repo.branch
+  if (repo.layout == 'versioned') {
+    const versions = treeData.tree.flatMap(item => {
+      if (item.type != 'tree' || item.path.includes('/')) return []
+      const match = VERSION_RXP.exec(item.path)
+      return match ? [{ path: item.path, number: Number(match[1]) }] : []
+    }).sort((a, b) => b.number - a.number || b.path.localeCompare(a.path))
+    if (!versions.length) throw createGitHubUserApiError('GITHUB_VERSION_NOT_FOUND')
+    version = versions[0].path
+  }
 
-  const version = versions[0].path
-  const prefix = `${version}/`
-  const files = treeData.tree.flatMap(item => {
-    if (item.type != 'blob' || !item.path.startsWith(prefix) || !/\.js$/i.test(item.path)) return []
-
-    const relativeParts = item.path.substring(prefix.length).split('/')
+  const files = fitWithinBatchLimits(treeData.tree.flatMap(item => {
+    if (item.type != 'blob') return []
+    const group = getGitHubUserApiSourceGroup(repo.repository, version, item.path)
+    if (!group) return []
     return [{
       path: item.path,
       blobSha: item.sha,
       size: item.size,
-      group: relativeParts.length > 1 ? relativeParts[0] : version,
+      group,
     }]
-  })
+  }))
   if (!files.length) throw createGitHubUserApiError('GITHUB_SCRIPTS_NOT_FOUND')
 
   assertBatchLimits(files)
-  return { commitSha, version, files }
+  return { repository: repo.repository, commitSha, version, files }
 }
 
-const buildGitHubUserApiRawUrl = (commitSha, filePath) => {
+const parseGitHubUserApiRelease = (repository, releaseData) => {
+  const repo = requireGitHubUserApiRepo(repository)
+  if (repo.layout != 'release') throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'repository layout')
+  if (!releaseData || typeof releaseData != 'object' || releaseData.draft || !Array.isArray(releaseData.assets)) {
+    throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'release')
+  }
+  const version = releaseData.tag_name
+  if (typeof version != 'string' || !VERSION_RXP.test(version)) {
+    throw createGitHubUserApiError('GITHUB_VERSION_NOT_FOUND', String(version ?? ''))
+  }
+
+  const zipAssets = releaseData.assets.filter(asset => typeof asset?.name == 'string' && /\.zip$/i.test(asset.name))
+  const asset = zipAssets.find(item => item.name == `${version}.zip`) ?? (zipAssets.length == 1 ? zipAssets[0] : null)
+  if (!asset) throw createGitHubUserApiError('GITHUB_SCRIPTS_NOT_FOUND', `${version}.zip`)
+
+  const url = asset.browser_download_url
+  const downloadPrefix = `https://github.com/${repo.repository}/releases/download/`
+  if (typeof url != 'string' || !url.startsWith(downloadPrefix) ||
+    !Number.isSafeInteger(asset.size) || asset.size <= 0) {
+    throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', asset.name)
+  }
+  if (asset.size > GITHUB_USER_API_LIMITS.maxArchiveBytes) {
+    throw createGitHubUserApiError('GITHUB_BATCH_LIMIT', asset.name)
+  }
+  let sha256 = null
+  if (asset.digest != null) {
+    const match = typeof asset.digest == 'string' ? SHA256_DIGEST_RXP.exec(asset.digest) : null
+    if (!match) throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', `${asset.name} digest`)
+    sha256 = match[1].toLowerCase()
+  }
+  return { version, asset: { name: asset.name, url, size: asset.size, sha256 } }
+}
+
+const computeGitBlobSha = data => bytesToHex(sha1.create()
+  .update(Buffer.from(`blob ${data.length}\0`))
+  .update(data)
+  .digest())
+
+const parseGitHubUserApiReleaseArchive = (repository, release, commitSha, archive) => {
+  const repo = requireGitHubUserApiRepo(repository)
+  if (repo.layout != 'release') throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'repository layout')
+  if (!SHA_RXP.test(commitSha ?? '')) {
+    throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'commit SHA')
+  }
+  const { version, asset } = release
+  if (!(archive instanceof Uint8Array) || archive.length != asset.size) {
+    throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', `${asset.name} size`)
+  }
+  if (archive.length > GITHUB_USER_API_LIMITS.maxArchiveBytes) {
+    throw createGitHubUserApiError('GITHUB_BATCH_LIMIT', asset.name)
+  }
+  if (asset.sha256 != null && bytesToHex(sha256(archive)) != asset.sha256) {
+    throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', `${asset.name} digest`)
+  }
+
+  let entries
+  try {
+    entries = readZipEntries(archive, {
+      maxEntries: GITHUB_USER_API_LIMITS.maxArchiveEntries,
+      maxEntryBytes: GITHUB_USER_API_LIMITS.maxScriptBytes,
+      maxTotalBytes: GITHUB_USER_API_LIMITS.maxTotalBytes,
+    })
+  } catch (err) {
+    if (err?.code != 'ZIP_INVALID') throw err
+    throw createGitHubUserApiError('GITHUB_BATCH_LIMIT', `${asset.name}: ${err.detail}`)
+  }
+
+  const selected = fitWithinBatchLimits(entries.flatMap(entry => {
+    // Releases normally wrap everything in a folder named after the tag; tolerate archives that do not.
+    const path = entry.path.startsWith(`${version}/`) ? entry.path : `${version}/${entry.path}`
+    const group = getGitHubUserApiSourceGroup(repo.repository, version, path)
+    if (!group) return []
+    return [{ path, group, size: entry.data.length, data: entry.data }]
+  }))
+  if (!selected.length) throw createGitHubUserApiError('GITHUB_SCRIPTS_NOT_FOUND')
+
+  assertBatchLimits(selected)
+  const scripts = new Map()
+  const files = selected.map(({ path, group, size, data }) => {
+    const blobSha = computeGitBlobSha(data)
+    scripts.set(blobSha, data)
+    return { path, group, size, blobSha }
+  })
+  return { snapshot: { repository: repo.repository, commitSha, version, files }, scripts }
+}
+
+const buildGitHubUserApiRawUrl = (repository, commitSha, filePath) => {
+  const repo = requireGitHubUserApiRepo(repository)
   if (!SHA_RXP.test(commitSha ?? '')) {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'commit SHA')
   }
@@ -91,10 +210,11 @@ const buildGitHubUserApiRawUrl = (commitSha, filePath) => {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'file path')
   }
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/')
-  return `https://raw.githubusercontent.com/${REPOSITORY}/${commitSha}/${encodedPath}`
+  return `https://raw.githubusercontent.com/${repo.repository}/${commitSha}/${encodedPath}`
 }
 
-const buildGitHubUserApiCdnUrl = (commitSha, filePath) => {
+const buildGitHubUserApiCdnUrl = (repository, commitSha, filePath) => {
+  const repo = requireGitHubUserApiRepo(repository)
   if (!SHA_RXP.test(commitSha ?? '')) {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'commit SHA')
   }
@@ -102,20 +222,21 @@ const buildGitHubUserApiCdnUrl = (commitSha, filePath) => {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'file path')
   }
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/')
-  return `https://cdn.jsdelivr.net/gh/${REPOSITORY}@${commitSha}/${encodedPath}`
+  return `https://cdn.jsdelivr.net/gh/${repo.repository}@${commitSha}/${encodedPath}`
 }
 
 const assertDownloadSnapshot = snapshot => {
   if (!snapshot || !SHA_RXP.test(snapshot.commitSha ?? '') ||
-    typeof snapshot.version != 'string' || !VERSION_RXP.test(snapshot.version) ||
+    typeof snapshot.version != 'string' ||
     !Array.isArray(snapshot.files)) {
     throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'snapshot')
   }
+  requireGitHubUserApiRepo(snapshot.repository)
   if (!snapshot.files.length) throw createGitHubUserApiError('GITHUB_SCRIPTS_NOT_FOUND')
 
   for (const file of snapshot.files) {
     if (!file || typeof file.path != 'string' || !file.path ||
-      typeof file.group != 'string' || !file.group ||
+      typeof file.group != 'string' || !file.group || file.group !== getGitHubUserApiSourceGroup(snapshot.repository, snapshot.version, file.path) ||
       !SHA_RXP.test(file.blobSha ?? '') ||
       !Number.isSafeInteger(file.size) || file.size < 0) {
       throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'snapshot file')
@@ -159,7 +280,7 @@ const downloadGitHubUserApiScripts = async(snapshot, fetchScript) => {
           script,
           remote: {
             provider: 'github',
-            repository: REPOSITORY,
+            repository: snapshot.repository,
             version: snapshot.version,
             group: file.group,
             path: file.path,
@@ -188,6 +309,9 @@ module.exports = {
   GITHUB_USER_API_LIMITS,
   createGitHubUserApiError,
   parseGitHubUserApiSnapshot,
+  parseGitHubUserApiRelease,
+  parseGitHubUserApiReleaseArchive,
+  computeGitBlobSha,
   buildGitHubUserApiRawUrl,
   buildGitHubUserApiCdnUrl,
   downloadGitHubUserApiScripts,

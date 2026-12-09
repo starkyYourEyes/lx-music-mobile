@@ -3,6 +3,8 @@ export interface GitHubUserApiLimits {
   readonly maxFiles: number
   readonly maxTotalBytes: number
   readonly maxConcurrency: number
+  readonly maxArchiveBytes: number
+  readonly maxArchiveEntries: number
 }
 
 export interface GitHubUserApiSnapshotFile {
@@ -12,7 +14,18 @@ export interface GitHubUserApiSnapshotFile {
   group: string
 }
 
+export interface GitHubUserApiRelease {
+  version: string
+  asset: {
+    name: string
+    url: string
+    size: number
+    sha256: string | null
+  }
+}
+
 export interface GitHubUserApiSnapshot {
+  repository: string
   commitSha: string
   version: string
   files: GitHubUserApiSnapshotFile[]
@@ -20,7 +33,7 @@ export interface GitHubUserApiSnapshot {
 
 export interface GitHubUserApiRemoteInfo {
   provider: 'github'
-  repository: 'Macrohard0001/lx-ikun-music-sources'
+  repository: string
   version: string
   group: string
   path: string
@@ -47,16 +60,30 @@ export const createGitHubUserApiError: (
 ) => GitHubUserApiError
 
 export const parseGitHubUserApiSnapshot: (
+  repository: string,
   branchData: unknown,
   treeData: unknown,
 ) => GitHubUserApiSnapshot
 
+export const parseGitHubUserApiRelease: (repository: string, releaseData: unknown) => GitHubUserApiRelease
+
+export const parseGitHubUserApiReleaseArchive: (
+  repository: string,
+  release: GitHubUserApiRelease,
+  commitSha: string,
+  archive: Uint8Array,
+) => { snapshot: GitHubUserApiSnapshot, scripts: Map<string, Uint8Array> }
+
+export const computeGitBlobSha: (data: Uint8Array) => string
+
 export const buildGitHubUserApiRawUrl: (
+  repository: string,
   commitSha: string,
   filePath: string,
 ) => string
 
 export const buildGitHubUserApiCdnUrl: (
+  repository: string,
   commitSha: string,
   filePath: string,
 ) => string
