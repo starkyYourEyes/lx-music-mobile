@@ -90,15 +90,20 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
   const rows = useMemo(() => {
     const rows: Row[] = []
     let offset = 0
+    let row: Row | undefined
     for (const section of sections) {
       if (section.heading) {
+        row = undefined
         rows.push({ id: 'heading:' + section.id, entries: [], heading: section.heading, offset, length: size.touch })
         offset += size.touch
       }
-      for (let i = 0; i < section.entries.length; i += columns) {
-        const entries = section.entries.slice(i, i + columns)
-        rows.push({ id: JSON.stringify([section.id, ...entries.map(entry => entry.id)]), entries, offset, length: rowHeight })
-        offset += rowHeight
+      for (const entry of section.entries) {
+        if (!row || row.entries.length == columns) {
+          row = { id: JSON.stringify([section.id, entry.id]), entries: [], offset, length: rowHeight }
+          rows.push(row)
+          offset += rowHeight
+        }
+        row.entries.push(entry)
       }
     }
     return rows

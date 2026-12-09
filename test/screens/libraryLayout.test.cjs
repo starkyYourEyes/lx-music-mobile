@@ -43,6 +43,7 @@ test('横屏隐藏搜索和音乐库的大标题并保留音乐库操作，竖�
 
 for (const [name, width, height, landscape, columns] of [
   ['竖屏 411×600 保持两列并完整显示首行', 411, 600, false, 2],
+  ['横屏 470×300 排满三列并完整显示首行', 470, 300, true, 3],
   ['横屏 480×250 显示三列并完整显示首行', 480, 250, true, 3],
   ['平板 900×700 显示五列并完整显示首行', 900, 700, true, 5],
 ]) {
@@ -50,7 +51,8 @@ for (const [name, width, height, landscape, columns] of [
     const layout = layoutModule().getLibraryGridLayout(width, height, landscape, 1)
     assert.equal(layout.columns, columns)
     assert.ok(layout.side >= 2 * tokens.size.cover)
-    assert.ok(layout.side * columns + (columns - 1) * tokens.space.medium <= width - 2 * tokens.space.gutter)
+    const remaining = width - 2 * tokens.space.gutter - (layout.side * columns + (columns - 1) * tokens.space.medium)
+    assert.ok(remaining >= 0 && remaining < layout.side, `行内剩余 ${remaining} dp`)
     assert.ok(layout.rowHeight >= layout.side + tokens.size.touch + tokens.space.gutter)
     assert.ok(layout.rowHeight <= height)
     if (!landscape) assert.equal(layout.side, 183.5)
@@ -66,13 +68,34 @@ test('大字号横屏网格保留两行文字和最小封面', () => {
   assert.equal(layout.rowHeight, 199)
 })
 
-test('平台歌单按实测列表高度扣除选择器和分组标题', () => {
-  const LibraryList = load(directory + 'MyList/List.tsx', {
+function loadLibraryList() {
+  return load(directory + 'MyList/List.tsx', {
     'react-native': { ...native, useWindowDimensions: () => ({ width: 914, height: 411, fontScale: 1 }) },
     '@/components/common/Icon': {}, '@/components/ui': { ...tokens, EmptyState: 'Empty' }, '@/components/ui/Cover': {}, '@/components/ui/Text': 'Text',
     '@/store/common/hook': { useFontSize: () => 1 }, '@/store/theme/hook': theme, '@/lang': lang,
     '@/utils/data': {}, '@/config/constant': {}, '../libraryLayout': layoutModule(),
   }).default
+}
+
+test('横屏首行接续置顶条目，有标题的歌单另起一行', () => {
+  const renderer = new Renderer()
+  const sections = [
+    { id: 'pinned', entries: [{ id: 'love' }, { id: 'recent' }] },
+    { id: 'lists', entries: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'group', heading: React.createElement('Heading'), entries: [{ id: 'c' }] },
+  ]
+  renderer.render(React.createElement(loadLibraryList(), { sections, grid: true, landscape: true, scrollKey: 'all' }))
+  const page = renderer.getRenderOutput().props
+  page.onLayout({ nativeEvent: { layout: { width: 470, height: 300 } } })
+  page.children.props.ListHeaderComponent.props.onLayout({ nativeEvent: { layout: { height: 44 } } })
+  const rows = renderer.getRenderOutput().props.children.props.data
+  assert.deepEqual(rows.map(row => row.heading ? 'heading' : row.entries.map(entry => entry.id)),
+    [['love', 'recent', 'a'], ['b'], 'heading', ['c']])
+  renderer.unmount()
+})
+
+test('平台歌单按实测列表高度扣除选择器和分组标题', () => {
+  const LibraryList = loadLibraryList()
   const renderer = new Renderer()
   const entries = Array.from({ length: 6 }, (_, i) => ({ id: String(i), name: 'List ' + i }))
   renderer.render(React.createElement(LibraryList, {
