@@ -1,4 +1,5 @@
 import { LIST_IDS } from '@/config/constant'
+import fallbackMessages from '@/lang/zh-cn.json'
 
 
 export interface InitState {
@@ -31,7 +32,7 @@ const state: InitState = {
   },
   loveList: {
     id: LIST_IDS.LOVE,
-    name: '我的收藏',
+    name: fallbackMessages.list_name_love,
   },
   tempList: {
     id: LIST_IDS.TEMP,

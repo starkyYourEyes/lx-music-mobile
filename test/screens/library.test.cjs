@@ -6,6 +6,18 @@ const library = () => load('src/screens/Home/Views/Mylist/librarySort.ts')
 const playlist = (id, name = id) => ({ id, name, kind: 'playlist' })
 const ids = items => items.map(item => item.id)
 
+test('liked list names match the library in every language', () => {
+  for (const locale of ['zh-cn', 'zh-tw', 'en-us']) {
+    const messages = require(`../../src/lang/${locale}.json`)
+    assert.equal(messages.list_name_love, messages.library_liked, locale)
+  }
+})
+
+test('English remove action names the liked list', () => {
+  const messages = require('../../src/lang/en-us.json')
+  assert.equal(messages.ui_unfavorite_song, `Remove from ${messages.library_liked}`)
+})
+
 test('local filter includes archive and lists with local songs', () => {
   const { filterLibraryLists } = library()
   const lists = [playlist('archive'), playlist('online'), playlist('mixed'),
