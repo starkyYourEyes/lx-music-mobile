@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Animated, type FlatList, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
 import { size } from '@/components/ui/tokens'
 import { getListPosition, saveListPosition } from '@/utils/data'
 
 import { restoreOffset } from './model'
+import type { DetailLayout } from './layout'
 
-export function useDetailScroll(key: string | undefined, threshold: number, ready: boolean, rows: number, locateIndex?: number) {
+export function useDetailScroll(key: string | undefined, layout: DetailLayout, viewport: number, ready: boolean, rows: number, locateIndex?: number) {
   const ref = useRef<FlatList<LX.Music.MusicInfo>>(null)
   const scrollY = useRef(new Animated.Value(0)).current
+  const lastOffset = useRef(0)
   const touched = useRef(false)
   const restored = useRef(false)
   const [headerHeight, setHeaderHeight] = useState(0)
-  const [viewport, setViewport] = useState(0)
   const [contentHeight, setContentHeight] = useState(0)
   const [savedOffset, setSavedOffset] = useState<number>()
   const [sticky, setSticky] = useState(false)
   const [showTop, setShowTop] = useState(false)
+  const showAfter = layout.horizontal ? Math.max(1, headerHeight - size.header) : layout.coverSize
+  useLayoutEffect(() => { setSticky(lastOffset.current >= showAfter) }, [showAfter])
+
   useEffect(() => {
     if (!key) return
     let active = true
@@ -39,8 +43,9 @@ export function useDetailScroll(key: string | undefined, threshold: number, read
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = Math.max(0, event.nativeEvent.contentOffset.y)
+    lastOffset.current = y
     scrollY.setValue(y)
-    setSticky(y >= threshold)
+    setSticky(y >= showAfter)
     setShowTop(y > size.row * 6)
     if (key && touched.current) void saveListPosition(key, y)
   }
@@ -52,11 +57,11 @@ export function useDetailScroll(key: string | undefined, threshold: number, read
     ref,
     scrollY,
     sticky,
+    showAfter,
     showTop,
     headerHeight,
     setHeaderHeight,
     setContentHeight,
-    setViewport,
     locate,
     onScroll,
     onScrollBeginDrag: () => { touched.current = true },
