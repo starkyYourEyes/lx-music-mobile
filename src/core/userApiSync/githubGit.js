@@ -1,9 +1,8 @@
-const { IKUN_REPOSITORY } = require('./repos')
+const { requireGitHubUserApiRepo, getGitHubUserApiSourceGroup, VERSION_RXP } = require('./repos')
 const { GITHUB_USER_API_LIMITS, parseGitHubUserApiSnapshot, createGitHubUserApiError } = require('./github')
 const { packet, readMainRef, readUploadPack } = require('./gitPack')
 const { bytesToHex } = require('@noble/hashes/utils')
 
-const baseUrl = `https://github.com/${IKUN_REPOSITORY}`
 const invalid = detail => { throw createGitHubUserApiError('GITHUB_GIT_INVALID', detail) }
 const readTree = (objects, sha) => {
   const object = objects.get(sha)
@@ -30,8 +29,11 @@ const readTree = (objects, sha) => {
 }
 
 // Smart HTTP uses GitHub's public Git service, independently of REST API quotas.
-// Fetch only the current commit/trees, then the selected version's script blobs.
-const readGitHubGitSnapshot = async(fetchContent, knownCommit) => {
+// Fetch the pinned commit/trees, then just the blobs selected by the repository layout.
+const readGitHubGitSnapshot = async(fetchContent, repository, knownCommit) => {
+  const repo = requireGitHubUserApiRepo(repository)
+  if (repo.layout == 'release') throw createGitHubUserApiError('GITHUB_INVALID_RESPONSE', 'repository layout')
+  const baseUrl = `https://github.com/${repository}`
   const commitSha = knownCommit ?? readMainRef(await fetchContent(`${baseUrl}/info/refs?service=git-upload-pack`, 1000000, { binary: true, attempts: 2 }))
   if (!/^[a-f0-9]{40}$/i.test(commitSha)) invalid('commit SHA')
   const fetchObjects = async(shas, metadata) => {
@@ -56,25 +58,35 @@ const readGitHubGitSnapshot = async(fetchContent, knownCommit) => {
   const rootSha = commit?.type == 'commit' && /^tree ([a-f0-9]{40})\n/.exec(commit.bytes.toString('utf8'))?.[1]
   if (!rootSha) invalid('missing pinned commit')
   const root = readTree(objects, rootSha)
-  const versions = root.filter(entry => entry.mode == '40000' && /^[vV]\d{6}$/.test(entry.name))
-    .sort((a, b) => Number(b.name.slice(1)) - Number(a.name.slice(1)) || b.name.localeCompare(a.name))
-  if (!versions.length) throw createGitHubUserApiError('GITHUB_VERSION_NOT_FOUND')
-  const version = versions[0].name
+  let version = repo.branch
+  const tree = []
   const files = []
   let directories = 0
   const visit = (sha, path, depth) => {
     if (++directories > 200 || depth > 16) invalid('directory limit')
     for (const entry of readTree(objects, sha)) {
       const filePath = `${path}/${entry.name}`
-      if (entry.mode == '40000') visit(entry.sha, filePath, depth + 1)
-      else if (/\.js$/i.test(entry.name)) {
+      if (entry.mode == '40000') {
+        if (repo.layout == 'versioned') visit(entry.sha, filePath, depth + 1)
+      } else if (getGitHubUserApiSourceGroup(repository, version, filePath)) {
         if (!['100644', '100755'].includes(entry.mode)) invalid('script is not a regular file')
         files.push({ type: 'blob', path: filePath, sha: entry.sha })
         if (files.length > GITHUB_USER_API_LIMITS.maxFiles) throw createGitHubUserApiError('GITHUB_BATCH_LIMIT', 'file count')
       }
     }
   }
-  visit(versions[0].sha, version, 0)
+  if (repo.layout == 'latest') {
+    for (const entry of root) {
+      if (entry.mode == '40000' && !entry.name.startsWith('.')) visit(entry.sha, entry.name, 0)
+    }
+  } else {
+    const [latest] = root.filter(entry => entry.mode == '40000' && VERSION_RXP.test(entry.name))
+      .sort((a, b) => Number(b.name.slice(1)) - Number(a.name.slice(1)) || b.name.localeCompare(a.name))
+    if (!latest) throw createGitHubUserApiError('GITHUB_VERSION_NOT_FOUND')
+    version = latest.name
+    tree.push({ type: 'tree', path: version, sha: latest.sha })
+    visit(latest.sha, version, 0)
+  }
   if (!files.length) throw createGitHubUserApiError('GITHUB_SCRIPTS_NOT_FOUND')
   const blobs = await fetchObjects([...new Set(files.map(file => file.sha))], false)
   const scripts = new Map()
@@ -84,9 +96,9 @@ const readGitHubGitSnapshot = async(fetchContent, knownCommit) => {
     file.size = blob.bytes.length
     scripts.set(file.sha, blob.bytes)
   }
-  const snapshot = parseGitHubUserApiSnapshot(IKUN_REPOSITORY, { commit: { sha: commitSha } }, {
+  const snapshot = parseGitHubUserApiSnapshot(repository, { commit: { sha: commitSha } }, {
     truncated: false,
-    tree: [{ type: 'tree', path: version, sha: versions[0].sha }, ...files],
+    tree: [...tree, ...files],
   })
   return { snapshot, scripts }
 }

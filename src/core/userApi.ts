@@ -7,6 +7,7 @@ import { normalizeSourceSettings } from '@/core/music/sourceSettings'
 import { getAvailableSourceIds } from '@/core/music/sourceRegistry'
 import { updateSetting } from './common'
 import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
+import { IKUN_REPOSITORY } from './userApiSync/repos'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 
 
@@ -91,7 +92,7 @@ export const updateGitHubUserApis = async() => {
     const client = createGitHubClient()
     const { snapshot, items } = await (async() => {
       try {
-        const snapshot = await client.getSnapshot()
+        const snapshot = await client.getSnapshot(IKUN_REPOSITORY)
         return { snapshot, items: await client.downloadSnapshot(snapshot) }
       } catch (error: any) {
         error.existingSourcesRetained = true
@@ -100,7 +101,7 @@ export const updateGitHubUserApis = async() => {
     })()
     let skipped: string[] = []
     const list = await userApiRepository.mutate(existing => {
-      const result = buildGitHubReplacement(existing, items)
+      const result = buildGitHubReplacement(existing, items, IKUN_REPOSITORY)
       skipped = result.skipped
       return result
     })

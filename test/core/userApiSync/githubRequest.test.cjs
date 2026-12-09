@@ -19,7 +19,7 @@ test('the complete download and replacement works without the TextEncoder missin
   try {
     delete global.TextEncoder
     const items = await createGitHubClient(async() => response(200, script)).downloadSnapshot(snapshot)
-    const result = buildGitHubReplacement([], items)
+    const result = buildGitHubReplacement([], items, snapshot.repository)
     assert.equal(result.nextApis[0].name, '中文音源')
     assert.equal(result.scriptsToSave[0][1], script)
   } finally { global.TextEncoder = encoder }
@@ -66,7 +66,7 @@ test('failure keeps every download error and never replaces an existing source c
   const client = createGitHubClient(async url => response(url.includes('raw.githubusercontent') ? 504 : url.includes('jsdelivr') ? 404 : 403))
   await assert.rejects((async() => {
     const items = await client.downloadSnapshot(snapshot)
-    buildGitHubReplacement(existing, items)
+    buildGitHubReplacement(existing, items, snapshot.repository)
     writes++
   })(), error => {
     assert.equal(error.code, 'GITHUB_DOWNLOAD_FAILED')

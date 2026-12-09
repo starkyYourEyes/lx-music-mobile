@@ -22,20 +22,20 @@ test('GitHub metadata survives pull, serialized restart, push and legacy omissio
 test('GitHub replacement preserves local sources, uses desktop IDs and rejects all-invalid batches', () => {
   const existing = [{ id: 'local' }]
   const items = [{ remote, script: api.script }, { remote: { ...remote, path: 'v260911/A/invalid.js' }, script: 'invalid' }]
-  const result = buildGitHubReplacement(existing, items)
+  const result = buildGitHubReplacement(existing, items, remote.repository)
   assert.equal(result.nextApis[0].id, 'local')
-  assert.equal(result.nextApis[1].id, 'user_api_github_' + createHash('sha256').update(remote.path).digest('hex').slice(0, 16))
+  assert.equal(result.nextApis[1].id, 'user_api_github_' + createHash('sha256').update(remote.repository + '\none.js').digest('hex').slice(0, 16))
   assert.equal(result.skipped.length, 1)
-  assert.equal(buildGitHubReplacement(result.nextApis, [items[0]]).nextApis[1].id, result.nextApis[1].id)
-  assert.throws(() => buildGitHubReplacement(existing, [items[1]]), /No valid/)
+  assert.equal(buildGitHubReplacement(result.nextApis, [items[0]], remote.repository).nextApis[1].id, result.nextApis[1].id)
+  assert.throws(() => buildGitHubReplacement(existing, [items[1]], remote.repository), /No valid/)
   assert.deepEqual(existing, [{ id: 'local' }])
-  assert.throws(() => buildGitHubReplacement(existing, [items[0], { remote: { ...items[1].remote, commitSha: 'c'.repeat(40) }, script: api.script }]), /Mixed/)
+  assert.throws(() => buildGitHubReplacement(existing, [items[0], { remote: { ...items[1].remote, commitSha: 'c'.repeat(40) }, script: api.script }], remote.repository), /Mixed/)
 })
 
-test('the ikun-only client rejects other repositories before download or replacement', async() => {
-  const other = { ...remote, repository: 'guoyue2010/lxmusic-' }
+test('rejects unregistered repositories before download or replacement', async() => {
+  const other = { ...remote, repository: 'unknown/repo' }
   const existing = [{ id: 'selected', remote }]
-  assert.throws(() => buildGitHubReplacement(existing, [{ remote: other, script: api.script }]), /GitHub source/)
+  assert.throws(() => buildGitHubReplacement(existing, [{ remote: other, script: api.script }], other.repository), { code: 'GITHUB_INVALID_RESPONSE' })
   const snapshot = { repository: other.repository, commitSha: other.commitSha, version: other.version, files: [
     { path: other.path, group: other.group, blobSha: other.blobSha, size: 0 },
   ] }
@@ -67,7 +67,7 @@ test('verified binary .js files are skipped without rejecting valid scripts in t
     return new Response(contents[index])
   })
   const items = await client.downloadSnapshot({ repository: remote.repository, commitSha: remote.commitSha, version: remote.version, files })
-  const result = buildGitHubReplacement([], items)
+  const result = buildGitHubReplacement([], items, remote.repository)
   assert.equal(result.nextApis.length, 1)
   assert.equal(result.scriptsToSave[0][1], api.script)
   assert.match(result.skipped[0], /not a UTF-8/)

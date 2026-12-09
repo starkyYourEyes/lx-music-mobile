@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { deflateSync } = require('node:zlib')
 const { createGitHubClient, buildGitHubReplacement } = require('../../../src/core/userApiSync/githubClient')
 const { readUploadPack, readMainRef } = require('../../../src/core/userApiSync/gitPack')
+const { IKUN_REPOSITORY } = require('../../../src/core/userApiSync/repos')
 const loadTs = require('../../helpers/load-ts-module.cjs')
 
 const hash = bytes => createHash('sha1').update(bytes).digest()
@@ -64,20 +65,20 @@ test('first import under REST 403 uses only official Git, verifies blobs and wor
   try {
     delete global.TextEncoder
     const client = createGitHubClient(fixtureRequest(calls))
-    const snapshot = await client.getSnapshot()
+    const snapshot = await client.getSnapshot(IKUN_REPOSITORY)
     assert.equal(snapshot.commitSha, commit.sha)
     assert.equal(snapshot.version, 'V260911')
     assert.deepEqual(snapshot.files.map(file => [file.path, file.blobSha, file.size]), [
       ['V260911/推荐/测试.js', script.sha, script.bytes.length], ['V260911/推荐/binary.js', binary.sha, binary.bytes.length],
     ])
     const items = await client.downloadSnapshot(snapshot)
-    const imported = buildGitHubReplacement([{ id: 'local', name: 'local source' }], items)
+    const imported = buildGitHubReplacement([{ id: 'local', name: 'local source' }], items, IKUN_REPOSITORY)
     assert.equal(imported.nextApis.length, 2)
     assert.equal(imported.nextApis[0].id, 'local')
     assert.equal(imported.nextApis[1].name, '备用中文音源')
     assert.equal(imported.skipped.length, 1)
     assert.equal(calls.length, 4)
-    const updated = buildGitHubReplacement(imported.nextApis, items)
+    const updated = buildGitHubReplacement(imported.nextApis, items, IKUN_REPOSITORY)
     assert.deepEqual(updated.nextApis, imported.nextApis)
   } finally { global.TextEncoder = encoder }
 })
@@ -89,9 +90,9 @@ test('Android Buffer subarray may return plain Uint8Array throughout Git import'
   }
   try {
     const client = createGitHubClient(fixtureRequest([]))
-    const snapshot = await client.getSnapshot()
+    const snapshot = await client.getSnapshot(IKUN_REPOSITORY)
     const items = await client.downloadSnapshot(snapshot)
-    assert.equal(buildGitHubReplacement([], items).nextApis[0].name, '备用中文音源')
+    assert.equal(buildGitHubReplacement([], items, IKUN_REPOSITORY).nextApis[0].name, '备用中文音源')
     const base = object('blob', 'hello')
     const delta = Buffer.from([5, 6, 0x90, 5, 1, 33])
     const refDelta = Buffer.concat([header(7, delta.length), Buffer.from(base.sha, 'hex'), deflateSync(delta)])
@@ -103,7 +104,7 @@ test('Android Buffer subarray may return plain Uint8Array throughout Git import'
 test('tree API 403 retains the already resolved commit even if main moves', async() => {
   const calls = []
   const client = createGitHubClient(fixtureRequest(calls, { api: url => url.includes('/branches/') ? response(200, JSON.stringify({ commit: { sha: commit.sha } })) : rateLimit() }))
-  const snapshot = await client.getSnapshot()
+  const snapshot = await client.getSnapshot(IKUN_REPOSITORY)
   assert.equal(snapshot.commitSha, commit.sha)
   assert.equal(calls.length, 4)
   assert.ok(calls.every(call => !call.url.includes('/info/refs')))
@@ -112,14 +113,14 @@ test('tree API 403 retains the already resolved commit even if main moves', asyn
 test('API 504 exhausts bounded retries, then imports through Git', async() => {
   const calls = []
   const client = createGitHubClient(fixtureRequest(calls, { api: () => response(504) }))
-  assert.equal((await client.getSnapshot()).files.length, 2)
+  assert.equal((await client.getSnapshot(IKUN_REPOSITORY)).files.length, 2)
   assert.equal(calls.filter(call => call.url.includes('api.github.com')).length, 3)
 })
 
 test('API validation and size failures never fall back to a less strict snapshot', async() => {
   const calls = []
   const client = createGitHubClient(fixtureRequest(calls, { api: url => response(200, JSON.stringify(url.includes('/branches/') ? { commit: { sha: commit.sha } } : { tree: [], truncated: true })) }))
-  await assert.rejects(client.getSnapshot(), { code: 'GITHUB_TREE_TRUNCATED' })
+  await assert.rejects(client.getSnapshot(IKUN_REPOSITORY), { code: 'GITHUB_TREE_TRUNCATED' })
   assert.equal(calls.length, 2)
 })
 
@@ -131,7 +132,7 @@ test('a valid pack containing the wrong commit or blob cannot replace pinned con
     { blobs: pack([wrongBlob, binary].map(encodeObject)) },
     { metadata: metadata.subarray(0, -1) },
   ]) {
-    await assert.rejects(createGitHubClient(fixtureRequest([], overrides)).getSnapshot(), error => error.code == 'GITHUB_SNAPSHOT_FAILED' && error.failures[0].code == 'GITHUB_RATE_LIMIT' && error.failures[1].code == 'GITHUB_GIT_INVALID')
+    await assert.rejects(createGitHubClient(fixtureRequest([], overrides)).getSnapshot(IKUN_REPOSITORY), error => error.code == 'GITHUB_SNAPSHOT_FAILED' && error.failures[0].code == 'GITHUB_RATE_LIMIT' && error.failures[1].code == 'GITHUB_GIT_INVALID')
   }
 })
 
@@ -198,4 +199,32 @@ test('Git refs reject truncated packets and missing capabilities instead of gues
   for (const value of [refs.slice(0, -2), refs.replace('filter', 'foobar'), pkt(`${commit.sha} refs/heads/other\n`) + '0000', refs + pkt(`${commit.sha} refs/heads/main\n`)]) {
     assert.throws(() => readMainRef(Buffer.from(value)), { code: 'GITHUB_GIT_INVALID' })
   }
+})
+
+test('latest layout git fallback', async() => {
+  const repository = 'pdone/lx-music-source'
+  const ignored = { sha: 'b'.repeat(40) }
+  const group = tree([['100644', 'latest.js', script], ['100644', 'other.js', ignored], ['40000', 'archive', ignored]])
+  const root = tree([['40000', 'grp', group], ['40000', '.github', ignored]])
+  const commit = object('commit', `tree ${root.sha}\n\nlatest fixture\n`)
+  const calls = []
+  const client = createGitHubClient(async(url, options) => {
+    calls.push(url)
+    if (url.endsWith('/branches/main')) return response(200, JSON.stringify({ commit: { sha: commit.sha } }))
+    if (url.includes('/git/trees/')) return rateLimit()
+    if (url != `https://github.com/${repository}/git-upload-pack`) return response(404)
+    if (options.body.includes('filter blob:none')) return response(200, pack([commit, root, group].map(encodeObject)))
+    assert.ok(options.body.includes(`want ${script.sha} `))
+    assert.ok(!options.body.includes(ignored.sha))
+    return response(200, pack([encodeObject(script)]))
+  })
+  const snapshot = await client.getSnapshot(repository)
+  assert.deepEqual(snapshot, { repository, commitSha: commit.sha, version: 'main', files: [
+    { path: 'grp/latest.js', blobSha: script.sha, size: script.bytes.length, group: 'grp' },
+  ] })
+  assert.equal((await client.downloadSnapshot(snapshot))[0].script, script.bytes.toString())
+  assert.deepEqual(calls, [
+    `https://api.github.com/repos/${repository}/branches/main`, `https://api.github.com/repos/${repository}/git/trees/${commit.sha}?recursive=1`,
+    `https://github.com/${repository}/git-upload-pack`, `https://github.com/${repository}/git-upload-pack`,
+  ])
 })

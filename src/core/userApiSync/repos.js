@@ -114,5 +114,6 @@ module.exports = {
   getGitHubUserApiSourceGroup,
   formatUserApiName,
   formatGitHubUserApiName,
+  getGitHubUserApiIdKeys,
   createGitHubUserApiIds,
 }

@@ -15,4 +15,5 @@ export function requireGitHubUserApiRepo(repository: unknown): GitHubUserApiRepo
 export function getGitHubUserApiSourceGroup(repository: string, version: string, filePath: string): string | null
 export function formatUserApiName(name: string): string
 export function formatGitHubUserApiName(name: string, remote?: { repository?: string }): string
+export function getGitHubUserApiIdKeys(repository: string, version: string, paths: readonly string[]): string[]
 export function createGitHubUserApiIds(repository: string, version: string, paths: readonly string[]): string[]
