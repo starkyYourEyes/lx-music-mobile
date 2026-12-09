@@ -40,23 +40,23 @@ export default memo(({ item, onPress, rowInfo }: {
           <View style={{ ...styles.listItem, opacity: 0.3 }}>
             <View style={styles.itemInfo}>
               <Text style={styles.listItemTitleText}>{item.name}</Text>
-              <Text style={styles.listItemDesc} size={12} color={theme['c-font-label']} numberOfLines={1}>{item.mtime ? new Date(item.mtime).toLocaleString() : item.desc}</Text>
+              <Text style={styles.listItemDesc} size={12} color={theme['c-text-sub']} numberOfLines={1}>{item.mtime ? new Date(item.mtime).toLocaleString() : item.desc}</Text>
             </View>
             {
               item.isDir ? null
-                : <Text style={styles.size} size={12} color={theme['c-font-label']}>{item.sizeText}</Text>
+                : <Text style={styles.size} size={12} color={theme['c-text-sub']}>{item.sizeText}</Text>
             }
           </View>
         ) : (
           <TouchableOpacity style={styles.listItem} onPress={ () => { onPress(item) } }>
             <View style={styles.itemInfo}>
               <Text style={styles.listItemTitleText}>{item.name}</Text>
-              <Text style={styles.listItemDesc} size={12} color={theme['c-font-label']} numberOfLines={1}>{item.mtime ? new Date(item.mtime).toLocaleString() : item.desc}</Text>
+              <Text style={styles.listItemDesc} size={12} color={theme['c-text-sub']} numberOfLines={1}>{item.mtime ? new Date(item.mtime).toLocaleString() : item.desc}</Text>
             </View>
             {
               item.isDir
-                ? <Icon name="chevron-right" color={theme['c-primary-light-100-alpha-600']} size={18} />
-                : <Text style={styles.size} size={12} color={theme['c-font-label']}>{item.sizeText}</Text>
+                ? <Icon name="chevron-right" color={theme['c-accent']} size={18} />
+                : <Text style={styles.size} size={12} color={theme['c-text-sub']}>{item.sizeText}</Text>
             }
           </TouchableOpacity>
         )

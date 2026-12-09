@@ -1,150 +1,67 @@
-import { AccountAvatar } from '../Vertical/DrawerAccount'
-import { memo } from 'react'
-import { useI18n } from '@/lang'
-import { ScrollView, TouchableOpacity, View } from 'react-native'
-import { useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
-import { useTheme } from '@/store/theme/hook'
+import { useMemo } from 'react'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
-import { confirmDialog, createStyle, exitApp as backHome } from '@/utils/tools'
-import { NAV_MENUS } from '@/config/constant'
-import type { InitState } from '@/store/common/state'
-// import commonState from '@/store/common/state'
-import { exitApp, setNavActiveId } from '@/core/common'
-import { BorderWidths } from '@/theme'
+import Text from '@/components/ui/Text'
+import { font, size, space } from '@/components/ui/tokens'
+import { LIST_IDS, NAV_MENUS } from '@/config/constant'
+import { setNavActiveId } from '@/core/common'
+import { setActiveList } from '@/core/list'
+import { useListProfiles } from '@/core/listProfile'
+import { useI18n } from '@/lang'
+import { navigations } from '@/navigation'
+import { useComponentIds, useNavActiveId, useStatusbarHeight } from '@/store/common/hook'
+import { useMyList } from '@/store/list/hook'
 import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
+import { AccountAvatar } from '../Vertical/DrawerAccount'
+import { sortLibraryLists } from '../Views/Mylist/librarySort'
 
-const NAV_WIDTH = 68
-
-const styles = createStyle({
-  container: {
-    flexGrow: 0,
-    // flex: 1,
-    // alignItems: 'center',
-    // justifyContent: 'center',
-    // padding: 10,
-    borderRightWidth: BorderWidths.normal,
-    paddingBottom: 10,
-    width: NAV_WIDTH,
-  },
-  header: {
-    paddingTop: 15,
-    paddingBottom: 15,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerText: {
-    textAlign: 'center',
-    marginLeft: 16,
-  },
-  menus: {
-    flex: 1,
-  },
-  list: {
-    // paddingTop: 10,
-    paddingBottom: 15,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    paddingTop: 15,
-    paddingBottom: 15,
-    // paddingLeft: 25,
-    // paddingRight: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-  },
-  iconContent: {
-    // width: 24,
-    // backgroundColor: 'rgba(0, 0, 0, 0.2)',
-    alignItems: 'center',
-  },
-  text: {
-    paddingLeft: 15,
-    // fontWeight: '500',
-  },
-})
-
-const Header = () => {
+export default function Aside() {
+  const theme = useTheme()
   const t = useI18n()
-  const statusBarHeight = useStatusbarHeight()
-  return (
-    <View style={{ paddingTop: statusBarHeight }}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_open_menu')} style={styles.header}
-        onPress={() => { global.app_event.changeMenuVisible(true) }}>
-        <AccountAvatar />
-      </TouchableOpacity>
-    </View>
-  )
+  const { home } = useComponentIds()
+  const active = useNavActiveId()
+  const inset = useStatusbarHeight()
+  const scale = useSettingValue('list.myListSidebarScale')
+  const sort = useSettingValue('list.librarySort')
+  const lists = useMyList()
+  const { profiles } = useListProfiles()
+  const entries = useMemo(() => [
+    { id: LIST_IDS.LOVE, name: t('library_liked'), recent: false },
+    { id: 'recent', name: t('recent_play'), recent: true },
+    ...sortLibraryLists(lists.filter(item => item.id != LIST_IDS.DEFAULT && item.id != LIST_IDS.LOVE), sort, profiles)
+      .map(({ id, name }) => ({ id, name, recent: false })),
+  ], [lists, profiles, sort, t])
+  const width = Math.round(168 * Math.max(80, Math.min(scale, 140)) / 100)
+
+  return <View style={[styles.rail, { width, paddingTop: inset, backgroundColor: theme['c-surface-1'], borderColor: theme['c-divider'] }]}>
+    <TouchableOpacity style={styles.row} accessibilityRole="button" accessibilityLabel={t('ui_open_menu')}
+      onPress={() => { global.app_event.changeMenuVisible(true) }}><AccountAvatar /></TouchableOpacity>
+    {NAV_MENUS.map(({ id, icon }) => <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={t(id)}
+      accessibilityState={{ selected: id == active }} onPress={() => { setNavActiveId(id) }}
+      style={[styles.row, id == active && { backgroundColor: theme['c-surface-2'] }]}>
+      <Icon name={icon} rawSize={size.icon} color={theme[id == active ? 'c-accent' : 'c-text-sub']} />
+      <Text numberOfLines={1} style={styles.label} size={font.title}>{t(id)}</Text>
+    </TouchableOpacity>)}
+    <FlatList style={[styles.lists, { borderColor: theme['c-divider'] }]} data={entries}
+      keyExtractor={item => (item.recent ? 'virtual:' : 'my:') + item.id}
+      getItemLayout={(_, index) => ({ index, length: size.touch, offset: size.touch * index })}
+      renderItem={({ item }) => <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.name} style={styles.row} onPress={() => {
+        if (!home) return
+        if (item.recent) navigations.pushListDetailScreen(home, { kind: 'virtual', id: 'recent' })
+        else {
+          setActiveList(item.id)
+          navigations.pushListDetailScreen(home, { kind: 'my', listId: item.id })
+        }
+      }}>
+        <Text numberOfLines={1} size={font.secondary} style={styles.label}>{item.name}</Text>
+      </TouchableOpacity>} />
+  </View>
 }
 
-type IdType = InitState['navActiveId'] | 'nav_exit' | 'back_home'
-
-const MenuItem = ({ id, icon, onPress }: {
-  id: IdType
-  icon: string
-  onPress: (id: IdType) => void
-}) => {
-  const t = useI18n()
-  const activeId = useNavActiveId()
-  const theme = useTheme()
-
-  return activeId == id
-    ? <View accessible accessibilityRole="tab" accessibilityLabel={t(id)} accessibilityState={{ selected: true }} style={styles.menuItem}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-primary-font-active']} />
-        </View>
-        {/* <Text style={styles.text} size={14} color={theme['c-primary-font']}>{t(id)}</Text> */}
-      </View>
-    : <TouchableOpacity accessibilityRole="button" accessibilityLabel={t(id)} style={styles.menuItem} onPress={() => { onPress(id) }}>
-        <View style={styles.iconContent}>
-          <Icon name={icon} size={20} color={theme['c-font-label']} />
-        </View>
-        {/* <Text style={styles.text} size={14}>{t(id)}</Text> */}
-      </TouchableOpacity>
-}
-
-export default memo(() => {
-  const theme = useTheme()
-  // console.log('render drawer nav')
-  const showBackBtn = useSettingValue('common.showBackBtn')
-  const showExitBtn = useSettingValue('common.showExitBtn')
-
-  const handlePress = (id: IdType) => {
-    switch (id) {
-      case 'nav_exit':
-        void confirmDialog({
-          message: global.i18n.t('exit_app_tip'),
-          confirmButtonText: global.i18n.t('list_remove_tip_button'),
-        }).then(isExit => {
-          if (!isExit) return
-          exitApp('Exit Btn')
-        })
-        return
-      case 'back_home':
-        backHome()
-        return
-    }
-
-    global.app_event.changeMenuVisible(false)
-    setNavActiveId(id)
-  }
-
-  return (
-    <View style={{ ...styles.container, borderRightColor: theme['c-border-background'] }}>
-      <Header />
-      <ScrollView style={styles.menus}>
-        <View style={styles.list}>
-          {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
-        </View>
-      </ScrollView>
-      {
-        showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
-      }
-      {
-        showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
-      }
-    </View>
-  )
+const styles = StyleSheet.create({
+  rail: { maxWidth: '40%', borderRightWidth: StyleSheet.hairlineWidth },
+  row: { height: size.touch, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.medium, gap: space.small },
+  label: { flex: 1 },
+  lists: { flex: 1, borderTopWidth: StyleSheet.hairlineWidth },
 })
-

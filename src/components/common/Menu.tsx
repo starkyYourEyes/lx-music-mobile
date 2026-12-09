@@ -17,21 +17,10 @@ export interface MenuSize { width?: number, height?: number }
 export type Menus = Readonly<Array<{ action: string, label: string, disabled?: boolean, ellipsizeMode?: TextProps['ellipsizeMode'] }>>
 
 const styles = createStyle({
-  mask: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    opacity: 0,
-    backgroundColor: 'black',
-  },
   menu: {
     position: 'absolute',
     // borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'lightgray',
-    borderRadius: 2,
-    backgroundColor: 'white',
+    borderRadius: 8,
     elevation: 3,
   },
   menuItem: {
@@ -127,7 +116,7 @@ const Menu = ({
   // console.log(menuStyle)
   // console.log(menuItemStyle)
   return (
-    <View style={{ ...styles.menu, ...menuStyle, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
+    <View style={{ ...styles.menu, ...menuStyle, backgroundColor: theme['c-surface-1'] }} onStartShouldSetResponder={() => true}>
       <Animated.ScrollView keyboardShouldPersistTaps={'always'}>
         {
           menus.map((menu, index) => (
@@ -146,14 +135,14 @@ const Menu = ({
                       key={menu.action}
                       style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height }}
                     >
-                      <Text style={{ textAlign: center ? 'center' : 'left' }} color={theme['c-primary-font-active']} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>
+                      <Text style={{ textAlign: center ? 'center' : 'left' }} color={theme['c-accent']} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>
                     </View>
                   )
                 : (
                     <TouchableHighlight
                       key={menu.action}
                       style={{ ...styles.menuItem, width: menuItemStyle.width, height: menuItemStyle.height }}
-                      underlayColor={theme['c-primary-background-active']}
+                      underlayColor={theme['c-surface-2']}
                       onPress={() => { menuPress(menu) }}
                     >
                       <Text style={{ textAlign: center ? 'center' : 'left' }} size={fontSize} numberOfLines={1} ellipsizeMode={menu.ellipsizeMode}>{menu.label}</Text>

@@ -11,7 +11,7 @@ export default ({ musicInfo, isMove }: {
   const t = useI18n()
   return (
     <Text style={styles.title}>
-      {t(isMove ? 'list_add_title_first_move' : 'list_add_title_first_add')} <Text color={theme['c-primary-font']}>{musicInfo.name}</Text> {t('list_add_title_last')}
+      {t(isMove ? 'list_add_title_first_move' : 'list_add_title_first_add')} <Text color={theme['c-text']}>{musicInfo.name}</Text> {t('list_add_title_last')}
     </Text>
   )
 }

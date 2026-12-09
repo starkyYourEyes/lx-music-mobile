@@ -27,12 +27,12 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
   const theme = useTheme()
   const [isDisabled, setDisabled] = useState(false)
   const tintColors = {
-    true: theme['c-primary'],
-    false: theme['c-600'],
+    true: theme['c-accent'],
+    false: theme['c-text-sub'],
   }
   const disabledTintColors = {
-    true: theme['c-primary-alpha-600'],
-    false: theme['c-400'],
+    true: theme['c-text-sub'],
+    false: theme['c-divider'],
   }
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
       })
     }
     return (helpTitle ?? helpDesc) ? (
-      <TouchableOpacity style={styles.helpBtn} onPress={handleShowHelp}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={helpTitle ?? global.i18n.t('ui_help')} style={styles.helpBtn} onPress={handleShowHelp}>
         <Icon size={15 * size} name="help" />
       </TouchableOpacity>
     ) : null
@@ -75,14 +75,14 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
     disabled
       ? (
           <View style={contentStyle}>
-            <CheckBox status={check ? 'checked' : 'unchecked'} disabled={true} tintColors={disabledTintColors} size={size} />
-            <View style={labelStyle}>{label ? <Text style={styles.name} color={theme['c-500']} size={15 * size}>{label}</Text> : children}</View>
+            <CheckBox accessibilityLabel={label ?? helpTitle ?? global.i18n.t('ui_select_item')} status={check ? 'checked' : 'unchecked'} disabled={true} tintColors={disabledTintColors} size={size} />
+            <View style={labelStyle}>{label ? <Text style={styles.name} color={theme['c-text-sub']} size={15 * size}>{label}</Text> : children}</View>
             {helpComponent}
           </View>
         )
       : (
           <View style={contentStyle}>
-            <CheckBox status={check ? 'checked' : 'unchecked'} disabled={isDisabled} onPress={handleLabelPress} tintColors={tintColors} size={size} />
+            <CheckBox accessibilityLabel={label ?? helpTitle ?? global.i18n.t('ui_select_item')} status={check ? 'checked' : 'unchecked'} disabled={isDisabled} onPress={handleLabelPress} tintColors={tintColors} size={size} />
             <TouchableOpacity style={labelStyle} activeOpacity={0.3} onPress={handleLabelPress}>
               {label ? <Text style={styles.name} size={15 * size}>{label}</Text> : children}
             </TouchableOpacity>
@@ -117,6 +117,10 @@ const styles = createStyle({
     marginTop: 2,
   },
   helpBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     // backgroundColor: 'rgba(0, 0, 0, 0.2)',
     paddingHorizontal: 8,
     paddingVertical: 3,

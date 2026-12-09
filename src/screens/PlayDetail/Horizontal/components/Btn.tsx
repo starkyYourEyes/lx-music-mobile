@@ -8,7 +8,8 @@ import { HEADER_HEIGHT } from '@/config/constant'
 export const BTN_WIDTH = scaleSizeW(HEADER_HEIGHT)
 export const BTN_ICON_SIZE = 20
 
-export default ({ icon, size, color, onPress, onLongPress }: {
+export default ({ accessibilityLabel, icon, size, color, onPress, onLongPress }: {
+  accessibilityLabel: string
   icon: string
   size?: number
   color?: string
@@ -17,7 +18,7 @@ export default ({ icon, size, color, onPress, onLongPress }: {
 }) => {
   const theme = useTheme()
   return (
-    <TouchableOpacity style={{ ...styles.cotrolBtn, width: BTN_WIDTH, height: BTN_WIDTH }} activeOpacity={0.5} onPress={onPress} onLongPress={onLongPress}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={{ ...styles.cotrolBtn, width: BTN_WIDTH, height: BTN_WIDTH }} activeOpacity={0.5} onPress={onPress} onLongPress={onLongPress}>
       <Icon name={icon} color={color ?? theme['c-550']} size={size ?? BTN_ICON_SIZE} />
     </TouchableOpacity>
   )

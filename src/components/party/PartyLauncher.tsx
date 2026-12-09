@@ -99,7 +99,8 @@ const ActionButton = ({
       style={{
         ...styles.actionBtn,
         opacity: disabled ? 0.45 : 1,
-        backgroundColor: primary ? theme['c-button-background-selected'] : theme['c-primary-light-400-alpha-700'],
+        backgroundColor: theme[primary ? 'c-accent' : 'c-surface-1'],
+        borderColor: theme['c-accent'],
       }}
       onPress={() => {
         void onPress()
@@ -107,7 +108,7 @@ const ActionButton = ({
     >
       <Text
         size={13}
-        color={primary ? theme['c-primary-light-1000'] : theme['c-font']}
+        color={theme[primary ? 'c-on-accent' : 'c-text']}
         style={styles.actionBtnText}
       >
         {label}
@@ -119,8 +120,8 @@ const ActionButton = ({
 const InfoTag = ({ label }: { label: string }) => {
   const theme = useTheme()
   return (
-    <View style={{ ...styles.infoTag, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
-      <Text size={11} color={theme['c-primary']}>{label}</Text>
+    <View style={{ ...styles.infoTag, backgroundColor: theme['c-surface-2'] }}>
+      <Text size={11} color={theme['c-accent']}>{label}</Text>
     </View>
   )
 }
@@ -262,7 +263,7 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
           width: buttonSize,
           height: buttonSize,
           borderRadius: buttonSize / 2,
-          backgroundColor: room ? theme['c-primary-light-400-alpha-700'] : 'transparent',
+          backgroundColor: room ? theme['c-surface-1'] : 'transparent',
         }}
         accessibilityRole="button"
         accessibilityLabel={room ? t('player_room_active', { name: room.name }) : t('player_listen_together')}
@@ -271,10 +272,10 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
         <Icon
           name="share"
           size={iconSize}
-          color={room ? theme['c-primary'] : theme['c-font-label']}
+          color={room ? theme['c-accent'] : theme['c-text-sub']}
         />
         {room
-          ? <View style={{ ...styles.onlineDot, backgroundColor: theme['c-button-background-selected'] }} />
+          ? <View style={{ ...styles.onlineDot, backgroundColor: theme['c-accent'] }} />
           : null}
       </TouchableOpacity>}
 
@@ -282,29 +283,29 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
         <ScrollView contentContainerStyle={styles.dialogContent}>
           {!room
             ? <>
-                <View style={{ ...styles.heroCard, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
-                  <View style={{ ...styles.heroIcon, backgroundColor: theme['c-primary-light-100-alpha-700'] }}>
-                    <Icon name="share" size={22} color={theme['c-primary']} />
+                <View style={{ ...styles.heroCard, backgroundColor: theme['c-surface-2'] }}>
+                  <View style={{ ...styles.heroIcon, backgroundColor: theme['c-surface-2'] }}>
+                    <Icon name="share" size={22} color={theme['c-accent']} />
                   </View>
                   <View style={styles.heroText}>
                     <Text size={17} style={styles.heroTitle}>{TEXT.inviteTitle}</Text>
-                    <Text size={12} color={theme['c-font-label']}>
+                    <Text size={12} color={theme['c-text-sub']}>
                       {TEXT.inviteDesc}
                     </Text>
                   </View>
                 </View>
 
                 {!syncStatus.status
-                  ? <View style={{ ...styles.noticeCard, backgroundColor: theme['c-primary-light-100-alpha-700'] }}>
-                      <Text size={12} color={theme['c-font-label']}>
+                  ? <View style={{ ...styles.noticeCard, backgroundColor: theme['c-surface-2'] }}>
+                      <Text size={12} color={theme['c-text-sub']}>
                         {syncStatus.message || TEXT.syncDesc}
                       </Text>
                     </View>
                   : null}
 
                 <View style={styles.fieldGroup}>
-                  <Text size={12} color={theme['c-font-label']} style={styles.fieldLabel}>{TEXT.nickname}</Text>
-                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-primary-input-background'] }}>
+                  <Text size={12} color={theme['c-text-sub']} style={styles.fieldLabel}>{TEXT.nickname}</Text>
+                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-surface-2'] }}>
                     <Input
                       value={nickname}
                       onChangeText={setNickname}
@@ -314,8 +315,8 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text size={12} color={theme['c-font-label']} style={styles.fieldLabel}>{TEXT.roomName}</Text>
-                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-primary-input-background'] }}>
+                  <Text size={12} color={theme['c-text-sub']} style={styles.fieldLabel}>{TEXT.roomName}</Text>
+                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-surface-2'] }}>
                     <Input
                       value={roomName}
                       onChangeText={setRoomName}
@@ -325,8 +326,8 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text size={12} color={theme['c-font-label']} style={styles.fieldLabel}>{TEXT.roomCode}</Text>
-                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-primary-input-background'] }}>
+                  <Text size={12} color={theme['c-text-sub']} style={styles.fieldLabel}>{TEXT.roomCode}</Text>
+                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-surface-2'] }}>
                     <Input
                       value={roomCode}
                       onChangeText={value => { setRoomCode(formatRoomCode(value)) }}
@@ -337,8 +338,8 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text size={12} color={theme['c-font-label']} style={styles.fieldLabel}>{TEXT.password}</Text>
-                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-primary-input-background'] }}>
+                  <Text size={12} color={theme['c-text-sub']} style={styles.fieldLabel}>{TEXT.password}</Text>
+                  <View style={{ ...styles.inputWrap, backgroundColor: theme['c-surface-2'] }}>
                     <Input
                       value={password}
                       onChangeText={setPassword}
@@ -363,18 +364,18 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                 </View>
               </>
             : <>
-                <View style={{ ...styles.roomCard, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
+                <View style={{ ...styles.roomCard, backgroundColor: theme['c-surface-2'] }}>
                   <View style={styles.roomCardTop}>
                     <View style={styles.roomTitleWrap}>
                       <Text size={18} style={styles.roomTitle}>{room.name || TEXT.roomPanelTitle}</Text>
-                      <Text size={12} color={theme['c-font-label']}>{TEXT.inviteTip}</Text>
+                      <Text size={12} color={theme['c-text-sub']}>{TEXT.inviteTip}</Text>
                     </View>
-                    <View style={{ ...styles.roomSignal, backgroundColor: theme['c-primary-light-100-alpha-700'] }}>
-                      <Icon name="share" size={18} color={theme['c-primary']} />
+                    <View style={{ ...styles.roomSignal, backgroundColor: theme['c-surface-2'] }}>
+                      <Icon name="share" size={18} color={theme['c-accent']} />
                     </View>
                   </View>
 
-                  <Text size={28} color={theme['c-primary']} style={styles.roomCode}>{room.roomCode}</Text>
+                  <Text size={28} color={theme['c-accent']} style={styles.roomCode}>{room.roomCode}</Text>
 
                   <View style={styles.tagsRow}>
                     <InfoTag label={`${onlineCount}/${room.members.length} ${TEXT.online}`} />
@@ -384,28 +385,28 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                 </View>
 
                 {!syncStatus.status
-                  ? <View style={{ ...styles.noticeCard, backgroundColor: theme['c-primary-light-100-alpha-700'] }}>
-                      <Text size={12} color={theme['c-font-label']}>
+                  ? <View style={{ ...styles.noticeCard, backgroundColor: theme['c-surface-2'] }}>
+                      <Text size={12} color={theme['c-text-sub']}>
                         {syncStatus.message || TEXT.disconnected}
                       </Text>
                     </View>
                   : null}
 
-                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
-                  <Text size={12} color={theme['c-font-label']}>{TEXT.currentSong}</Text>
+                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-surface-2'] }}>
+                  <Text size={12} color={theme['c-text-sub']}>{TEXT.currentSong}</Text>
                   <Text size={15} style={styles.songTitle}>
                     {room.playback.currentMusic?.name ?? TEXT.waitingSong}
                   </Text>
-                  <Text size={12} color={theme['c-font-label']}>
+                  <Text size={12} color={theme['c-text-sub']}>
                     {room.playback.currentMusic?.singer ?? TEXT.currentSongDesc}
                   </Text>
                 </View>
 
-                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
+                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-surface-2'] }}>
                   <View style={styles.queueHeader}>
                     <View style={styles.queueHeaderText}>
-                      <Text size={12} color={theme['c-font-label']}>{TEXT.queueTitle}</Text>
-                      <Text size={12} color={theme['c-font-label']}>{TEXT.queueDesc}</Text>
+                      <Text size={12} color={theme['c-text-sub']}>{TEXT.queueTitle}</Text>
+                      <Text size={12} color={theme['c-text-sub']}>{TEXT.queueDesc}</Text>
                     </View>
                     <ActionButton
                       label={loadingAction === 'addSong' ? TEXT.addingSong : TEXT.addCurrentSong}
@@ -415,7 +416,7 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                   </View>
 
                   {!queue.length
-                    ? <Text size={12} color={theme['c-font-label']}>{TEXT.queueEmpty}</Text>
+                    ? <Text size={12} color={theme['c-text-sub']}>{TEXT.queueEmpty}</Text>
                     : <View style={styles.queueList}>
                         {queue.map((item, index) => {
                           const isCurrentQueueItem =
@@ -431,21 +432,21 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                               style={{
                                 ...styles.queueItem,
                                 backgroundColor: isCurrentQueueItem
-                                  ? theme['c-primary-light-100-alpha-700']
-                                  : theme['c-primary-light-400-alpha-700'],
+                                  ? theme['c-surface-2']
+                                  : theme['c-surface-1'],
                               }}
                             >
                               <View style={styles.queueOrderWrap}>
-                                <Text size={12} color={theme['c-font-label']}>{`${TEXT.queueOrder} ${index + 1}`}</Text>
+                                <Text size={12} color={theme['c-text-sub']}>{`${TEXT.queueOrder} ${index + 1}`}</Text>
                                 {isCurrentQueueItem
-                                  ? <Text size={11} color={theme['c-primary']}>{TEXT.nowPlaying}</Text>
+                                  ? <Text size={11} color={theme['c-accent']}>{TEXT.nowPlaying}</Text>
                                   : null}
                               </View>
                               <Text size={14} style={styles.songTitle} numberOfLines={1}>{item.musicInfo.name}</Text>
-                              <Text size={12} color={theme['c-font-label']} numberOfLines={1}>
+                              <Text size={12} color={theme['c-text-sub']} numberOfLines={1}>
                                 {item.musicInfo.singer}
                               </Text>
-                              <Text size={11} color={theme['c-font-label']} numberOfLines={1}>
+                              <Text size={11} color={theme['c-text-sub']} numberOfLines={1}>
                                 {`${TEXT.addedBy}：${item.requestedBy.displayName ?? item.requestedBy.userName ?? item.requestedBy.deviceName}`}
                               </Text>
                               <TouchableOpacity
@@ -454,13 +455,13 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                                 style={{
                                   ...styles.queueRemoveBtn,
                                   opacity: loadingAction === `remove:${item.id}` ? 0.6 : 1,
-                                  backgroundColor: theme['c-primary-light-300-alpha-800'],
+                                  backgroundColor: theme['c-surface-2'],
                                 }}
                                 onPress={() => {
                                   void handleRemoveQueueItem(item.id)
                                 }}
                               >
-                                <Text size={12} color={theme['c-font']}>
+                                <Text size={12} color={theme['c-text']}>
                                   {loadingAction === `remove:${item.id}` ? TEXT.removingSong : TEXT.removeSong}
                                 </Text>
                               </TouchableOpacity>
@@ -470,15 +471,15 @@ export default ({ buttonSize, iconSize, renderTrigger }: {
                       </View>}
                 </View>
 
-                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-primary-light-300-alpha-800'] }}>
-                  <Text size={12} color={theme['c-font-label']} style={styles.sectionLabel}>{TEXT.members}</Text>
+                <View style={{ ...styles.sectionCard, backgroundColor: theme['c-surface-2'] }}>
+                  <Text size={12} color={theme['c-text-sub']} style={styles.sectionLabel}>{TEXT.members}</Text>
                   <View style={styles.memberList}>
                     {room.members.map(member => (
                       <View
                         key={member.clientId}
                         style={{
                           ...styles.memberChip,
-                          backgroundColor: member.isOnline ? theme['c-primary-light-100-alpha-700'] : theme['c-primary-light-400-alpha-700'],
+                          backgroundColor: member.isOnline ? theme['c-surface-2'] : theme['c-surface-1'],
                         }}
                       >
                         <Text size={11}>
@@ -572,8 +573,9 @@ const styles = createStyle({
   },
   actionBtn: {
     flex: 1,
-    minHeight: 42,
-    borderRadius: 12,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
     paddingLeft: 12,

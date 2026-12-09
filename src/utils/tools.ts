@@ -1,4 +1,4 @@
-import { Platform, ToastAndroid, BackHandler, Linking, Dimensions, Alert, Appearance, PermissionsAndroid, AppState, StyleSheet, type ScaledSize } from 'react-native'
+import { Platform, BackHandler, Linking, Dimensions, Appearance, PermissionsAndroid, AppState, StyleSheet, type ScaledSize } from 'react-native'
 // import ExtraDimensions from 'react-native-extra-dimensions-android'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
@@ -14,7 +14,10 @@ import { stringMd5 } from 'react-native-quick-md5'
 import { windowSizeTools } from '@/utils/windowSizeTools'
 import { isHorizontalMode } from './common'
 
-export { isHorizontalMode }
+import { showAlert } from '@/navigation/showAlert'
+import { toast } from './toast'
+
+export { isHorizontalMode, toast }
 
 
 // https://stackoverflow.com/a/47349998
@@ -102,43 +105,6 @@ export const requestStoragePermission = async() => {
 }
 
 
-/**
- * 显示toast
- * @param message 消息
- * @param duration 时长
- * @param position 位置
- */
-export const toast = (message: string, duration: 'long' | 'short' = 'short', position: 'top' | 'center' | 'bottom' = 'bottom') => {
-  let _duration
-  switch (duration) {
-    case 'long':
-      _duration = ToastAndroid.LONG
-      break
-    case 'short':
-    default:
-      _duration = ToastAndroid.SHORT
-      break
-  }
-  let _position
-  let offset: number
-  switch (position) {
-    case 'top':
-      _position = ToastAndroid.TOP
-      offset = 120
-      break
-    case 'center':
-      _position = ToastAndroid.CENTER
-      offset = 0
-      break
-    case 'bottom':
-    default:
-      _position = ToastAndroid.BOTTOM
-      offset = 120
-      break
-  }
-  ToastAndroid.showWithGravityAndOffset(message, _duration, _position, 0, offset)
-}
-
 export const openUrl = async(url: string): Promise<void> => Linking.canOpenURL(url).then(async() => Linking.openURL(url))
 
 export const assertApiSupport = (source: LX.Source): boolean => {
@@ -176,7 +142,7 @@ export const confirmDialog = async({
   bgClose = true,
 }) => {
   return new Promise<boolean>(resolve => {
-    Alert.alert(title, message, [
+    showAlert(title, message, [
       {
         text: cancelButtonText,
         onPress() {
@@ -205,7 +171,7 @@ export const tipDialog = async({
   bgClose = true,
 }) => {
   return new Promise<void>(resolve => {
-    Alert.alert(title, message, [
+    showAlert(title, message, [
       {
         text: btnText,
         onPress() {
@@ -232,7 +198,7 @@ export const checkNotificationPermission = async() => {
   const enabled = await isNotificationsEnabled()
   if (enabled) return
   return new Promise<void>((resolve) => {
-    Alert.alert(
+    showAlert(
       global.i18n.t('notifications_check_title'),
       global.i18n.t('notifications_check_tip'),
       [
@@ -274,7 +240,7 @@ export const checkIgnoringBatteryOptimization = async() => {
   const enabled = await isIgnoringBatteryOptimization()
   if (enabled) return
   return new Promise<void>((resolve) => {
-    Alert.alert(
+    showAlert(
       global.i18n.t('ignoring_battery_optimization_check_title'),
       global.i18n.t('ignoring_battery_optimization_check_tip'),
       [

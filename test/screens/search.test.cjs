@@ -72,3 +72,24 @@ test('pull to refresh fetches the first page again for songs and playlists', asy
     assert.deepEqual(await search('hello', 1, 'kw', true), [3])
   }
 })
+
+test('leaderboards expose one entry per board and retain platform selection and grid navigation', () => {
+  const boards = [{ id: 'kg_1', name: 'Top' }]
+  const pushes = []
+  const states = ['kg', boards, 'ready', 0]
+  const Screen = load('src/screens/Home/Views/Leaderboard/index.tsx', {
+    react: { useEffect() {}, useState: initial => [states.length ? states.shift() : initial, () => {}] },
+    'react-native': { View: 'View', FlatList: 'List', TouchableOpacity: 'Button', StyleSheet: { create: value => value } },
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), ChipBar: 'Chips', IconButton: 'IconButton' },
+    '@/components/ui/Text': 'Text', '@/components/common/Icon': { Icon: 'Icon' },
+    '@/core/leaderboard': {}, '@/store/leaderboard/state': { sources: ['kg'] }, '@/utils/tools': {},
+    '@/navigation': { navigations: { pushSonglistDetailScreen: (...args) => pushes.push(args) } },
+    '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/utils/data': { saveLeaderboardSetting() {} }, '../SongList/components/PlatformBar': 'PlatformBar', './listAction': {},
+  }).default
+  const grid = Screen({ initialSource: 'kg', componentId: 'browse' }).props.children.props
+  assert.deepEqual([grid.ListHeaderComponent.props.children].flat().filter(Boolean).map(node => node.type), ['PlatformBar'])
+  assert.deepEqual(grid.data, boards)
+  grid.renderItem({ item: boards[0] }).props.children.props.children[0].props.onPress()
+  assert.deepEqual(pushes, [['browse', { id: 'kg_1', name: 'Top', source: 'kg', author: '' }, 'leaderboard']])
+})

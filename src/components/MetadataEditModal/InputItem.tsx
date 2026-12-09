@@ -21,7 +21,7 @@ export default memo(({ value, label, onChanged, ...props }: InputItemProps) => {
       <Input
         value={value}
         onChangeText={onChanged}
-        style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+        style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
         {...props}
        />
     </View>

@@ -6,13 +6,14 @@ import { HEADER_HEIGHT as _HEADER_HEIGHT } from '@/config/constant'
 
 export const HEADER_HEIGHT = scaleSizeH(_HEADER_HEIGHT)
 
-export default ({ icon, color, onPress }: {
+export default ({ accessibilityLabel, icon, color, onPress }: {
+  accessibilityLabel: string
   icon: string
   color?: string
   onPress: () => void
 }) => {
   return (
-    <TouchableOpacity onPress={onPress} style={{ ...styles.button, width: HEADER_HEIGHT }}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={{ ...styles.button, width: HEADER_HEIGHT }}>
       <Icon name={icon} color={color} size={18} />
     </TouchableOpacity>
   )

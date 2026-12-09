@@ -40,7 +40,7 @@ const Status = () => {
             <Text>{t('timeout_exit_tip_on', { time: formatTime(exitTimeInfo.time) })}</Text>
           )
       }
-      {exitTimeInfo.isPlayedStop ? <Text color={theme['c-font-label']} size={13}>{t('timeout_exit_btn_wait_tip')}</Text> : null}
+      {exitTimeInfo.isPlayedStop ? <Text color={theme['c-text-sub']} size={13}>{t('timeout_exit_btn_wait_tip')}</Text> : null}
     </View>
   )
 }
@@ -75,7 +75,7 @@ const TimeInput = forwardRef<TimeInputType, {}>((props, ref) => {
       placeholder={t('timeout_exit_input_tip')}
       value={text}
       onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
     />
   )
 })

@@ -176,25 +176,25 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
   return (
     <ModalContent>
       <Content title={title} newVersionInfo={versionInfo.newVersion} />
-      { tip.length ? <Text style={styles.tip} color={theme['c-primary-font']}>{tip}</Text> : null }
+      { tip.length ? <Text style={styles.tip} color={theme['c-accent']}>{tip}</Text> : null }
       <View style={styles.btns}>
         {
           ignoreBtn.show
             ? (
-                <Button disabled={ignoreBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleIgnore}>
-                  <Text color={theme['c-button-font']}>{ignoreBtn.text}</Text>
+                <Button disabled={ignoreBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleIgnore}>
+                  <Text color={theme['c-on-accent']}>{ignoreBtn.text}</Text>
                 </Button>
               )
             : null
         }
-        <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-          <Text color={theme['c-button-font']}>{closeBtnText}</Text>
+        <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleCancel}>
+          <Text color={theme['c-on-accent']}>{closeBtnText}</Text>
         </Button>
         {
           confirmBtn.show
             ? (
-                <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleConfirm}>
-                  <Text color={theme['c-button-font']}>{confirmBtn.text}</Text>
+                <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleConfirm}>
+                  <Text color={theme['c-on-accent']}>{confirmBtn.text}</Text>
                 </Button>
               )
             : null
@@ -254,7 +254,7 @@ const styles = createStyle({
     paddingLeft: 10,
     paddingRight: 10,
     alignItems: 'center',
-    borderRadius: 4,
+    borderRadius: 8,
     marginRight: 15,
   },
 })

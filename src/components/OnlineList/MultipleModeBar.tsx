@@ -100,7 +100,7 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelect
   const animaStyle = useMemo(() => ({
     ...(searchResults ? { ...searchStyles.bar, backgroundColor: theme['c-surface-1'] } : { ...styles.container, height: MULTI_SELECT_BAR_HEIGHT }),
     // backgroundColor: theme['c-content-background'],
-    borderBottomColor: theme['c-border-background'],
+    borderBottomColor: theme['c-divider'],
     opacity: animFade, // Bind opacity to animated value
     transform: [
       { translateY: animTranslateY },
@@ -117,14 +117,14 @@ export default forwardRef<MultipleModeBarType, MultipleModeBarProps>(({ onSelect
     const button = searchResults ? searchStyles.button : styles.btn
     const label = (text: string) => searchResults
       ? <UiText style={searchStyles.label} size={font.secondary} color={theme['c-text']}>{text}</UiText>
-      : <Text color={theme['c-button-font']}>{text}</Text>
+      : <Text color={theme['c-text']}>{text}</Text>
     return (
       <Animated.View style={animaStyle}>
         <View style={searchResults ? searchStyles.modes : styles.switchBtn}>
-          <Button accessibilityState={{ selected: selectMode == 'single' }} onPress={() => { onSwitchMode('single') }} style={[button, { backgroundColor: selectMode == 'single' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }]}>
+          <Button accessibilityState={{ selected: selectMode == 'single' }} onPress={() => { onSwitchMode('single') }} style={[button, { backgroundColor: selectMode == 'single' ? theme['c-surface-2'] : 'rgba(0,0,0,0)' }]}>
             {label(global.i18n.t('list_select_single'))}
           </Button>
-          <Button accessibilityState={{ selected: selectMode == 'range' }} onPress={() => { onSwitchMode('range') }} style={[button, { backgroundColor: selectMode == 'range' ? theme['c-button-background'] : 'rgba(0,0,0,0)' }]}>
+          <Button accessibilityState={{ selected: selectMode == 'range' }} onPress={() => { onSwitchMode('range') }} style={[button, { backgroundColor: selectMode == 'range' ? theme['c-surface-2'] : 'rgba(0,0,0,0)' }]}>
             {label(global.i18n.t('list_select_range'))}
           </Button>
         </View>

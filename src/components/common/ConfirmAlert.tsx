@@ -1,10 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { View, ScrollView } from 'react-native'
 import Dialog, { type DialogType } from './Dialog'
-import Button from './Button'
+import DialogActions from './DialogActions'
 import { createStyle } from '@/utils/tools'
 import { useI18n } from '@/lang/index'
-import { useTheme } from '@/store/theme/hook'
 import Text from './Text'
 
 const styles = createStyle({
@@ -20,34 +19,6 @@ const styles = createStyle({
     flexGrow: 0,
     paddingLeft: 10,
     paddingRight: 10,
-  },
-  btns: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingBottom: 15,
-    // paddingRight: 15,
-  },
-  btnsDirection: {
-    paddingLeft: 15,
-  },
-  btnsReversedDirection: {
-    paddingLeft: 15,
-    flexDirection: 'row-reverse',
-  },
-  btn: {
-    flex: 1,
-    paddingTop: 9,
-    paddingBottom: 9,
-    paddingLeft: 10,
-    paddingRight: 10,
-    alignItems: 'center',
-    borderRadius: 4,
-  },
-  btnDirection: {
-    marginRight: 15,
-  },
-  btnReversedDirection: {
-    marginLeft: 15,
   },
 })
 
@@ -88,7 +59,6 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
   children,
   reverseBtn = false,
 }: ConfirmAlertProps, ref) => {
-  const theme = useTheme()
   const t = useI18n()
 
   const dialogRef = useRef<DialogType>(null)
@@ -111,16 +81,10 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
           {children ?? <Text>{text}</Text>}
         </ScrollView>
       </View>
-      <View style={{ ...styles.btns, ...(reverseBtn ? styles.btnsReversedDirection : styles.btnsDirection) }}>
-        <Button style={{ ...styles.btn, ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection), backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-          <Text color={theme['c-button-font']}>{cancelText || t('cancel')}</Text>
-        </Button>
-        {showConfirm
-          ? <Button style={{ ...styles.btn, ...(reverseBtn ? styles.btnReversedDirection : styles.btnDirection), backgroundColor: theme['c-button-background'] }} onPress={onConfirm} disabled={disabledConfirm}>
-              <Text color={theme['c-button-font']}>{confirmText || t('confirm')}</Text>
-            </Button>
-          : null}
-      </View>
+      <DialogActions reverse={reverseBtn} actions={[
+        { label: cancelText || t('cancel'), primary: !showConfirm, onPress: handleCancel },
+        ...(showConfirm ? [{ label: confirmText || t('confirm'), primary: true, disabled: disabledConfirm, onPress: onConfirm }] : []),
+      ]} />
     </Dialog>
   )
 })

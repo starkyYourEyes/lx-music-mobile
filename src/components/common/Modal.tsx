@@ -91,7 +91,7 @@ export default forwardRef<ModalType, ModalProps>(({
     >
       {/* <StatusBar /> */}
       {/* <View style={{ flex: 1, paddingTop: statusBarPadding ? StatusBar.currentHeight : 0 }}> */}
-      <TouchableWithoutFeedback disabled={!bgHide} accessible={bgHide} style={{ flex: 1, paddingTop: statusBarPadding ? statusBarHeight : 0 }} onPress={handleBgClose}>
+      <TouchableWithoutFeedback disabled={!bgHide} accessible={false} style={{ flex: 1, paddingTop: statusBarPadding ? statusBarHeight : 0 }} onPress={handleBgClose}>
         <View style={{ flex: 1, backgroundColor: bgColor }}>
           {memoChildren}
         </View>

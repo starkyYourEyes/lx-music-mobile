@@ -14,13 +14,13 @@ export default memo(({ onConfirm, onHide, dirOnly }: {
   const theme = useTheme()
 
   return (
-    <View style={{ ...styles.footer, backgroundColor: theme['c-content-background'] }}>
+    <View style={{ ...styles.footer, backgroundColor: theme['c-bg'] }}>
       <Button style={{ ...styles.footerBtn, width: dirOnly ? '50%' : '100%' }} onPress={onHide}>
-        <Text color={theme['c-button-font']}>{t('cancel')}</Text>
+        <Text color={theme['c-text']}>{t('cancel')}</Text>
       </Button>
       {dirOnly
         ? <Button style={styles.footerBtn} onPress={onConfirm}>
-            <Text color={theme['c-button-font']}>{t('confirm')}</Text>
+            <Text color={theme['c-text']}>{t('confirm')}</Text>
           </Button>
         : null
       }

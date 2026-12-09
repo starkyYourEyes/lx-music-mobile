@@ -1,8 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Image from '@/components/common/Image'
-import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
+import Text from '@/components/ui/Text'
+import DialogActions from '@/components/common/DialogActions'
+import { font, radius, space } from '@/components/ui/tokens'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { cancelLoginQr, checkLoginQr, createLoginQr } from '@/core/netease'
@@ -15,14 +16,16 @@ interface Props {
 }
 
 const qrSize = 220
-const qrDarkColor = '#315CFF'
-const qrLightColor = '#EFF3FF'
 
 const getErrorMessage = (err: unknown) => {
   return err instanceof Error ? err.message : String(err)
 }
 
 export const QrCodeMatrix = memo(({ value }: { value: string }) => {
+  const theme = useTheme()
+  // QR scanners expect dark modules on a light quiet zone in both modes.
+  const qrLightColor = theme[theme.isDark ? 'c-text' : 'c-bg']
+  const qrDarkColor = theme[theme.isDark ? 'c-bg' : 'c-text']
   const spec = useMemo(() => {
     try {
       return createLoginQrRenderSpec(value, { maxSize: qrSize, margin: 4 })
@@ -31,10 +34,10 @@ export const QrCodeMatrix = memo(({ value }: { value: string }) => {
     }
   }, [value])
 
-  if (!spec.modules.length) return <View style={styles.qrPlaceholder} />
+  if (!spec.modules.length) return <View style={[styles.qr, { backgroundColor: theme['c-surface-2'] }]} />
 
   return (
-    <View style={styles.qrMatrix}>
+    <View style={[styles.qr, { backgroundColor: qrLightColor }]}>
       <View style={{ width: spec.renderSize, height: spec.renderSize }}>
         {spec.modules.map((row, rowIndex) => (
           <View key={rowIndex} style={styles.qrRow}>
@@ -42,7 +45,6 @@ export const QrCodeMatrix = memo(({ value }: { value: string }) => {
               <View
                 key={`${rowIndex}-${colIndex}`}
                 style={{
-                  ...styles.qrCell,
                   width: spec.cellSize,
                   height: spec.cellSize,
                   backgroundColor: dark ? qrDarkColor : qrLightColor,
@@ -56,8 +58,33 @@ export const QrCodeMatrix = memo(({ value }: { value: string }) => {
   )
 })
 
-export default memo(({ visible, onClose }: Props) => {
+export function LoginQrPanel({ visible, title, message, children, onClose, onRefresh }: Props & {
+  title: string
+  message: string
+  children: React.ReactNode
+  onRefresh: () => void
+}) {
   const theme = useTheme()
+  const t = useI18n()
+  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <View style={styles.mask}>
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose} />
+      <View style={[styles.panel, { backgroundColor: theme['c-surface-1'] }]}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
+          <Text accessibilityRole="header" size={font.sectionTitle} style={styles.title}>{title}</Text>
+          {children}
+          <Text accessibilityLiveRegion="polite" size={font.secondary} color={theme['c-text-sub']} style={styles.message}>{message}</Text>
+        </ScrollView>
+        <DialogActions actions={[
+          { label: t('close'), onPress: onClose },
+          { label: t('ui_refresh_qr'), onPress: onRefresh, primary: true },
+        ]} />
+      </View>
+    </View>
+  </Modal>
+}
+
+export default memo(({ visible, onClose }: Props) => {
   const t = useI18n()
   const timerRef = useRef<number | null>(null)
   const [qr, setQr] = useState<LX.Netease.LoginQr | null>(null)
@@ -130,95 +157,21 @@ export default memo(({ visible, onClose }: Props) => {
     }
   }, [t, visible, refreshKey])
 
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.mask}>
-          <TouchableWithoutFeedback>
-            <KeyboardAvoidingView behavior={Platform.OS == 'ios' ? 'padding' : undefined} style={{ ...styles.panel, backgroundColor: theme['c-content-background'] }}>
-              <Text size={16} style={styles.title}>{t('netease_login')}</Text>
-              <View style={styles.qrBox}>
-                {qr?.qrimg && !qrImageError
-                  ? <Image url={qr.qrimg} cache={false} style={styles.qr} resizeMode="contain" onError={() => { setQrImageError(true) }} />
-                  : <QrCodeMatrix value={qr?.qrurl ?? ''} />}
-              </View>
-
-              <Text size={12} color={theme['c-font-label']} style={styles.message}>{message}</Text>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => { setRefreshKey(value => value + 1) }}>
-                <Text size={13}>刷新二维码</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={{ ...styles.closeBtn, borderColor: theme['c-border-background'] }} onPress={onClose}>
-                <Text size={13}>{t('close')}</Text>
-              </TouchableOpacity>
-            </KeyboardAvoidingView>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
-    </Modal>
-  )
+  return <LoginQrPanel visible={visible} title={t('netease_login')} message={message} onClose={onClose}
+    onRefresh={() => { setRefreshKey(value => value + 1) }}>
+    {qr?.qrimg && !qrImageError
+      ? <Image url={qr.qrimg} cache={false} style={styles.qr} resizeMode="contain" onError={() => { setQrImageError(true) }} />
+      : <QrCodeMatrix value={qr?.qrurl ?? ''} />}
+  </LoginQrPanel>
 })
 
-const styles = createStyle({
-  mask: {
-    flex: 1,
-    padding: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.42)',
-  },
-  panel: {
-    width: '100%',
-    maxWidth: 340,
-    borderRadius: 8,
-    padding: 18,
-    alignItems: 'center',
-  },
-  title: {
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  qrBox: {
-    width: qrSize,
-    height: qrSize,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qr: {
-    width: qrSize,
-    height: qrSize,
-    borderRadius: 6,
-  },
-  qrPlaceholder: {
-    width: qrSize,
-    height: qrSize,
-    borderRadius: 6,
-    backgroundColor: '#fff',
-  },
-  qrMatrix: {
-    width: qrSize,
-    height: qrSize,
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-  },
-  qrRow: {
-    flexDirection: 'row',
-  },
-  qrCell: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  message: {
-    marginTop: 12,
-    minHeight: 18,
-    textAlign: 'center',
-  },
-  closeBtn: {
-    marginTop: 12,
-    minWidth: 96,
-    height: 34,
-    borderWidth: 1,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+const styles = StyleSheet.create({
+  mask: { flex: 1, padding: space.gutter, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  panel: { maxHeight: '100%', width: '100%', maxWidth: 360, borderRadius: radius.card, overflow: 'hidden' },
+  scroll: { flexGrow: 0 },
+  body: { alignItems: 'center', padding: space.gutter, gap: space.medium },
+  title: { fontWeight: font.bold, textAlign: 'center' },
+  qr: { width: qrSize, height: qrSize, alignItems: 'center', justifyContent: 'center' },
+  qrRow: { flexDirection: 'row' },
+  message: { textAlign: 'center' },
 })

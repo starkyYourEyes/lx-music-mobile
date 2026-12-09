@@ -14,7 +14,7 @@ export default function BottomNav() {
   const activeId = useNavActiveId()
   return (
     <View style={[styles.container, { backgroundColor: theme['c-bg'] }]}>
-      <GradientView pointerEvents="none" colors={[theme.isDark ? '#12121200' : '#FFFFFF00', theme['c-bg']]} style={styles.fade} />
+      <GradientView pointerEvents="none" colors={[theme['c-bg'] + '00', theme['c-bg']]} style={styles.fade} />
       {NAV_MENUS.map(({ id, icon }) => {
         const active = activeId == id
         const color = theme[active ? 'c-text' : 'c-text-sub']

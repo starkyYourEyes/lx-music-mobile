@@ -2,7 +2,6 @@ import { View } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 // import { useWindowSize } from '@/utils/hooks'
-const HEADER_HEIGHT = 20
 
 interface Props {
   children: React.ReactNode
@@ -14,8 +13,7 @@ export default ({ children }: Props) => {
 
   return (
     <View style={{ ...styles.centeredView, backgroundColor: 'rgba(50,50,50,.3)' }}>
-      <View style={{ ...styles.modalView, backgroundColor: theme['c-content-background'] }}>
-        <View style={{ ...styles.header, backgroundColor: theme['c-primary-light-100-alpha-100'] }}></View>
+      <View style={{ ...styles.modalView, backgroundColor: theme['c-surface-1'] }}>
         {children}
       </View>
     </View>
@@ -34,7 +32,7 @@ const styles = createStyle({
     minWidth: '60%',
     maxHeight: '78%',
     // backgroundColor: 'white',
-    borderRadius: 4,
+    borderRadius: 8,
     // shadowColor: '#000',
     // shadowOffset: {
     //   width: 0,
@@ -43,13 +41,5 @@ const styles = createStyle({
     // shadowOpacity: 0.25,
     // shadowRadius: 4,
     elevation: 3,
-  },
-  header: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexDirection: 'row',
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    height: HEADER_HEIGHT,
   },
 })

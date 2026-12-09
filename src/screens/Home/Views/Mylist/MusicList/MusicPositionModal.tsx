@@ -56,7 +56,7 @@ const PositionInput = forwardRef<PositionInputType, {}>((props, ref) => {
       value={text}
       onChangeText={setText}
       ref={inputRef}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
     />
   )
 })

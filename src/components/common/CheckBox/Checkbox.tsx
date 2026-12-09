@@ -12,6 +12,7 @@ import { createStyle } from '@/utils/tools'
 import { scaleSizeW } from '@/utils/pixelRatio'
 
 export interface Props {
+  accessibilityLabel: string
   /**
    * Status of checkbox.
    */
@@ -50,6 +51,7 @@ const Checkbox = ({
   size = 1,
   onPress,
   tintColors,
+  accessibilityLabel,
   ...rest
 }: Props) => {
   const checked = status === 'checked'
@@ -87,6 +89,7 @@ const Checkbox = ({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="checkbox"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, checked }}
       accessibilityLiveRegion="polite"
       style={{ ...styles.container, padding: PADDING, marginLeft: -PADDING }}

@@ -223,7 +223,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
   }
   const refreshControl = useMemo(() => (
     <RefreshControl
-      colors={[theme['c-primary']]}
+      colors={[theme['c-accent']]}
       // progressBackgroundColor={theme.primary}
       refreshing={status == 'refreshing'}
       onRefresh={onRefresh} />
@@ -297,7 +297,7 @@ const Footer = ({ label, onLoadMore }: {
     label
       ? (
           <View>
-            <Text onPress={handlePress} style={styles.footer} color={theme['c-font-label']}>{t(label)}</Text>
+            <Text accessibilityRole={label == 'list_error' ? 'button' : 'text'} onPress={label == 'list_error' ? handlePress : undefined} style={styles.footer} color={theme[label == 'list_error' ? 'c-accent' : 'c-text-sub']}>{t(label)}</Text>
           </View>
         )
       : null

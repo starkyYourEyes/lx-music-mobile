@@ -38,7 +38,7 @@ const NameInput = forwardRef<NameInputType, {}>((props, ref) => {
       placeholder={global.i18n.t('create_new_folder_tip')}
       value={text}
       onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
     />
   )
 })

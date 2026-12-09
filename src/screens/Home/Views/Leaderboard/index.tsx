@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
-import { ActionSheet, ChipBar, IconButton, font, radius, size, space } from '@/components/ui'
+import { ActionSheet, IconButton, font, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { Icon } from '@/components/common/Icon'
 import { getBoardsList } from '@/core/leaderboard'
@@ -22,7 +22,6 @@ export default function Leaderboard({ initialSource, componentId }: { initialSou
   const [boards, setBoards] = useState<BoardItem[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [retry, setRetry] = useState(0)
-  const [activeBoard, setActiveBoard] = useState<string | null>(null)
   const [headerHeight, setHeaderHeight] = useState(0)
 
   useEffect(() => {
@@ -47,7 +46,6 @@ export default function Leaderboard({ initialSource, componentId }: { initialSou
 
   if (!source) return null
   const openBoard = (item: BoardItem) => {
-    setActiveBoard(item.id)
     void saveLeaderboardSetting({ source, boardId: item.id })
     navigations.pushSonglistDetailScreen(componentId, { id: item.id, name: item.name, source, author: '' }, 'leaderboard')
   }
@@ -70,19 +68,13 @@ export default function Leaderboard({ initialSource, componentId }: { initialSou
       ListHeaderComponent={<View style={styles.filters} onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>
         <PlatformBar sources={boardState.sources} value={source} onChange={next => {
           setBoards([])
-          setActiveBoard(null)
           setSource(next)
           void saveLeaderboardSetting({ source: next })
         }} />
-        {boards.length > 0 && <View style={styles.boardChips}><ChipBar value={activeBoard}
-          items={boards.map(item => ({ id: item.id, label: item.name }))} onChange={id => {
-            const board = boards.find(item => item.id == (id ?? activeBoard))
-            if (board) openBoard(board)
-          }} /></View>}
       </View>}
       ListEmptyComponent={<TouchableOpacity style={styles.status} disabled={status != 'error'}
         accessibilityRole={status == 'error' ? 'button' : 'text'} onPress={() => { setRetry(retry + 1) }}>
-        <Text size={font.secondary} color={theme['c-text-sub']}>{t(status == 'error' ? 'list_error' : status == 'loading' ? 'list_loading' : 'no_item')}</Text>
+        <Text size={font.secondary} color={theme[status == 'error' ? 'c-accent' : 'c-text-sub']}>{t(status == 'error' ? 'list_error' : status == 'loading' ? 'list_loading' : 'no_item')}</Text>
       </TouchableOpacity>}
       renderItem={({ item }) => <View style={styles.cell}>
         <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
@@ -101,7 +93,6 @@ export default function Leaderboard({ initialSource, componentId }: { initialSou
 const styles = StyleSheet.create({
   page: { flex: 1 },
   filters: { gap: space.small, paddingVertical: space.small },
-  boardChips: { paddingHorizontal: space.gutter },
   grid: { paddingBottom: space.gutter },
   columns: { paddingHorizontal: space.medium },
   cell: { width: '50%', height: rowHeight, paddingHorizontal: space.small / 2, paddingBottom: space.medium },

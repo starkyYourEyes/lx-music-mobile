@@ -18,13 +18,13 @@ const fitFileName = (stem: string, ending: string) => {
     if (bytes > 200) break
     result += ch
   }
-  return result + ending
+  return (result.replace(/[. ]+$/, '') || '_') + ending
 }
 
 export const buildArchiveFileName = (musicInfo: LX.Music.MusicInfoOnline, template: string, ext: string): string => {
   const stem = template.replace(/歌名|歌手/g, key => key == '歌名' ? musicInfo.name : musicInfo.singer)
     .replace(/[\\/:*?"<>|]/g, '_').trim()
-  return fitFileName(stem || '_', '.' + ext)
+  return fitFileName(stem, '.' + ext)
 }
 
 export const fallbackExtForQuality = (quality: LX.Quality): 'flac' | 'mp3' =>

@@ -121,7 +121,7 @@ export default forwardRef<SongListType, Props>(({ componentId, initialSource, in
           {item.group ? <Text numberOfLines={1} size={font.caption} color={theme['c-text-sub']}>{item.group}</Text> : null}
         </TouchableOpacity>}
         ListFooterComponent={tagError ? <TouchableOpacity accessibilityRole="button" style={styles.tag} onPress={() => { setRetry(retry + 1) }}>
-          <Text size={font.secondary} color={theme['c-text-sub']}>{t('list_error')}</Text>
+          <Text size={font.secondary} color={theme['c-accent']}>{t('list_error')}</Text>
         </TouchableOpacity> : tags ? null : <Text size={font.secondary}>{t('list_loading')}</Text>} />
     </View>}>
     <List componentId={componentId} source={source} sortId={filters.sortId} tagId={filters.tagId} header={<View style={styles.filters}>

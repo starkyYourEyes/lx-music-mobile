@@ -1,4 +1,12 @@
 {
+  "ui_refresh_qr": "Refresh QR code",
+  "ui_kg_qr_scanned": "Scanned. Confirm in Kugou Music.",
+  "ui_qr_expired": "QR code expired. Refresh to try again.",
+  "ui_kg_qr_scan": "Scan with Kugou Music on another device.",
+  "ui_help": "Show help",
+  "ui_refresh_folder": "Refresh directory",
+  "ui_play_mode": "Change playback mode",
+  "ui_select_item": "Select item",
   "detail_search": "Search this playlist",
   "detail_locate": "Locate current track",
   "detail_top": "Back to top",

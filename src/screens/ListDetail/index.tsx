@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, StyleSheet, TouchableOpacity, useWindowDimensions, View, type ViewToken } from 'react-native'
 import PageContent from '@/components/PageContent'
 import TrackArtwork from '@/components/TrackArtwork'
+import { useCoverColor } from '@/utils/useCoverColor'
 import StatusBar from '@/components/common/StatusBar'
 import MiniPlayer from '@/components/player/PlayerBar'
 import { ActionSheet, CoverVisible, IconButton, PageHeader, PlayButton, TrackRow, font, size, space } from '@/components/ui'
@@ -58,6 +59,7 @@ function Detail({ componentId, params }: Props) {
   const showTime = useSettingValue('list.isShowInterval')
   const { data, status, load, removeTrack } = useDetailData(params)
   const profile = useDetailProfile(params, data)
+  const coverColor = useCoverColor(profile.cover)
   const actions = useRef<TrackActionsRef>(null)
   const edit = useRef<ListProfileEditType>(null)
   const [searching, setSearching] = useState(false)
@@ -157,7 +159,8 @@ function Detail({ componentId, params }: Props) {
 
   return <PageContent>
     <StatusBar />
-    <View style={[styles.page, { marginTop: inset, backgroundColor: theme['c-bg'] }]}>
+    <View style={{ height: inset, backgroundColor: coverColor }} />
+    <View style={[styles.page, { backgroundColor: theme['c-bg'] }]}>
       <FlatList ref={scroll.ref} data={songs} keyExtractor={trackKey} initialNumToRender={12} windowSize={7}
         getItemLayout={(_, index) => ({ index, length: size.row, offset: scroll.headerHeight + index * size.row })}
         onViewableItemsChanged={onViewable} viewabilityConfig={viewability} onScroll={scroll.onScroll}
@@ -166,7 +169,7 @@ function Detail({ componentId, params }: Props) {
         onEndReachedThreshold={0.4} onEndReached={() => { if (status == 'more') void load() }}
         refreshing={status == 'refreshing'} onRefresh={() => { void load(true) }}
         ListHeaderComponent={<View onLayout={event => { scroll.setHeaderHeight(event.nativeEvent.layout.height) }}>
-          <Header {...profile} meta={meta} coverSize={coverSize} onMenu={showMenu} onPlay={() => { playAll() }} shuffle={mode == 'random'}
+          <Header {...profile} color={coverColor} meta={meta} coverSize={coverSize} onMenu={showMenu} onPlay={() => { playAll() }} shuffle={mode == 'random'}
             onShuffle={shuffle} onEdit={profile.userList && (() => edit.current?.show(profile.userList!))} onCollect={profile.collect} />
         </View>}
         renderItem={({ item, index }) => {
@@ -191,7 +194,7 @@ function Detail({ componentId, params }: Props) {
         ListEmptyComponent={status == 'end' ? <Text style={styles.status} size={font.secondary}>{t('no_item')}</Text> : null}
         ListFooterComponent={status == 'error' || status == 'loading' ? <TouchableOpacity disabled={status != 'error'} onPress={() => { void load() }}
           style={styles.status} accessibilityRole={status == 'error' ? 'button' : 'text'}>
-          <Text size={font.secondary}>{t(status == 'error' ? 'list_error' : 'list_loading')}</Text></TouchableOpacity> : null} />
+          <Text size={font.secondary} color={theme[status == 'error' ? 'c-accent' : 'c-text-sub']}>{t(status == 'error' ? 'list_error' : 'list_loading')}</Text></TouchableOpacity> : null} />
       <PageHeader title={profile.title} showAfter={coverSize} scrollY={scroll.scrollY}
         onTitleLongPress={scroll.sticky && listId ? scroll.scrollTop : undefined}
         left={<IconButton icon="chevron-left" accessibilityLabel={t('back')} onPress={() => { void pop(componentId) }} />}

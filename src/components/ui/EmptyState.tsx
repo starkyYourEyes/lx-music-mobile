@@ -24,5 +24,5 @@ export function EmptyState({ icon, title, action }: Props) {
 const styles = StyleSheet.create({
   container: { padding: space.large, alignItems: 'center', justifyContent: 'center', gap: space.medium },
   title: { fontWeight: font.bold, textAlign: 'center' },
-  button: { minWidth: size.touch, minHeight: size.touch, paddingHorizontal: space.gutter, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  button: { minWidth: size.touch, minHeight: size.touch, paddingHorizontal: space.gutter, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' },
 })

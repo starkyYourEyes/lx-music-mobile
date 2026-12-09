@@ -1,4 +1,12 @@
 {
+  "ui_refresh_qr": "重新整理 QR 碼",
+  "ui_kg_qr_scanned": "已掃碼，請在酷狗音樂確認授權",
+  "ui_qr_expired": "QR 碼已過期，請重新整理",
+  "ui_kg_qr_scan": "請使用另一部裝置上的酷狗音樂掃碼",
+  "ui_help": "查看說明",
+  "ui_refresh_folder": "重新整理目錄",
+  "ui_play_mode": "切換播放模式",
+  "ui_select_item": "選取項目",
   "detail_search": "搜尋歌單內歌曲",
   "detail_locate": "定位目前歌曲",
   "detail_top": "回到頂部",

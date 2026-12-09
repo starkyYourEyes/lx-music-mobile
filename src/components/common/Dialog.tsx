@@ -1,61 +1,13 @@
-import { useImperativeHandle, forwardRef, useMemo, useRef } from 'react'
-import { View, TouchableHighlight } from 'react-native'
+import { useImperativeHandle, forwardRef, useRef } from 'react'
+import { View, TouchableOpacity, StyleSheet } from 'react-native'
 
 import Modal, { type ModalType } from './Modal'
 import { Icon } from '@/components/common/Icon'
 import { useKeyboard } from '@/utils/hooks'
-import { createStyle } from '@/utils/tools'
+import { font, radius, size, space } from '@/components/ui/tokens'
+import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
-import Text from './Text'
-import { scaleSizeH } from '@/utils/pixelRatio'
-
-const HEADER_HEIGHT = 20
-const styles = createStyle({
-  centeredView: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalView: {
-    maxWidth: '90%',
-    minWidth: '60%',
-    maxHeight: '78%',
-    // backgroundColor: 'white',
-    borderRadius: 4,
-    // shadowColor: '#000',
-    // shadowOffset: {
-    //   width: 0,
-    //   height: 2,
-    // },
-    // shadowOpacity: 0.25,
-    // shadowRadius: 4,
-    elevation: 3,
-  },
-  header: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexDirection: 'row',
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-    height: HEADER_HEIGHT,
-  },
-  title: {
-    paddingLeft: 5,
-    paddingRight: 25,
-    lineHeight: HEADER_HEIGHT,
-  },
-  closeBtn: {
-    position: 'absolute',
-    right: 0,
-    borderTopRightRadius: 4,
-    flexGrow: 0,
-    flexShrink: 0,
-    height: HEADER_HEIGHT,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-})
-
+import Text from '@/components/ui/Text'
 export interface DialogProps {
   onHide?: () => void
   keyHide?: boolean
@@ -80,6 +32,7 @@ export default forwardRef<DialogType, DialogProps>(({
   height,
 }: DialogProps, ref) => {
   const theme = useTheme()
+  const t = useI18n()
   const { keyboardShown, keyboardHeight } = useKeyboard()
   const modalRef = useRef<ModalType>(null)
 
@@ -89,25 +42,28 @@ export default forwardRef<DialogType, DialogProps>(({
     },
   }))
 
-  const closeBtnComponent = useMemo(() => {
-    return closeBtn
-      ? <TouchableHighlight style={{ ...styles.closeBtn, width: scaleSizeH(HEADER_HEIGHT) }} underlayColor={theme['c-primary-dark-200-alpha-600']} onPress={() => modalRef.current?.setVisible(false)}>
-          <Icon name="close" color={theme['c-primary-dark-500-alpha-500']} size={10} />
-        </TouchableHighlight>
-      : null
-  }, [closeBtn, theme])
-
   return (
-    <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(50,50,50,.3)" ref={modalRef}>
+    <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(0,0,0,0.45)" ref={modalRef}>
       <View style={{ ...styles.centeredView, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
-        <View style={{ ...styles.modalView, height, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => bgHide}>
-          <View style={{ ...styles.header, backgroundColor: theme['c-primary-light-100-alpha-100'] }}>
-            <Text style={styles.title} size={13} color={theme['c-primary-light-1000']} numberOfLines={1}>{title}</Text>
-            {closeBtnComponent}
-          </View>
+        <View style={{ ...styles.modalView, height, backgroundColor: theme['c-surface-1'] }} onStartShouldSetResponder={() => true}>
+          {(!!title || closeBtn) && <View style={[styles.header, { backgroundColor: theme['c-surface-2'] }]}>
+            <Text style={styles.title} size={font.title} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+            {closeBtn && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={styles.closeBtn}
+              onPress={() => modalRef.current?.setVisible(false)}>
+              <Icon name="close" color={theme['c-text']} rawSize={size.iconSmall} />
+            </TouchableOpacity>}
+          </View>}
           {children}
         </View>
       </View>
     </Modal>
   )
+})
+
+const styles = StyleSheet.create({
+  centeredView: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  modalView: { maxWidth: '90%', minWidth: '60%', maxHeight: '78%', borderRadius: radius.card, overflow: 'hidden', elevation: 3 },
+  header: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1, marginHorizontal: space.gutter, fontWeight: font.bold },
+  closeBtn: { width: size.touch, height: size.touch, justifyContent: 'center', alignItems: 'center' },
 })

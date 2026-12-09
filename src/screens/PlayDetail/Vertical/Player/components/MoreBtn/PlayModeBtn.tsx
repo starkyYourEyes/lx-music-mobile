@@ -59,5 +59,5 @@ export default memo(() => {
     return playModeIcon
   }, [togglePlayMethod])
 
-  return <Btn icon={playModeIcon} onPress={toggleNextPlayMode} />
+  return <Btn accessibilityLabel={global.i18n.t('ui_play_mode')} icon={playModeIcon} onPress={toggleNextPlayMode} />
 })

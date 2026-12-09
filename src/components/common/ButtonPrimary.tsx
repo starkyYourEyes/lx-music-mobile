@@ -13,8 +13,8 @@ export default memo(({ disabled, size = 14, onPress, children, style, ...props }
   const theme = useTheme()
 
   return (
-    <Button {...props} style={[styles.button, { backgroundColor: theme['c-button-background'] }, style]} onPress={onPress} disabled={disabled}>
-      <Text size={size} style={{ fontWeight: '500', textAlign: 'center' }} color={theme['c-button-font']}>{children}</Text>
+    <Button {...props} style={[styles.button, { backgroundColor: theme['c-accent'] }, style]} onPress={onPress} disabled={disabled}>
+      <Text size={size} style={{ fontWeight: '500', textAlign: 'center' }} color={theme['c-on-accent']}>{children}</Text>
     </Button>
   )
 })
@@ -26,7 +26,7 @@ const styles = createStyle({
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
+    borderRadius: 8,
     marginRight: 8,
   },
 })

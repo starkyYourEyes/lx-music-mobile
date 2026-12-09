@@ -26,10 +26,10 @@ export default ({ listInfo, onPress, musicInfo, width }: {
   return (
     <View style={{ ...styles.listItem, width }}>
       <Button
-        style={{ ...styles.button, backgroundColor: theme['c-button-background'], borderColor: theme['c-primary-light-400-alpha-300'], opacity: isExists ? 0.4 : 1 }}
+        style={{ ...styles.button, backgroundColor: theme['c-surface-2'], borderColor: theme['c-divider'], opacity: isExists ? 0.4 : 1 }}
         onPress={handlePress}
       >
-        <Text numberOfLines={1} size={14} color={theme['c-button-font']}>{listInfo.name}</Text>
+        <Text numberOfLines={1} size={14} color={theme['c-text']}>{listInfo.name}</Text>
       </Button>
     </View>
   )

@@ -46,7 +46,7 @@ function LyricsList({ lines, fontSize, active }: { lines: Line[], fontSize: numb
   const align = useSettingValue('playDetail.style.align')
   const canSeek = useSettingValue('playDetail.isShowLyricProgressSetting')
   const [height, setHeight] = useState(0)
-  const [rowHeight, setRowHeight] = useState<number>(size.row)
+  const [rowHeight, setRowHeight] = useState<number>(size.touch)
   const [preview, setPreview] = useState<number | null>(null)
   const browsing = useRef(false)
   const resume = useRef<ReturnType<typeof setTimeout>>()
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   toggle: { minWidth: size.touch, minHeight: size.touch, borderRadius: radius.pill, paddingHorizontal: space.gutter, justifyContent: 'center', alignItems: 'center' },
   list: { flex: 1 },
   line: { justifyContent: 'center' },
-  lineText: { position: 'absolute', left: space.large, right: space.large, paddingVertical: space.small },
+  lineText: { position: 'absolute', left: space.large, right: space.large, paddingVertical: space.tiny },
   guide: { position: 'absolute', top: '50%', marginTop: -size.touch / 2, height: size.touch, left: space.small, right: space.small, flexDirection: 'row', alignItems: 'center' },
   rule: { height: StyleSheet.hairlineWidth, flex: 1 },
   seek: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.small, borderRadius: radius.pill },

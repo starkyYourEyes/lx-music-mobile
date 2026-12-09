@@ -11,7 +11,7 @@ export default ({ selectedList, isMove }: {
   const t = useI18n()
   return (
     <Text style={styles.title} size={16}>
-      {t(isMove ? 'list_multi_add_title_first_move' : 'list_multi_add_title_first_add')} <Text color={theme['c-primary-font']} size={16}>{selectedList.length}</Text> {t('list_multi_add_title_last')}
+      {t(isMove ? 'list_multi_add_title_first_move' : 'list_multi_add_title_first_add')} <Text color={theme['c-text']} size={16}>{selectedList.length}</Text> {t('list_multi_add_title_last')}
     </Text>
   )
 }

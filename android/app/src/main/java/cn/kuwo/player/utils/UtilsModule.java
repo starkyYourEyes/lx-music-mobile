@@ -6,7 +6,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.TextView;
+import android.widget.Toast;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -21,6 +26,7 @@ import androidx.core.os.LocaleListCompat;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
+import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
@@ -49,6 +55,30 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public String getName() {
     return "UtilsModule";
+  }
+
+  @ReactMethod
+  public void showThemedToast(String message, int duration, String position, String foreground, String background, double fontSize) {
+    UiThreadUtil.runOnUiThread(() -> {
+      float density = reactContext.getResources().getDisplayMetrics().density;
+      TextView label = new TextView(reactContext);
+      label.setText(message);
+      label.setTextSize((float) fontSize);
+      label.setTextColor(Color.parseColor(foreground));
+      int horizontal = Math.round(16 * density);
+      int vertical = Math.round(10 * density);
+      label.setPadding(horizontal, vertical, horizontal, vertical);
+      GradientDrawable surface = new GradientDrawable();
+      surface.setColor(Color.parseColor(background));
+      surface.setCornerRadius(8 * density);
+      label.setBackground(surface);
+      Toast toast = new Toast(reactContext);
+      toast.setView(label);
+      toast.setDuration(duration);
+      int gravity = "top".equals(position) ? Gravity.TOP : "center".equals(position) ? Gravity.CENTER : Gravity.BOTTOM;
+      toast.setGravity(gravity | Gravity.CENTER_HORIZONTAL, 0, gravity == Gravity.CENTER ? 0 : Math.round(48 * density));
+      toast.show();
+    });
   }
 
   @ReactMethod

@@ -46,7 +46,7 @@ const PathInput = forwardRef<PathInputType, {}>((props, ref) => {
       multiline
       numberOfLines={3}
       textAlignVertical='top'
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
     />
   )
 })
@@ -151,8 +151,8 @@ export default forwardRef<OpenDirModalType, { onOpenDir: (dir: string) => Promis
                   <Button style={styles.pathBtn} onPress={() => inputRef.current?.setPath(path)}>
                     <Text size={12}>{path}</Text>
                   </Button>
-                  <Button style={styles.removeBtn} onPress={() => { removeSelectStoragePath(path) }}>
-                    <Icon color={theme['c-font-label']} name="close" size={12} />
+                  <Button accessibilityLabel={global.i18n.t('delete') + ' · ' + path} style={styles.removeBtn} onPress={() => { removeSelectStoragePath(path) }}>
+                    <Icon color={theme['c-text-sub']} name="close" size={12} />
                   </Button>
                 </View>
               )
@@ -205,6 +205,8 @@ const styles = createStyle({
     flex: 1,
   },
   removeBtn: {
+    minWidth: 44,
+    minHeight: 44,
     flex: 0,
     alignItems: 'center',
     justifyContent: 'center',

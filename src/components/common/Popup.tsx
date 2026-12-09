@@ -17,19 +17,21 @@ const styles = createStyle({
     // alignItems: 'center',
   },
   modalView: {
+    borderRadius: 8,
+    overflow: 'hidden',
     elevation: 6,
     flexGrow: 0,
     flexShrink: 1,
   },
   header: {
-    flex: 0,
+    minHeight: 44,
     flexDirection: 'row',
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
   },
   title: {
     paddingLeft: 10,
-    paddingRight: 25,
+    paddingRight: 44,
     paddingTop: 10,
     paddingBottom: 10,
     // lineHeight: 20,
@@ -86,7 +88,7 @@ export default forwardRef<PopupType, PopupProps>(({
 
   const closeBtnComponent = useMemo(() => closeBtn
     ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={styles.closeBtn} onPress={() => modalRef.current?.setVisible(false)}>
-        <Icon name="close" style={{ color: theme['c-font-label'] }} size={12} />
+        <Icon name="close" style={{ color: theme['c-text-sub'] }} size={12} />
       </TouchableOpacity>
     : null, [closeBtn, t, theme])
 
@@ -173,7 +175,7 @@ export default forwardRef<PopupType, PopupProps>(({
   return (
     <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(50,50,50,.2)" ref={modalRef}>
       <View style={{ ...styles.centeredView, ...centeredViewStyle, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
-        <View style={{ ...styles.modalView, ...modalViewStyle, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
+        <View style={{ ...styles.modalView, ...modalViewStyle, backgroundColor: theme['c-surface-1'] }} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <Text size={13} style={styles.title} numberOfLines={1}>{title}</Text>
             {closeBtnComponent}

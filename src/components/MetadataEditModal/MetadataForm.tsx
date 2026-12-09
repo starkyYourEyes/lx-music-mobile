@@ -181,7 +181,7 @@ export default forwardRef<MetadataFormType, {}>((props, ref) => {
         label={global.i18n.t('metadata_edit_modal_file_name')}
         numberOfLines={2}
         scrollEnabled
-        style={{ ...styles.pathText, color: theme['c-primary-font'] }}
+        style={{ ...styles.pathText, color: theme['c-text'] }}
       />
 
       <InputItem

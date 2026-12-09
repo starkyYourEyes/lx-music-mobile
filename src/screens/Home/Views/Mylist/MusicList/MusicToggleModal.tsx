@@ -37,13 +37,13 @@ const Tabs = <T extends LX.OnlineSource>({ list, source, onChangeSource }: {
       {
         list_t.map(s => (
           <TouchableOpacity
-            style={{ ...styles.tabButton, borderBottomColor: source == s.action ? theme['c-primary-background-active'] : 'transparent' }}
+            style={{ ...styles.tabButton, borderBottomColor: source == s.action ? theme['c-accent'] : 'transparent' }}
             onPress={() => {
               onChangeSource(s.action as T)
             }}
             key={s.action}
           >
-            <Text style={styles.tabButtonText} color={source == s.action ? theme['c-primary-font-active'] : theme['c-font']}>{s.label}</Text>
+            <Text style={styles.tabButtonText} color={source == s.action ? theme['c-accent'] : theme['c-text']}>{s.label}</Text>
           </TouchableOpacity>
         ))
       }
@@ -63,9 +63,9 @@ const Empty = ({ loading, error, onReload }: { loading: boolean, error: boolean,
     <View style={styles.noitem}>
       {
         error ? (
-          <Text onPress={onReload} color={theme['c-font-label']}>{label}</Text>
+          <Text accessibilityRole="button" onPress={onReload} color={theme['c-accent']}>{label}</Text>
         ) : (
-          <Text color={theme['c-font-label']}>{label}</Text>
+          <Text color={theme['c-text-sub']}>{label}</Text>
         )
       }
     </View>
@@ -82,16 +82,16 @@ const ListItem = memo(({ info, onPlay, onOpenDetail }: {
   return (
     <View style={{ ...styles.listItem, height: ITEM_HEIGHT }} onStartShouldSetResponder={() => true}>
       {/* <View style={styles.listItemLabel}>
-        <Text style={styles.sn} size={13} color={theme['c-300']}>{info.index + 1}</Text>
+        <Text style={styles.sn} size={13} color={theme['c-text-sub']}>{info.index + 1}</Text>
       </View> */}
       <View style={styles.listItemInfo}>
-        <Text color={theme['c-font']} size={14} numberOfLines={1}>{info.name}</Text>
+        <Text color={theme['c-text']} size={14} numberOfLines={1}>{info.name}</Text>
         <View style={styles.listItemAlbum}>
-          <Text color={theme['c-font']} size={12} numberOfLines={1}>
+          <Text color={theme['c-text']} size={12} numberOfLines={1}>
             {info.singer}
             {
               info.meta.albumName ? (
-                <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
+                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
               ) : null
             }
           </Text>
@@ -99,14 +99,14 @@ const ListItem = memo(({ info, onPlay, onOpenDetail }: {
       </View>
       <View style={styles.listItemLabel}>
         {/* <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{ info.source }</Text> */}
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{info.interval}</Text>
+        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{info.interval}</Text>
       </View>
       <View style={styles.listItemBtns}>
-        <Button style={styles.listItemBtn} onPress={() => { onOpenDetail(info) }}>
-          <Icon name="share" style={{ color: theme['c-button-font'] }} size={18} />
+        <Button accessibilityLabel={global.i18n.t('music_source_detail') + ' · ' + info.name} style={styles.listItemBtn} onPress={() => { onOpenDetail(info) }}>
+          <Icon name="share" style={{ color: theme['c-text'] }} size={18} />
         </Button>
-        <Button style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
-          <Icon name="play" style={{ color: theme['c-button-font'] }} size={18} />
+        <Button accessibilityLabel={global.i18n.t('play') + ' · ' + info.name} style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
+          <Icon name="play" style={{ color: theme['c-text'] }} size={18} />
         </Button>
       </View>
     </View>
@@ -170,18 +170,18 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
       <View style={styles.detailContainerX}>
       <View style={styles.detailInfo}>
         <View style={styles.detailInfoName}>
-          <Text style={styles.detailInfoNameText} color={theme['c-font']} size={13} numberOfLines={2}>
+          <Text style={styles.detailInfoNameText} color={theme['c-text']} size={13} numberOfLines={2}>
             {info.name}
           </Text>
-          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{info.source}</Text>
-          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{info.interval}</Text>
+          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.source}</Text>
+          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.interval}</Text>
         </View>
         <View style={styles.listItemAlbum}>
-          <Text color={theme['c-font']} size={12} numberOfLines={1}>
+          <Text color={theme['c-text']} size={12} numberOfLines={1}>
             {info.singer}
             {
               info.meta.albumName ? (
-                <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
+                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
               ) : null
             }
           </Text>
@@ -193,18 +193,18 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
             <Text>→</Text>
             <View style={styles.detailInfo}>
               <View style={styles.detailInfoName}>
-                <Text style={styles.detailInfoNameText} color={theme['c-font']} size={13} numberOfLines={2}>
+                <Text style={styles.detailInfoNameText} color={theme['c-text']} size={13} numberOfLines={2}>
                   {toggleSource.name}
                 </Text>
-                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{toggleSource.source}</Text>
-                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{toggleSource.interval}</Text>
+                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.source}</Text>
+                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.interval}</Text>
               </View>
               <View style={styles.listItemAlbum}>
-                <Text color={theme['c-font']} size={12} numberOfLines={1}>
+                <Text color={theme['c-text']} size={12} numberOfLines={1}>
                   {toggleSource.singer}
                   {
                     toggleSource.meta.albumName ? (
-                      <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
+                      <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
                     ) : null
                   }
                 </Text>
@@ -218,10 +218,10 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
         onPress={() => {
           onConfirm(toggleSource!)
         }}
-        style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
+        style={{ ...styles.button, backgroundColor: theme['c-accent'] }}
         disabled={!toggleSource}
       >
-        <Text color={theme['c-button-font']}>{t('music_toggle__confirm')}</Text>
+        <Text color={theme['c-on-accent']}>{t('music_toggle__confirm')}</Text>
       </Button>
     </View>
   ) : (
@@ -229,18 +229,18 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
       <View style={styles.detailContainerY}>
         <View style={styles.detailInfo}>
           <View style={styles.detailInfoName}>
-            <Text style={styles.detailInfoNameText} color={theme['c-font']} size={14} numberOfLines={2}>
+            <Text style={styles.detailInfoNameText} color={theme['c-text']} size={14} numberOfLines={2}>
               {info.name}
             </Text>
-            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{info.source}</Text>
-            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{info.interval}</Text>
+            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.source}</Text>
+            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.interval}</Text>
           </View>
           <View style={styles.listItemAlbum}>
-            <Text color={theme['c-font']} size={12} numberOfLines={1}>
+            <Text color={theme['c-text']} size={12} numberOfLines={1}>
               {info.singer}
               {
                 info.meta.albumName ? (
-                  <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
+                  <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
                 ) : null
               }
             </Text>
@@ -252,18 +252,18 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
               <Text>↓</Text>
               <View style={styles.detailInfo}>
                 <View style={styles.detailInfoName}>
-                  <Text style={styles.detailInfoNameText} color={theme['c-font']} size={14} numberOfLines={2}>
+                  <Text style={styles.detailInfoNameText} color={theme['c-text']} size={14} numberOfLines={2}>
                     {toggleSource.name}
                   </Text>
-                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{toggleSource.source}</Text>
-                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-primary']}>{toggleSource.interval}</Text>
+                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.source}</Text>
+                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.interval}</Text>
                 </View>
                 <View style={styles.listItemAlbum}>
-                  <Text color={theme['c-font']} size={12} numberOfLines={1}>
+                  <Text color={theme['c-text']} size={12} numberOfLines={1}>
                     {toggleSource.singer}
                     {
                       toggleSource.meta.albumName ? (
-                        <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
+                        <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
                       ) : null
                     }
                   </Text>
@@ -277,10 +277,10 @@ const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicI
         onPress={() => {
           onConfirm(toggleSource!)
         }}
-        style={{ ...styles.button, backgroundColor: theme['c-button-background'] }}
+        style={{ ...styles.button, backgroundColor: theme['c-accent'] }}
         disabled={!toggleSource || toggleSource.id == info.id}
       >
-        <Text color={theme['c-button-font']}>{t('music_toggle__confirm')}</Text>
+        <Text color={theme['c-on-accent']}>{t('music_toggle__confirm')}</Text>
       </Button>
     </View>
   )
@@ -477,6 +477,10 @@ const styles = createStyle({
     paddingHorizontal: 8,
   },
   listItemBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 8,
   },
 

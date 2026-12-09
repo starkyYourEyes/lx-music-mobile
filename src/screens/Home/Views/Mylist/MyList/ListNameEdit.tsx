@@ -39,7 +39,7 @@ const NameInput = forwardRef<NameInputType, {}>((props, ref) => {
       placeholder={placeholder}
       value={text}
       onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-primary-input-background'] }}
+      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
     />
   )
 })

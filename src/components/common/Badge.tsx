@@ -34,15 +34,15 @@ export default memo(({ type = 'normal', children }: {
     switch (type) {
       case 'normal':
         // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-primary']
+        colors.textColor = theme['c-accent']
         break
       case 'secondary':
         // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-secondary']
+        colors.textColor = theme['c-text']
         break
       case 'tertiary':
         // colors.bgColor = theme.primary
-        colors.textColor = theme['c-badge-tertiary']
+        colors.textColor = theme['c-text-sub']
         break
     }
     return colors

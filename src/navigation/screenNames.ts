@@ -9,5 +9,5 @@ export const SYNC_MODE_MODAL = 'lxm.SyncModeModal'
 export const BROWSE_SCREEN = 'lxm.BrowseScreen'
 export const RECENT_PLAY_SCREEN = 'lxm.RecentPlayScreen'
 export const SETTING_SCREEN = 'lxm.SettingScreen'
-// export const TOAST_SCREEN = 'lxm.ToastScreen'
+export const ALERT_SCREEN = 'lxm.FeedbackDialog'
 

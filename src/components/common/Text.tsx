@@ -22,7 +22,7 @@ export interface TextProps extends _TextProps {
 //     const theme = useTheme()
 //     return (
 //       <Component
-//         style={StyleSheet.compose({ fontFamily: 'System', fontSize: setSpText(size), color: color ?? theme['c-font'] }, style)}
+//         style={StyleSheet.compose({ fontFamily: 'System', fontSize: setSpText(size), color: color ?? theme['c-text'] }, style)}
 //         {...props}
 //       >{children}</Component>
 //     )
@@ -34,7 +34,7 @@ export default memo(({ style, size = 15, color, children, ...props }: TextProps)
   style = StyleSheet.compose({
     fontFamily: 'System',
     fontSize: setSpText(size),
-    color: color ?? theme['c-font'],
+    color: color ?? theme['c-text'],
   }, style)
 
   return (
@@ -60,7 +60,7 @@ export const AnimatedText = ({ style, size = 15, color, children, ...props }: An
   style = StyleSheet.compose({
     fontFamily: 'System',
     fontSize: setSpText(size),
-    color: color ?? theme['c-font'],
+    color: color ?? theme['c-text'],
   }, style as TextStyle)
 
   return <Animated.Text style={style} {...props}>{children}</Animated.Text>
@@ -85,7 +85,7 @@ export interface AnimatedColorTextProps extends _AnimatedTextProps {
 export const AnimatedColorText = ({ style, size = 15, opacity: _opacity, color: _color, children, ...props }: AnimatedColorTextProps) => {
   const theme = useTheme()
 
-  const [color] = useAnimateColor(_color ?? theme['c-font'])
+  const [color] = useAnimateColor(_color ?? theme['c-text'])
   const [opacity] = useAnimateNumber(_opacity ?? 1, DEFAULT_DURATION, false)
 
   style = StyleSheet.compose({

@@ -37,13 +37,13 @@ export default memo(({ value, label, onOnlineMatch, onChanged }: PicItemProps) =
         <Text style={styles.label} size={14}>{label}</Text>
         <View style={styles.btns}>
           <TouchableOpacity onPress={handleRemoveFile}>
-            <Text size={13} color={theme['c-button-font']}>{global.i18n.t('metadata_edit_modal_form_remove_pic')}</Text>
+            <Text size={13} color={theme['c-text']}>{global.i18n.t('metadata_edit_modal_form_remove_pic')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={onOnlineMatch}>
-            <Text size={13} color={theme['c-button-font']}>{global.i18n.t('metadata_edit_modal_form_match_pic')}</Text>
+            <Text size={13} color={theme['c-text']}>{global.i18n.t('metadata_edit_modal_form_match_pic')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleShowSelectFile}>
-            <Text size={13} color={theme['c-button-font']}>{global.i18n.t('metadata_edit_modal_form_select_pic')}</Text>
+            <Text size={13} color={theme['c-text']}>{global.i18n.t('metadata_edit_modal_form_select_pic')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -51,7 +51,7 @@ export default memo(({ value, label, onOnlineMatch, onChanged }: PicItemProps) =
         <Image
           url={value}
           cache={false}
-          style={{ ...styles.pic, borderColor: theme['c-border-background'] }}
+          style={{ ...styles.pic, borderColor: theme['c-divider'] }}
         />
       </View>
       <FileSelect ref={fileSelectRef} />

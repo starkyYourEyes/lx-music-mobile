@@ -34,7 +34,7 @@ export function PageHeader({ title, scrollY, left, right, onTitleLongPress, show
 }
 
 const styles = StyleSheet.create({
-  header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1, height: size.header, paddingHorizontal: space.small, flexDirection: 'row', alignItems: 'center' },
+  header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1, height: size.header, paddingLeft: space.small, paddingRight: space.gutter, flexDirection: 'row', alignItems: 'center' },
   touch: { minHeight: size.touch, justifyContent: 'center' },
   title: { flex: 1, marginHorizontal: space.small },
   text: { fontWeight: font.bold },

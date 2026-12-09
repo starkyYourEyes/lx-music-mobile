@@ -33,7 +33,7 @@ const Empty = () => {
 
   return (
     <View style={styles.noitem}>
-      <Text color={theme['c-font-label']}>{t('no_item')}</Text>
+      <Text color={theme['c-text-sub']}>{t('no_item')}</Text>
     </View>
   )
 }
@@ -50,33 +50,33 @@ const ListItem = memo(({ info, index, onRemove, onPlay, selectedList, onPress }:
   const isSelected = selectedList.includes(info)
 
   return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-primary-background-hover'] : 'rgba(0,0,0,0)' }} onStartShouldSetResponder={() => true}>
+    <View style={{ ...styles.listItem, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-surface-2'] : 'rgba(0,0,0,0)' }} onStartShouldSetResponder={() => true}>
       {/* <View style={styles.listItemLabel}>
-        <Text style={styles.sn} size={13} color={theme['c-300']}>{info.index + 1}</Text>
+        <Text style={styles.sn} size={13} color={theme['c-text-sub']}>{info.index + 1}</Text>
       </View> */}
       <TouchableOpacity style={styles.listItemInfo} onPress={() => { onPress(info) }}>
-        <Text color={theme['c-font']} size={14} numberOfLines={1}>{info.musicInfo.name}</Text>
+        <Text color={theme['c-text']} size={14} numberOfLines={1}>{info.musicInfo.name}</Text>
         <View style={styles.listItemAlbum}>
-          <Text color={theme['c-font']} size={12} numberOfLines={1}>
+          <Text color={theme['c-text']} size={12} numberOfLines={1}>
             {info.musicInfo.singer}
             {
               info.musicInfo.meta.albumName ? (
-                <Text color={theme['c-font-label']} size={12} numberOfLines={1}> ({info.musicInfo.meta.albumName})</Text>
+                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.musicInfo.meta.albumName})</Text>
               ) : null
             }
           </Text>
         </View>
       </TouchableOpacity>
       <View style={styles.listItemLabel}>
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{ info.musicInfo.source }</Text>
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{info.musicInfo.interval}</Text>
+        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{ info.musicInfo.source }</Text>
+        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{info.musicInfo.interval}</Text>
       </View>
       <View style={styles.listItemBtns}>
-        <Button style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
-          <Icon name="play-outline" style={{ color: theme['c-button-font'] }} size={18} />
+        <Button accessibilityLabel={global.i18n.t('play') + ' · ' + info.musicInfo.name} style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
+          <Icon name="play-outline" style={{ color: theme['c-text'] }} size={18} />
         </Button>
-        <Button style={styles.listItemBtn} onPress={() => { onRemove(index) }}>
-          <Icon name="remove" style={{ color: theme['c-button-font'] }} size={18} />
+        <Button accessibilityLabel={global.i18n.t('delete') + ' · ' + info.musicInfo.name} style={styles.listItemBtn} onPress={() => { onRemove(index) }}>
+          <Icon name="remove" style={{ color: theme['c-text'] }} size={18} />
         </Button>
       </View>
     </View>
@@ -317,6 +317,10 @@ const styles = createStyle({
     paddingHorizontal: 8,
   },
   listItemBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 8,
   },
   noitem: {

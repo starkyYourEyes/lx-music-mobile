@@ -8,5 +8,5 @@ export default () => {
     navigations.pushCommentScreen(commonState.componentIds.playDetail!)
   }
 
-  return <Btn icon="comment" onPress={handleShowCommentScreen} />
+  return <Btn accessibilityLabel={global.i18n.t('ui_song_comments')} icon="comment" onPress={handleShowCommentScreen} />
 }

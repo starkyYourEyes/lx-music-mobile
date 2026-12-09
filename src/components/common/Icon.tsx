@@ -38,7 +38,7 @@ export const Icon = memo(({ size = 15, rawSize, color, style, ...props }: IconPr
   return (
     <IcoMoon
       size={rawSize ?? scaleSizeW(size)}
-      color={color ?? theme['c-font']}
+      color={color ?? theme['c-text']}
       // @ts-expect-error
       style={style}
       {...props}

@@ -63,7 +63,7 @@ export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRef
   }
   const label = status == 'loading' ? 'list_loading' : status == 'end' ? (items.length ? 'list_end' : 'no_item') : null
   const retry = <TouchableOpacity accessibilityRole="button" style={styles.footer} onPress={onLoadMore}>
-    <Text size={font.secondary} color={theme['c-text-sub']}>{t('list_error')}</Text>
+    <Text size={font.secondary} color={theme['c-accent']}>{t('list_error')}</Text>
   </TouchableOpacity>
   return <View style={styles.page} onLayout={onLayout}>
     {width > 0 && <FlatList key={layout} data={items} keyExtractor={keyFor} extraData={visible}

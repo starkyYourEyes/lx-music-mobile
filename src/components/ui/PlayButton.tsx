@@ -17,7 +17,7 @@ export function PlayButton({ accessibilityLabel, playing, tone = 'accent', size 
   const t = useI18n()
   const icon = playing ? 'pause' : 'play'
   const lightStyle = tone == 'light' ? {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme[theme.isDark ? 'c-text' : 'c-bg'],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme['c-divider'],
   } : { backgroundColor: theme['c-accent'] }
@@ -25,7 +25,7 @@ export function PlayButton({ accessibilityLabel, playing, tone = 'accent', size 
     <TouchableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? t(icon)}
       style={{ minWidth: sizes.touch, minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, ...lightStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} rawSize={size === sizes.play ? sizes.iconLarge : sizes.icon} color={tone == 'light' ? '#121212' : theme['c-on-accent']} />
+        <Icon name={icon} rawSize={size === sizes.play ? sizes.iconLarge : sizes.icon} color={tone == 'light' ? theme[theme.isDark ? 'c-bg' : 'c-text'] : theme['c-on-accent']} />
       </View>
     </TouchableOpacity>
   )

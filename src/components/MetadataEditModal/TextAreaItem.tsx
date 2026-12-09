@@ -29,10 +29,10 @@ export default memo(({ value, label, onOnlineMatch, onChanged, style, ...props }
           onChanged ? (
             <View style={styles.btns}>
               <TouchableOpacity onPress={handleRemove}>
-                <Text size={13} color={theme['c-button-font']}>{global.i18n.t('metadata_edit_modal_form_remove_lyric')}</Text>
+                <Text size={13} color={theme['c-text']}>{global.i18n.t('metadata_edit_modal_form_remove_lyric')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={onOnlineMatch}>
-                <Text size={13} color={theme['c-button-font']}>{global.i18n.t('metadata_edit_modal_form_match_lyric')}</Text>
+                <Text size={13} color={theme['c-text']}>{global.i18n.t('metadata_edit_modal_form_match_lyric')}</Text>
               </TouchableOpacity>
             </View>
           ) : null
@@ -44,7 +44,7 @@ export default memo(({ value, label, onOnlineMatch, onChanged, style, ...props }
         scrollEnabled={false}
         textAlignVertical='top'
         multiline
-        style={StyleSheet.compose({ ...styles.textarea, backgroundColor: theme['c-primary-input-background'] }, style)}
+        style={StyleSheet.compose({ ...styles.textarea, backgroundColor: theme['c-surface-2'] }, style)}
         {...props}
        />
     </View>

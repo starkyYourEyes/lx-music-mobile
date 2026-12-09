@@ -19,7 +19,7 @@ export default () => {
 
   return (
     <>
-      <Btn icon="add-music" onPress={handleShowMusicAddModal} />
+      <Btn accessibilityLabel={global.i18n.t('phase1_add_to_list')} icon="add-music" onPress={handleShowMusicAddModal} />
       <MusicAddModal ref={musicAddModalRef} />
     </>
   )

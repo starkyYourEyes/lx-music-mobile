@@ -63,21 +63,21 @@ export default memo(({
         ...styles.header,
         height: scaleSizeH(50) + statusBarHeight,
         paddingTop: statusBarHeight,
-        backgroundColor: theme['c-content-background'],
+        backgroundColor: theme['c-bg'],
       }} onStartShouldSetResponder={() => true}>
         <View style={styles.titleContent}>
-          <Text color={theme['c-primary-font']} numberOfLines={1}>{title}</Text>
-          <Text style={styles.subTitle} color={theme['c-primary-font']} size={13} numberOfLines={1}>{path}</Text>
+          <Text color={theme['c-text']} numberOfLines={1}>{title}</Text>
+          <Text style={styles.subTitle} color={theme['c-text']} size={13} numberOfLines={1}>{path}</Text>
         </View>
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.actionBtn} onPress={openStorage}>
-            <Icon name="sd-card" color={theme['c-primary-font']} size={22} />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={global.i18n.t('open_storage_select_path')} style={styles.actionBtn} onPress={openStorage}>
+            <Icon name="sd-card" color={theme['c-text']} size={22} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={handleShowNewFolderModal}>
-            <Icon name="add_folder" color={theme['c-primary-font']} size={22} />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={global.i18n.t('create_new_folder')} style={styles.actionBtn} onPress={handleShowNewFolderModal}>
+            <Icon name="add_folder" color={theme['c-text']} size={22} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionBtn} onPress={refresh}>
-            <Icon name="available_updates" color={theme['c-primary-font']} size={22} />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={global.i18n.t('ui_refresh_folder')} style={styles.actionBtn} onPress={refresh}>
+            <Icon name="available_updates" color={theme['c-text']} size={22} />
           </TouchableOpacity>
         </View>
       </View>
@@ -117,6 +117,10 @@ const styles = createStyle({
     // backgroundColor: 'rgba(0,0,0,0.2)',
   },
   actionBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingTop: 8,
     paddingBottom: 8,
     paddingLeft: 6,

@@ -55,12 +55,12 @@ export default forwardRef<ListProfileEditType, {}>((_, ref) => {
       <View style={{ gap: 12 }}>
         <Text>{selected.current?.name}</Text>
         <Text size={12}>{t('phase1_cover_url')}</Text>
-        <Input value={profile.coverUrl ?? ''} maxLength={2048} autoCapitalize="none" onChangeText={coverUrl => { setProfile({ ...profile, coverUrl: coverUrl.trim() }) }} style={{ backgroundColor: theme['c-primary-input-background'] }} />
+        <Input value={profile.coverUrl ?? ''} maxLength={2048} autoCapitalize="none" onChangeText={coverUrl => { setProfile({ ...profile, coverUrl: coverUrl.trim() }) }} style={{ backgroundColor: theme['c-surface-2'] }} />
         <Text size={12}>{t('phase1_description')}</Text>
-        <Input value={profile.description ?? ''} multiline maxLength={4000} onChangeText={description => { setProfile({ ...profile, description }) }} style={{ minHeight: 80, backgroundColor: theme['c-primary-input-background'] }} />
+        <Input value={profile.description ?? ''} multiline maxLength={4000} onChangeText={description => { setProfile({ ...profile, description }) }} style={{ minHeight: 80, backgroundColor: theme['c-surface-2'] }} />
         <View style={{ flexDirection: 'row', gap: 12 }}>
           {(['mine', 'external'] as const).map(group => (
-            <Button key={group} onPress={() => { setProfile({ ...profile, group }) }} style={{ padding: 12, backgroundColor: profile.group == group ? theme['c-primary-background'] : 'transparent' }}>
+            <Button key={group} onPress={() => { setProfile({ ...profile, group }) }} style={{ padding: 12, backgroundColor: profile.group == group ? theme['c-surface-2'] : 'transparent' }}>
               <Text>{t(group == 'mine' ? 'phase1_group_mine' : 'phase1_group_external')}</Text>
             </Button>
           ))}

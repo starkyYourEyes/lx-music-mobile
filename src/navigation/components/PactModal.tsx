@@ -1,5 +1,6 @@
+import { showAlert } from '../showAlert'
 import { useMemo, useState, useEffect } from 'react'
-import { View, ScrollView, Alert } from 'react-native'
+import { View, ScrollView } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 
 import Button from '@/components/common/Button'
@@ -26,7 +27,7 @@ const Content = () => {
   const textLinkStyle = {
     ...styles.text,
     textDecorationLine: 'underline',
-    color: theme['c-primary-font'],
+    color: theme['c-accent'],
     // fontSize: 15,
   } as const
 
@@ -81,7 +82,7 @@ const Footer = ({ componentId }: { componentId: string }) => {
     void Navigation.dismissOverlay(componentId)
     if (!_isAgreePact) {
       setTimeout(() => {
-        Alert.alert(
+        showAlert(
           '',
           Buffer.from('e69cace8bdafe4bbb6e5ae8ce585a8e5858de8b4b9e4b894e5bc80e6ba90efbc8ce5a682e69e9ce4bda0e698afe88ab1e992b1e8b4ade4b9b0e79a84efbc8ce8afb7e79bb4e68ea5e7bb99e5b7aee8af84efbc810a0a5468697320736f667477617265206973206672656520616e64206f70656e20736f757263652e', 'hex').toString(),
           [{
@@ -140,13 +141,13 @@ const Footer = ({ componentId }: { componentId: string }) => {
           isAgreePact
             ? null
             : (
-                <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleRejct}>
-                  <Text color={theme['c-button-font']}>不接受</Text>
+                <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleRejct}>
+                  <Text color={theme['c-on-accent']}>不接受</Text>
                 </Button>
               )
         }
-        <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleConfirm}>
-          <Text color={theme['c-button-font']}>{isAgreePact ? confirmBtn.text : time ? `\u63a5\u53d7\uff08${time}\uff09` : '\u63a5\u53d7'}</Text>
+        <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleConfirm}>
+          <Text color={theme['c-on-accent']}>{isAgreePact ? confirmBtn.text : time ? `\u63a5\u53d7\uff08${time}\uff09` : '\u63a5\u53d7'}</Text>
         </Button>
       </View>
     </>
@@ -214,7 +215,7 @@ const styles = createStyle({
     paddingLeft: 10,
     paddingRight: 10,
     alignItems: 'center',
-    borderRadius: 4,
+    borderRadius: 8,
     marginRight: 15,
   },
 })

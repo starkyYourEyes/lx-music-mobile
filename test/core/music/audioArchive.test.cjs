@@ -299,3 +299,11 @@ test('archive bookkeeping failures leave the selected folder available for retry
   f.options.dbFailure = false
   assert.equal(await f.archiveIfComplete(entry), 'archived')
 })
+
+test('archive names trim trailing dots and spaces after fitting the template', () => {
+  const { buildArchiveFileName } = fixture()
+  assert.equal(buildArchiveFileName({ ...song, singer: 'Boney M. .  ' }, '歌名 - 歌手', 'wav'), '月光 - Boney M.wav')
+  assert.equal(buildArchiveFileName({ ...song, name: ' .. ' }, '歌名', 'wav'), '_.wav')
+  const prefix = 'x'.repeat(195)
+  assert.equal(buildArchiveFileName({ ...song, name: prefix + '.end' }, '歌名', 'wav'), prefix + '.wav')
+})

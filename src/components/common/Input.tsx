@@ -117,16 +117,16 @@ export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, c
         autoCapitalize="none"
         onChangeText={changeText}
         autoComplete="off"
-        style={StyleSheet.compose({ ...styles.input, color: theme['c-font'], fontSize: setSpText(size) }, style)}
-        placeholderTextColor={theme['c-font-label']}
-        selectionColor={theme['c-primary-light-100-alpha-300']}
+        style={StyleSheet.compose({ ...styles.input, color: theme['c-text'], fontSize: setSpText(size) }, style)}
+        placeholderTextColor={theme['c-text-sub']}
+        selectionColor={theme['c-accent']}
         ref={inputRef} {...props} />
       {/* <View style={styles.clearBtnContent}>
       <Animated.View style={{ ...styles.clearBtnContent, transform: [{ scale: scaleClearBtn }] }}> */}
         {clearBtn
           ? <View style={styles.clearBtnContent}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_clear_input')} style={styles.clearBtn} onPress={clearText}>
-                <Icon name="remove" color={theme['c-font-label']} size={14} />
+                <Icon name="remove" color={theme['c-text-sub']} size={14} />
               </TouchableOpacity>
             </View>
           : null
