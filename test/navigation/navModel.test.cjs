@@ -57,6 +57,47 @@ test('mini player switches on a long swipe or directional fling', () => {
   assert.equal(resolveSwipeAction(-101, -1, 0), null)
 })
 
+test('mini progress stays on the bottom edge and only seeks when enabled', () => {
+  let allowSeek = true
+  const progress = { nowPlayTime: 15, maxPlayTime: 30 }
+  const seeks = []
+  const ProgressLine = load('src/components/player/PlayerBar/components/PlayInfo.tsx', {
+    react: { useRef: current => ({ current }), useState: value => [value, () => {}] },
+    'react-native': { View: 'View', StyleSheet: { create: styles => styles } },
+    '@/lang': { useI18n: () => key => key },
+    '@/store/common/hook': { useComponentIds: () => ({ home: 'home' }) },
+    '@/store/player/hook': { useProgress: () => progress },
+    '@/store/setting/hook': { useSettingValue: () => allowSeek },
+    '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
+  }).default
+  const touch = (pageX, locationX) => ({ nativeEvent: { pageX, locationX } })
+  global.app_event = { setProgress: time => seeks.push(time) }
+  for (const [allowed, duration] of [[true, 30], [false, 30], [true, 0]]) {
+    allowSeek = allowed
+    progress.maxPlayTime = duration
+    const bar = ProgressLine({})
+    const { Children } = require('react')
+    const children = Children.toArray(bar.props.children)
+    assert.equal(children.length, 1, 'the progress line is the only visible row')
+    const style = Object.assign({}, ...[bar.props.style].flat())
+    assert.equal(style.position, 'absolute')
+    assert.equal(style.bottom, 0)
+    assert.equal(style.height, 44)
+    assert.equal(Object.assign({}, ...[children[0].props.style].flat()).height, 2)
+    bar.props.onLayout({ nativeEvent: { layout: { width: 200 } } })
+    assert.equal(bar.props.onStartShouldSetResponder(), allowed && duration > 0)
+    if (allowed && duration > 0) {
+      bar.props.onResponderGrant(touch(58, 50))
+      bar.props.onResponderRelease(touch(58, 50))
+      bar.props.onResponderGrant(touch(58, 50))
+      bar.props.onResponderMove(touch(158, 150))
+      bar.props.onResponderRelease(touch(158, 150))
+    }
+  }
+  assert.deepEqual(seeks, [7.5, 22.5])
+})
+
 test('locating a song selects its library tab and preserves the request until the list mounts', async() => {
   global.lx = { jumpMyListPosition: false }
   const state = { navActiveId: 'nav_library' }
@@ -96,6 +137,7 @@ test('mini player counts the movement before PanResponder takes over a press', (
     '@/store/setting/hook': { useSettingValue: () => false },
     '@/store/player/state': {}, '@/store/common/state': {}, '@/config/constant': constants, '@/navigation': {},
     '@/lang': { useI18n: () => key => key },
+    '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next') },
     './swipe': load('src/components/player/PlayerBar/swipe.ts'),
     './components/Pic': 'Cover', './components/Title': 'Title',

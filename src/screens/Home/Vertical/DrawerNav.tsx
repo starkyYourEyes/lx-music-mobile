@@ -31,7 +31,7 @@ const entries = {
 function DrawerItem({ icon, label, status, onPress }: { icon: string, label: string, status?: string, onPress: () => void }) {
   const theme = useTheme()
   return <TouchableOpacity accessibilityRole="button" accessibilityLabel={[label, status].filter(Boolean).join(', ')} style={styles.item} onPress={onPress}>
-    <Icon name={icon} rawSize={20} color={theme['c-text-sub']} />
+    <Icon name={icon} rawSize={20} style={styles.icon} color={theme['c-text-sub']} />
     <Text numberOfLines={1} size={16} style={styles.label}>{label}</Text>
     {status ? <Text numberOfLines={1} size={12} color={theme['c-text-sub']}>{status}</Text> : null}
   </TouchableOpacity>
@@ -97,5 +97,6 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 20 },
   group: { marginHorizontal: 16, marginBottom: 4 },
   item: { height: 52, paddingHorizontal: 16, flexDirection: 'row', gap: 12, alignItems: 'center' },
+  icon: { width: 24, textAlign: 'center' },
   label: { flex: 1 },
 })

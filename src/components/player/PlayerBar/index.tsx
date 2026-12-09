@@ -9,6 +9,7 @@ import commonState from '@/store/common/state'
 import { LIST_IDS } from '@/config/constant'
 import { navigations, popTo, popToRoot } from '@/navigation'
 import { useI18n } from '@/lang'
+import { size } from '@/components/ui/tokens'
 import { playNext, playPrev } from '@/core/player/player'
 import { resolveSwipeAction } from './swipe'
 import Pic from './components/Pic'
@@ -67,8 +68,9 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
   if (autoHide && keyboardShown) return null
   return <View onLayout={event => { width.current = event.nativeEvent.layout.width }}
     style={[styles.card, !horizontal && styles.floating, { backgroundColor }]}>
-    <View {...(horizontal ? {} : swipe.panHandlers)}>
-      <Animated.View style={[styles.row, !horizontal && { transform: [{ translateX: offset }] }]}>
+    <ProgressLine key={music.id} componentId={componentId} />
+    <View pointerEvents="box-none" {...(horizontal ? {} : swipe.panHandlers)}>
+      <Animated.View pointerEvents="box-none" style={[styles.row, !horizontal && { transform: [{ translateX: offset }] }]}>
         <TouchableOpacity style={styles.track} accessibilityRole="button" accessibilityLabel={t('ui_open_player')}
           disabled={!music.id} onPress={open} onLongPress={() => { void locate() }}>
           <Pic url={music.pic} />
@@ -77,14 +79,14 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
         <Controls horizontal={horizontal} />
       </Animated.View>
     </View>
-    <ProgressLine key={music.id} componentId={componentId} />
   </View>
 }
 export default MiniPlayer
 
 const styles = StyleSheet.create({
-  card: { overflow: 'hidden' },
+  card: { overflow: 'hidden', paddingVertical: 4 },
   floating: { marginHorizontal: 8, marginVertical: 4, borderRadius: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingTop: 6, paddingHorizontal: 8 },
-  track: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
+  // Leave a full touch target for scrubbing between the track and transport buttons.
+  track: { flex: 1, minWidth: 0, height: size.touch, marginRight: size.touch, flexDirection: 'row', alignItems: 'center', gap: 8 },
 })
