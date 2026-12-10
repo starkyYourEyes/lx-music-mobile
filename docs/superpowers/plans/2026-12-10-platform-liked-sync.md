@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal：** 三个平台（网易云、QQ、酷狗）的"我喜欢"在手机端可以查看和删除；本地"我喜欢"的加入和移除会双向同步到对应平台，手机端和桌面端都生效。
+**Goal：** 网易云和 QQ 的"我喜欢"在手机端可以查看和删除（酷狗这一轮暂缓，见 spec §11）；本地"我喜欢"的加入和移除会双向同步到对应平台，手机端和桌面端都生效。
 
 **Architecture：**
 - 每个平台实现同一个 `LikedService` 接口，包含 locate、list、add、remove 四个操作。
@@ -24,7 +24,8 @@
 
 - `isRemote == true` 的列表事件**绝不**调用平台接口。
 - 这些操作**不**调用平台：`list_music_clear`、`list_music_overwrite`、`list_data_overwrite`（spec §5.2）。
-- 只有 `source` 为 `wy`、`tx`、`kg` 的歌参与同步，分别对应 netease、qq_music、kugou（spec §5.1）。
+- 这一轮只有 `source` 为 `wy`、`tx` 的歌参与同步，分别对应 netease、qq_music。`kg` 的歌不调用平台，所有酷狗界面保持现状（spec §11）。
+- 网易云移除一律用 `playlist/manipulate/tracks`（`op=del`），**不能用** `radio/like` 的 `like=false`，实测无效（spec §6）。
 - 平台没登录：跳过，不报错（spec §5.2）。
 - 平台失败不回滚本地操作，只弹报错框（spec §3）。
 - `StaleAccountError`（用户切换或退出账号）不弹框。其他错误都要弹框，包括 `accountCall` 抛出的"平台登录已失效"（spec §5.2）。
@@ -39,14 +40,14 @@
 ## Review Focus
 
 1. **很快地连点两次 ♥（加了又删）。** 平台最后不能留着这首歌，靠调度器按平台串行保证。测试在 Task 6 和 Task 9：`serializes add then remove for the same provider`。
-2. **本地"我喜欢"里很多歌从没同步过**（功能上线前加的、没登录时加的）。删掉这些歌时平台上找不到，应该静默跳过，不弹框。测试在 Task 3、4、5（`remove skips songs missing on platform`）和 Task 6（`skipped songs do not report`）。
+2. **本地"我喜欢"里很多歌从没同步过**（功能上线前加的、没登录时加的）。删掉这些歌时平台上找不到，应该静默跳过，不弹框。测试在 Task 3、4（`remove skips songs missing on platform`）和 Task 6（`skipped songs do not report`）。
 3. **登录在同步途中过期。** 要弹框；用户主动切换账号时则静默。测试在 Task 6 和 Task 9：`auth expiry reports but stale account is silent`。
 4. **在平台页删歌后，本地"我喜欢"随之删除。** 这一步本地删除不能再触发一次平台移除。测试在 Task 7（`page removal calls platform once`）和 Task 10。
-5. **平台"我喜欢"有上千首。** 分页要拉全，并且能正常结束。测试在 Task 3、4、5：`list pages until complete`（造 650 首的数据）。
+5. **平台"我喜欢"有上千首。** 分页要拉全，并且能正常结束。测试在 Task 3、4：`list pages until complete`（造 650 首的数据）。
 
 ---
 
-### Task 1：用真实账号实测（Claude 执行）
+### Task 1：用真实账号实测（Claude 执行）——已完成网易云和 QQ，酷狗暂缓（spec §6、§11）
 
 **Files：**
 - 修改：`docs/superpowers/specs/2026-12-10-platform-liked-sync-design.md` §6，把每个"需实测"换成结论。
@@ -119,9 +120,8 @@ export const createLikedReporter: (show: (title: string, message: string) => Pro
   - `likedKeys`：
     - wy 歌曲得到 `['id:<数字>']`，`id: 'wy_123'` 和 `meta.songId: '123'` 都能取到。
     - tx 歌曲得到 `mid:<meta.songId>`；如果 `meta.id` 是正整数，再加 `id:<meta.id>`。
-    - kg 歌曲：`meta.hash` 和每个 `meta._qualitys[*].hash` 都转成大写，生成 `hash:<HASH>`；`meta.songId` 是纯数字时再加 `mix:<meta.songId>`。如果 Task 1 的结论推翻了这一点，按结论改。
-    - `kw` 等其他来源返回 `[]`，`likedProvider` 返回 `null`。
-  - `sameLikedSong`：一首 kg 歌的 320k hash 等于另一首的 `meta.hash` 时，返回 `true`。
+    - `kg`、`kw` 等其他来源返回 `[]`，`likedProvider` 返回 `null`。这一轮酷狗暂缓，酷狗的平台键在 Task 5 里补。
+  - `sameLikedSong`：两首 tx 歌一首只有 mid、一首有 mid 加数字 id，只要 mid 相同就返回 `true`；wy 和 tx 的歌即使 id 字面相同也返回 `false`。
   - `formatLikedReports`：
     - 7 首失败时，正文列 5 个歌名，后面接"等 2 首"。
     - 两个平台的报告合并成一个标题和一段多行正文。
@@ -152,8 +152,8 @@ git commit -m "feat(liked): shared keys, service contract and failure reports"
 - 创建：`src/core/platform/liked/netease.ts`
 - 修改：`src/core/netease/index.ts`
   - `getUserPlaylists` 对 `specialType == 5` 并且 `creator.userId == accountKey` 的那一行，设置 `liked: true`。
-  - `likeMusic(musicInfo, like)` 保持不变。
-  - 如果 Task 1 的结论是 `like=false` 无效，就新增 `removeFromPlaylist(pid, songIds)`，调 `/weapi/playlist/manipulate/tracks`，`op=del`。
+  - `likeMusic(musicInfo, like)` 保持不变，只用来加入。
+  - 新增 `removeFromPlaylist(pid: string, songIds: string[]): Promise<void>`：调用 `/weapi/playlist/manipulate/tracks`，参数 `{ op: 'del', pid, trackIds: JSON.stringify(songIds), imme: 'true' }`；返回码 512 时把 id 列表重复一遍再请求一次（照抄上游）；最后的返回码不是 200 就抛错。
 - 测试：`test/core/platform/likedNetease.test.cjs`
 
 **Interfaces：**
@@ -163,17 +163,19 @@ git commit -m "feat(liked): shared keys, service contract and failure reports"
 export const createNeteaseLiked: (deps: {
   getUserPlaylists: () => Promise<LX.PlatformPlaylistSummary[]>
   getPlaylistDetail: (id: string, page: number, limit: number) => Promise<{ list: LX.Music.MusicInfo[], total: number }>
-  like: (song: LX.Music.MusicInfo, like: boolean) => Promise<void>
-  concurrency?: number // 默认 3
+  like: (song: LX.Music.MusicInfo) => Promise<void>                // 加入
+  removeFromPlaylist: (pid: string, songIds: string[]) => Promise<void> // 移除，一次批量
+  concurrency?: number // 加入的并发数，默认 3
 }) => LikedService
 ```
 
 - [ ] **Step 1：写测试（全部 mock deps）。**
   - `locate`：返回 `liked` 的那一项；没有 `liked` 的项时抛错。
   - `list pages until complete`：总共 650 首、每页 200，要拉 4 页，拿到 650 条，`handle` 是数字 ID。
-  - `add`：每首调用 `like(song, true)`，并发不超过 3；其中一首抛错时，只有这一首进 `failed`。
-  - `remove`：在 list 里的歌调用 `like(song, false)`，或者按 Task 1 的结论走备选。
-  - `remove skips songs missing on platform`：平台上没有的歌进 `skipped`，不调用 `like`。
+  - `add`：每首调用 `like(song)`，并发不超过 3；其中一首抛错时，只有这一首进 `failed`；平台上已有的歌进 `skipped`。
+  - `remove`：平台上有的歌合并成一次 `removeFromPlaylist(likedPid, [id...])`；这一次调用抛错时，这一批全部进 `failed`。
+  - `remove skips songs missing on platform`：平台上没有的歌进 `skipped`，不调用 `removeFromPlaylist`。
+  - `removeFromPlaylist`（用 mock 的 `requestWeapi` 测）：第一次返回 512 时，第二次请求的 `trackIds` 是重复后的数组；返回 200 时 resolve；返回 500 时 reject。
 - [ ] **Step 2：** 运行 `node --test test/core/platform/likedNetease.test.cjs`，预期 FAIL。
 - [ ] **Step 3：实现 `createNeteaseLiked`，并修改 `getUserPlaylists`。**
 - [ ] **Step 4：** 运行测试，预期 PASS。再跑 `npm run test:logic`，现有的 netease 测试不能变红。
@@ -186,7 +188,7 @@ export const createNeteaseLiked: (deps: {
 **Files：**
 - 创建：`src/core/platform/qq/likedSongs.ts`、`src/core/platform/liked/qq.ts`
 - 修改：`src/core/platform/qq/feedback.ts`
-  - 新增批量的 `addLiked(items)` 和 `removeLiked(items, tid)`，复用现有的 `sendRequest`，分别用 `AddSonglist` 和 `DelSonglist`。
+  - 新增批量的 `addLiked(items)` 和 `removeLiked(items)`，复用现有的 `sendRequest`（musicu），分别用 `AddSonglist` 和 `DelSonglist`，`dirId: 201, tid: 0`。
   - 原来的 `likeMusic` 改成调用 `addLiked`。
 - 修改：`src/core/platform/qq/userPlaylists.ts`，created 列表里 `dirid == 201` 的那一行设置 `liked: true`。
 - 测试：`test/core/platform/likedQQ.test.cjs`
@@ -206,10 +208,11 @@ export const createQQLiked: (deps: {
   getLikedSongs: () => Promise<LX.Music.MusicInfo_tx[]>
   resolveSongIds: (mids: string[]) => Promise<Map<string, QQSongRef>>
   addLiked: (items: QQSongRef[]) => Promise<void>
-  removeLiked: (items: QQSongRef[], tid: number) => Promise<void>
+  removeLiked: (items: QQSongRef[]) => Promise<void>
 }) => LikedService
 ```
-- `tid`：按 Task 1 的结论，要么固定传 0，要么用 `locate()` 得到的 `sourceListId`。
+- `tid`：固定传 0（实测可用，spec §6）。`removeLiked` 的 `tid` 参数去掉，签名改为 `removeLiked: (items: QQSongRef[]) => Promise<void>`。
+- `getLikedSongs` 的请求参数用 spec §6 里实测的那一组；行数据用现有的 `normalizeQQMusicTracks` 转成歌曲。
 - `resolveSongIds` 用哪个 QQ 接口，由实现者选（spec §9）。用 Task 1 里的测试歌验证过的接口优先。
 
 - [ ] **Step 1：写测试。**
@@ -227,7 +230,9 @@ export const createQQLiked: (deps: {
 
 ---
 
-### Task 5：手机端酷狗 LikedService
+### Task 5：手机端酷狗 LikedService（暂缓，这一轮不执行，见 spec §11）
+
+> 等用户能登录酷狗、补完酷狗实测后再执行。届时同时在 Task 2 的 `likedKeys` 里补上酷狗规则：`meta.hash` 和每个 `meta._qualitys[*].hash` 转大写后生成 `hash:<HASH>`；`meta.songId` 是纯数字时再加 `mix:<meta.songId>`。另外 `likedProvider` 对 `kg` 返回 `kugou`，以及补齐 Task 7、8、10 里的酷狗部分。
 
 **Files：**
 - 修改：`src/core/platform/kugou/api.ts`，新增三个接口，签名、加密方式和 `x-router` 照桌面端 `kugoumusicapi` 的对应模块移植：
@@ -281,7 +286,7 @@ export const createKugouLiked: (deps: {
 - 测试：`test/core/platform/likedSync.test.cjs`
 
 **Interfaces：**
-- Consumes：Task 2 到 5。
+- Consumes：Task 2、3、4。
 - Produces：
 ```ts
 // sync.ts
@@ -296,7 +301,7 @@ export const createLikedSync: (deps: {
   removed: (songs: LX.Music.MusicInfo[], remaining: LX.Music.MusicInfo[]) => Promise<void>
 }
 // index.ts
-export const likedService: (p: Provider) => LikedService // 接到真实的 netease、qq、kugou 实现
+export const likedService: (p: Provider) => LikedService // 接到真实的 netease、qq 实现；kugou 这一轮抛 "not supported"，但 likedProvider 已保证不会走到这里
 export const likedSync: ReturnType<typeof createLikedSync> // report 接 createLikedReporter(tipDialog 包装)
 export const loadLikedSongs: (p: Provider) => Promise<LX.Music.MusicInfo[]>
 ```
@@ -308,7 +313,7 @@ listEvent 规则（只在 `!isRemote` 时生效）：
 - 所有调用都用 `void`，不 await，不阻塞本地操作。
 
 - [ ] **Step 1：写测试（mock deps）。**
-  - `added` 把 wy、tx、kg、kw 混在一起的歌按平台分组，每个平台只调一次 `add`，kw 被忽略。
+  - `added` 把 wy、tx、kg、kw 混在一起的歌按平台分组，wy、tx 各调一次 `add`，kg 和 kw 被忽略。
   - 没登录的平台不调用 `service`，也不 `report`。
   - `removed` 时，`remaining` 里还有同一首（`sameLikedSong`）的歌不提交给平台。
   - `serializes add then remove for the same provider`：
@@ -343,11 +348,11 @@ listEvent 规则（只在 `!isRemote` 时生效）：
   - 多选的删除也走同一个函数。
 - 修改：`src/core/platform/liked/index.ts`，新增 `removeFromPlatformLiked`（签名见下）。
 - 修改：`src/screens/Home/Views/Recommend/quickGrid.ts` 和 `index.tsx`
-  - 未登录时不生成 `love` 卡片。
-  - 已登录时 `openQuick('love')` 打开 `{ kind: 'liked', provider, cover }`。
+  - 网易云和 QQ：未登录时不生成 `love` 卡片；已登录时 `openQuick('love')` 打开 `{ kind: 'liked', provider, cover }`。
+  - 酷狗：`love` 卡片保持现状，始终显示并打开本地"我喜欢"（spec §11）。
   - 封面取 `refreshPlatformPlaylists(provider, 'created')` 里 `liked` 那一项的 `coverUrl`；取不到就不传 cover。
   - `homeShelf.tsx` 里 `section.id == 'love'` 的分支按同样规则处理。
-- 修改：`src/screens/Home/Views/Mylist/PlatformLists.tsx`，`item.liked` 为真时打开 `{ kind: 'liked', provider, cover: item.coverUrl }`。
+- 修改：`src/screens/Home/Views/Mylist/PlatformLists.tsx`，`item.liked` 为真时打开 `{ kind: 'liked', provider, cover: item.coverUrl }`。酷狗这一轮不设置 `liked`，所以酷狗分页不受影响。
 - 测试：`test/screens/platformLiked.test.cjs`；`test/screens/homeCards.test.cjs` 和 `listDetail.test.cjs` 里受影响的断言要更新。
 
 **Interfaces：**
@@ -364,7 +369,7 @@ export const removeFromPlatformLiked: (p: Provider, songs: LX.Music.MusicInfo[])
 4. 页面用 `removeTrack` 去掉 `done` 和 `skipped` 的歌。
 
 - [ ] **Step 1：写测试。**
-  - `buildQuickGrid({ loggedIn: false, ... })` 不包含 `love`；已登录时包含。
+  - `buildQuickGrid({ platform: 'wy', loggedIn: false, ... })` 不包含 `love`，已登录时包含；`platform: 'kg'` 无论是否登录都包含 `love`，打开的是本地"我喜欢"。
   - `page removal calls platform once`：
     - mock 的 `remove` 返回 `done: [A]`、`failed: [B]`；
     - 本地 LOVE 里有 A 和 B；
@@ -385,23 +390,24 @@ export const removeFromPlatformLiked: (p: Provider, songs: LX.Music.MusicInfo[])
   - 照搬手机端 Task 2 的同名接口。
   - 报错文案要用渲染进程的 i18n，所以 `formatLikedReports` 和 `createLikedReporter` 放到 Task 9 的渲染进程里。
   - 跨进程传递的 `LikedReport` 载荷类型放在 `src/common/types/` 下。
-- 创建：`src/main/modules/platformLiked/netease.ts`、`qq.ts`、`kugou.ts`
-  - 工厂签名和手机端 Task 3、4、5 的 `createNeteaseLiked`、`createQQLiked`、`createKugouLiked` 相同。
+- 创建：`src/main/modules/platformLiked/netease.ts`、`qq.ts`
+  - 工厂签名和手机端 Task 3、4 的 `createNeteaseLiked`、`createQQLiked` 相同。
   - deps 接到桌面端现有模块：
-    - 网易云：`src/main/modules/netease.ts` 的 `neteaseApi.like`（`like` 参数传 boolean）、用户歌单和歌单详情。
+    - 网易云加入：`src/main/modules/netease.ts` 的 `neteaseApi.like`（`like: true`），以及用户歌单和歌单详情。
     - QQ：`src/main/modules/qqMusic/feedback.ts` 加 `addLiked`、`removeLiked`；新建 `qqMusic/likedSongs.ts`。
-    - 酷狗：`src/main/modules/kugouMusic/api.ts` 的 `createKugouApiClient` 增加 `cloudListSongs`、`cloudListAdd`、`cloudListDelete`。分别接 `kugoumusicapi` 的 `playlist_track_all_new`（或 Task 1 确认的 v3）、`playlist_tracks_add`、`playlist_tracks_del` 模块；如果包里没有 v3，就照上游自己实现。
+    - 网易云移除：`src/main/modules/netease/api.ts` 的 `endpointNames` 加入 `playlist_tracks`，调用参数 `{ cookie, op: 'del', pid, tracks: ids.join(',') }`。上游模块自己处理 512，检查返回 `body.body.code == 200`（实测时外层 `body` 没有 `code`）。
+    - 酷狗暂缓，不建 `kugou.ts`（spec §11）。
 - 修改：`src/common/types/list.d.ts`
   - `PlatformPlaylistSummary` 加 `liked?: boolean`；
   - `UserListProfile` 加 `liked?: boolean`。
-- 修改：三个平台的 `userPlaylists.ts`，标记 `liked`，规则同手机端 Task 3、4、5。
+- 修改：网易云和 QQ 的 `userPlaylists.ts`，标记 `liked`，规则同手机端 Task 3、4。酷狗不改。
 - 测试：`build-config/platform-liked-services.test.js`
 
 **Interfaces（Produces）：**
 - `src/main/modules/platformLiked/index.ts` 导出 `likedService(p: LX.PlatformPlaylistProvider): LikedService`。
 - 每个平台的调用都包在该平台现有的认证包装里，比如 QQ 的 `runAuthenticatedRequest`。
 
-- [ ] **Step 1：写测试。** 把手机端 Task 2 到 5 的用例改写到桌面端：平台键、分页 650 首、`skipped`、酷狗多音质 hash 匹配、QQ songType 映射。
+- [ ] **Step 1：写测试。** 把手机端 Task 2 到 4 的用例改写到桌面端：平台键、分页 650 首、`skipped`、网易云批量移除和 512 重试、QQ songType 映射。
 - [ ] **Step 2：** 运行 `node --test build-config/platform-liked-services.test.js`，预期 FAIL。
 - [ ] **Step 3：实现。**
 - [ ] **Step 4：** 测试 PASS；`npm run typecheck`、`npm run test:unit` 不新增失败。
@@ -491,7 +497,7 @@ export const removeFromPlatformLiked: (p: Provider, songs: LX.Music.MusicInfo[])
 
 - [ ] **Step 1：构建手机端。** 运行 `./gradlew assembleRelease -PreactNativeArchitectures=x86_64 :app:createBundleReleaseJsAndAssets --rerun`，然后在模拟器上 `adb install -r`。
   - 用之前确认模拟器没有被别的会话占用（检查 `ps -eo pid,args | grep "[q]emu-system"`，并询问用户）。
-- [ ] **Step 2：手机端验收（spec §8.2）。** 只用原本不在"我喜欢"里的测试歌，每个平台都验：
+- [ ] **Step 2：手机端验收（spec §8.2）。** 只用原本不在"我喜欢"里的测试歌，网易云和 QQ 都验（酷狗只确认界面没变）：
   - 加入后平台出现；
   - 本地删除后平台消失；
   - 在首页 Liked songs 删除后两边都消失；
