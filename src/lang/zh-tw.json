@@ -222,6 +222,7 @@
   "netease_login": "\u767b\u5165",
   "netease_login_tip": "\u9ede\u64ca\u767b\u5165\u7db2\u6613\u96f2",
   "netease_logged_in": "\u5df2\u9023\u63a5\u7db2\u6613\u96f2\u5e33\u865f",
+  "netease_login_status_retry": "\u767b\u5165\u72c0\u614b\u78ba\u8a8d\u5931\u6557\uff0c\u8acb\u91cd\u8a66",
   "netease_qr_loading": "\u6b63\u5728\u5efa\u7acb\u4e8c\u7dad\u78bc...",
   "netease_qr_waiting": "\u8acb\u7528\u7db2\u6613\u96f2\u97f3\u6a02\u6383\u78bc",
   "netease_login_qr": "\u6383\u78bc\u767b\u5165",

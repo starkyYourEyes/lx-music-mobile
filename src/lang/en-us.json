@@ -222,6 +222,7 @@
   "netease_login": "Login",
   "netease_login_tip": "Tap to sign in to NetEase",
   "netease_logged_in": "NetEase account connected",
+  "netease_login_status_retry": "Could not confirm your login status. Please try again.",
   "netease_qr_loading": "Creating QR code...",
   "netease_qr_waiting": "Scan in NetEase Cloud Music",
   "netease_login_qr": "QR login",

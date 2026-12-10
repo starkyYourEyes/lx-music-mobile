@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const load = require('../../helpers/load-ts-module.cjs')
 const { createAccountSession, collectPages, playlistIdentity } = load('src/core/platform/session.ts')
+const neteaseModule = require('../../helpers/netease-module.cjs')
 const deferred = () => {
   let complete
   const promise = new Promise(resolve => { complete = resolve })
@@ -193,17 +194,6 @@ test('Kugou Android and Web signatures keep sorted query/body inputs and stable 
   }
   assert.equal(calls[1].url.searchParams.get('dev'), device.KUGOU_API_DEV)
   assert.equal(JSON.parse(calls[2].options.body).userid, '7')
-})
-
-const neteaseModule = (respond, persisted = { value: null }) => load('src/core/netease/index.ts', {
-  '@/utils/request': { httpFetch: (url, options) => ({ promise: respond(url, options) }) },
-  '@/utils/musicSdk/wy/utils/crypto': { weapi: data => data, eapi: (path, data) => data },
-  '@/utils/data': { getNeteaseAccountData: async() => persisted.value, saveNeteaseAccountData: async value => { if (persisted.write) await persisted.write(value); else persisted.value = value } },
-  '@/utils': { formatPlayCount: String },
-  '@/store/setting/state': { default: { setting: {} } },
-  '@/core/platform/credentials': { getDeviceProfile: async() => ({ KUGOU_API_GUID: 'fixture-device' }) },
-  '@/core/platform/crypto': hashes,
-  './helpers': require('../../../src/core/netease/helpers.js'),
 })
 
 test('Netease cancelling while QR check is pending prevents service-side credential persistence', async() => {

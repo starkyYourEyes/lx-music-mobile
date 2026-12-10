@@ -1,3 +1,4 @@
+import { log } from '@/utils/log'
 import { httpFetch } from '@/utils/request'
 import { eapi, weapi } from '@/utils/musicSdk/wy/utils/crypto'
 import { getNeteaseAccountData, saveNeteaseAccountData } from '@/utils/data'
@@ -135,7 +136,7 @@ export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null,
   await task
 }
 
-const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
+const fetchWeapi = async(url: string, data: AnyObject, cookie: string) => {
   const request = httpFetch(`https://music.163.com${url}`, {
     method: 'post',
     headers: {
@@ -149,7 +150,11 @@ const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, coo
       ...data,
     }),
   })
-  const { body, headers } = await request.promise
+  return request.promise
+}
+
+const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
+  const { body, headers } = await fetchWeapi(url, data, cookie)
   return {
     ...(body as T),
     cookie: getResponseCookie(body, headers as AnyObject | undefined),
@@ -201,12 +206,37 @@ const assertOk = (body: AnyObject, message: string) => {
   if (body?.code != null && Number(body.code) != successCode) throw new Error(getResponseMessage(body, message))
 }
 
+export class TransientLoginStatusError extends Error {
+  readonly kind = 'transient'
+}
+
+const transientLoginError = (status?: number, body: AnyObject | null = null) => {
+  const code = body?.code
+  const safeCode = typeof code == 'number' ? code : code === undefined ? 'unknown' : 'invalid'
+  log.warn(`Netease login status: status=${status ?? 'unknown'} code=${safeCode} bodyIsObject=${body != null}`)
+  return new TransientLoginStatusError(global.i18n.t('netease_login_status_retry'))
+}
+
+const savedStatus = ({ cookie, status }: LX.Netease.NeteaseAccountData): LX.Netease.AccountStatus =>
+  cookie && status?.isLoggedIn && status.profile ? status : { isLoggedIn: false, profile: null }
+
+export const getSavedAccountStatus = async() => savedStatus(await getAccountData())
+
 export const refreshLoginStatus = async(cookie: string, expected = accountGeneration): Promise<LX.Netease.AccountStatus> => {
   if (!cookie) return { isLoggedIn: false, profile: null }
 
-  const body = await requestWeapi<AnyObject>('/weapi/w/nuser/account/get', {}, cookie)
-  const profile = normalizeProfile(body.profile ?? body.data?.profile)
-  const nextCookie = mergeNeteaseCookies(cookie, body.cookie)
+  const response = await fetchWeapi('/weapi/w/nuser/account/get', {}, cookie).catch(() => { throw transientLoginError() })
+  const { statusCode, headers } = response
+  const object = asOptionalObject(response.body)
+  const prototype: unknown = object && Object.getPrototypeOf(object)
+  const body = prototype == null || prototype === Object.prototype ? object : null
+  if (!body || statusCode < 200 || statusCode >= 300 || (body.code !== undefined && body.code !== successCode)) {
+    throw transientLoginError(statusCode, body)
+  }
+  const rawProfile = body.profile ?? body.data?.profile
+  const profile = normalizeProfile(rawProfile)
+  if (rawProfile != null && !profile) throw transientLoginError(statusCode, body)
+  const nextCookie = mergeNeteaseCookies(cookie, getResponseCookie(body, headers as AnyObject | undefined))
   const status = {
     isLoggedIn: !!profile,
     profile,
@@ -223,15 +253,12 @@ export const getAccountStatus = async(): Promise<LX.Netease.AccountStatus> => {
   const expected = accountGeneration
   const account = await getAccountData()
   if (expected != accountGeneration) throw new Error('账号已改变')
-  if (!account.cookie) return { isLoggedIn: false, profile: null }
-
-  if (account.status.isLoggedIn && account.status.profile && Date.now() - account.updatedAt < 5 * 60 * 1000) {
-    return account.status
-  }
+  const saved = savedStatus(account)
+  if (!account.cookie || (saved.isLoggedIn && Date.now() - account.updatedAt < 5 * 60 * 1000)) return saved
 
   return refreshLoginStatus(account.cookie, expected).catch(error => {
     if (expected != accountGeneration) throw error
-    return account.status
+    return saved
   })
 }
 
@@ -269,7 +296,10 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
   }
 
   const cookie = normalizeCookie(body.cookie)
+  if (!cookie) throw transientLoginError(undefined, body)
   const status = await refreshLoginStatus(cookie, expected)
+  if (expected != accountGeneration) throw new Error('登录已取消')
+  if (status.isLoggedIn) cancelLoginQr()
   return {
     code,
     message,
