@@ -89,3 +89,33 @@ test('source choices retain repository suffixes and dispatch the selected option
   sheet.onSelect('one')
   assert.equal(selected, 'one')
 })
+
+test('主音源值在受限宽度内优先显示两行名称，选择菜单仍区分仓库', () => {
+  const Renderer = require('react-shallow-renderer')
+  const React = require('react')
+  const directory = 'src/screens/Home/Views/Setting/settings/Source/'
+  const source = { id: 'user_api_a', name: 'Huibq_lxmusic_source', remote: { repository: 'pdone/lx-music-source' } }
+  const sources = load(directory + 'useSources.ts', {
+    '@/store/userApi': { useUserApiList: () => [source] }, '@/utils/musicSdk/api-source-info': [],
+    '@/core/userApiSync/repos': require('../../../src/core/userApiSync/repos'),
+  })
+  const PrimarySource = load(directory + 'PrimarySource.tsx', {
+    '@/components/ui/SettingRow': { SettingRow: 'SettingRow' }, '@/store/setting/hook': { useSettingValue: () => source.id },
+    '@/store/userApi': { useStatus: () => ({ status: true }) }, '@/core/apiSource': {}, '@/lang': { useI18n: () => key => key },
+    './useSources': sources,
+  }).default
+  const renderer = new Renderer()
+  renderer.render(React.createElement(PrimarySource))
+  const primary = renderer.getRenderOutput().props.children[1]
+  let sheet
+  const row = render(primary.props, options => { sheet = options })
+  const [copy, value] = row.props.children
+  assert.equal(value.props.numberOfLines, 2)
+  assert.equal(value.props.ellipsizeMode, 'tail')
+  assert.equal(value.props.children, 'Huibq_lxmusic_source · pdone')
+  assert.equal(copy.props.style.flex, 1)
+  assert.equal(value.props.style.maxWidth, '40%')
+  row.props.onPress()
+  assert.equal(sheet.items[0].ellipsizeMode, 'middle')
+  renderer.unmount()
+})

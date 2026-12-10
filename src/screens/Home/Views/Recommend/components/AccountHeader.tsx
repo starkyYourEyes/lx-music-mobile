@@ -28,8 +28,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: space.medium,
-    gap: space.small,
+    paddingLeft: space.medium,
     minHeight: size.header,
     zIndex: 1,
   },

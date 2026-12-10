@@ -19,7 +19,7 @@ export default function HotSearch({ source, onSearch }: { source: Source, onSear
   if (!words.length) return null
   return <View>
     <SectionHeader title={t('search_hot_search')} />
-    <View style={{ paddingLeft: space.gutter, marginBottom: space.small }}>
+    <View style={{ marginBottom: space.small }}>
       <ChipBar value={null} items={words.map(word => ({ id: word, label: word }))} onChange={word => { if (word) onSearch(word) }} />
     </View>
   </View>

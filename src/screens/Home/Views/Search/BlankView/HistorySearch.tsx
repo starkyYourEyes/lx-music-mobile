@@ -37,5 +37,5 @@ export default function HistorySearch({ onSearch }: { onSearch: (word: string) =
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
   title: { flex: 1 },
-  words: { paddingLeft: space.gutter, marginBottom: space.small },
+  words: { marginBottom: space.small },
 })

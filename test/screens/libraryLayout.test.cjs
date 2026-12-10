@@ -76,7 +76,7 @@ test('大字号横屏网格保留两行标题、一行副标题和最小封面',
 function loadLibraryList() {
   return load(directory + 'MyList/List.tsx', {
     'react-native': { ...native, useWindowDimensions: () => ({ width: 914, height: 411, fontScale: 1 }) },
-    '@/components/common/Icon': {}, '@/components/ui': { ...tokens, EmptyState: 'Empty' }, '@/components/ui/Cover': {}, '@/components/ui/Text': 'Text',
+    '@/components/common/Icon': {}, '@/components/ui': { ...tokens, EmptyState: 'Empty', IconButton: 'IconButton' }, '@/components/ui/Cover': {}, '@/components/ui/Text': 'Text',
     '@/store/common/hook': { useFontSize: () => 1 }, '@/store/theme/hook': theme, '@/lang': lang,
     '@/utils/data': {}, '@/config/constant': {}, '../libraryLayout': layoutModule(),
   }).default
@@ -110,6 +110,74 @@ test('横屏首行接续置顶条目，有标题的歌单另起一行', () => {
   const rows = renderer.getRenderOutput().props.children.props.data
   assert.deepEqual(rows.map(row => row.heading ? 'heading' : row.entries.map(entry => entry.id)),
     [['love', 'recent', 'a'], ['b'], 'heading', ['c']])
+  renderer.unmount()
+})
+
+const flatStyle = style => Object.assign({}, ...[style].flat(Infinity))
+
+test('平台歌单登录按钮外沿与页面左边距对齐', () => {
+  const platform = { providers: [{ id: 'netease' }], getPlatformStatus: () => ({ loggedIn: false }), getAccountRevision: () => 0 }
+  const { PlatformLogin } = load('src/screens/Home/Views/Recommend/components/PlatformHub.tsx', {
+    'react-native': native, '@/components/common/Text': 'Text', '@/components/common/Image': 'Image',
+    '@/lang': lang, '@/store/theme/hook': theme, '@/core/platform': platform, '@/core/platform/catalog': {},
+    '@/core/platform/session': {}, '@/core/list': {}, '@/core/listProfile': {}, '@/store/privateFm/action': {},
+    '@/screens/ListDetail/playback': {}, './LoginQrModal': 'Modal', './AccountHeader': {},
+    '@/components/ui/tokens': tokens, '@/utils/tools': { createStyle: style => style }, '@/utils/pixelRatio': { scaleSizeW: dp => dp },
+  })
+  const PlatformLists = load(directory + 'PlatformLists.tsx', {
+    'react-native': native, '@/components/ui': { ...tokens, ChipBar: 'ChipBar' }, '@/components/ui/Text': 'Text',
+    '@/lang': lang, '@/core/platform': platform, '@/core/platform/catalog': {}, '@/core/platform/session': {},
+    '../../Vertical/DrawerAccount': { platformNames: { netease: 'home_netease' } }, '@/navigation': {}, '@/store/common/state': {},
+    '../Recommend/components/PlatformHub': { PlatformLogin }, './LibraryHeader': {}, './MyList/List': 'LibraryList',
+    './librarySort': {}, '@/utils/tools': {},
+  }).default
+  const renderer = new Renderer()
+  renderer.render(React.createElement(PlatformLists))
+  renderer.render(renderer.getRenderOutput())
+  function buttonLeft(node, left = 0) {
+    if (!React.isValidElement(node)) return undefined
+    if (typeof node.type === 'function') {
+      renderer.render(node)
+      return buttonLeft(renderer.getRenderOutput(), left)
+    }
+    const style = flatStyle(node.props.style)
+    left += style.marginLeft ?? style.marginHorizontal ?? style.margin ?? 0
+    if (node.props.accessibilityRole === 'button') return left
+    left += style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0
+    for (const child of React.Children.toArray(node.props.children)) {
+      const offset = buttonLeft(child, left)
+      if (offset !== undefined) return offset
+    }
+  }
+  assert.equal(buttonLeft(renderer.getRenderOutput().props.header), tokens.space.gutter)
+  renderer.unmount()
+})
+
+test('网格标题紧贴封面且更多按钮位于标题区，列表标题仍居中', () => {
+  const renderer = new Renderer()
+  const List = loadLibraryList()
+  const entry = { id: 'mine', name: 'Mix', onMore() {} }
+  for (const grid of [false, true]) {
+    renderer.render(React.createElement(List, { sections: [{ id: 'lists', entries: [entry] }], grid, scrollKey: 'all' }))
+    const page = renderer.getRenderOutput().props
+    page.onLayout({ nativeEvent: { layout: { width: 360, height: 640 } } })
+    const list = renderer.getRenderOutput().props.children.props
+    const row = list.renderItem({ item: list.data[0], index: 0 })
+    const [main, more] = row.props.children[0].props.children
+    const [artwork, labels] = main.props.children
+    const layout = flatStyle(main.props.style)
+    const labelStyle = flatStyle(labels.props.style)
+    assert.equal(labelStyle.justifyContent ?? 'flex-start', grid ? 'flex-start' : 'center')
+    if (grid) {
+      assert.equal(layout.gap, tokens.space.small)
+      const labelTop = layout.paddingTop + artwork.props.side + layout.gap
+      const button = flatStyle(more.props.style)
+      const height = list.data[0].length
+      const buttonTop = button.top ?? height - button.bottom - tokens.size.touch
+      assert.ok(buttonTop >= labelTop && buttonTop + tokens.size.touch <= height)
+      assert.ok(labelStyle.paddingRight >= tokens.size.touch)
+    }
+  }
   renderer.unmount()
 })
 
@@ -152,7 +220,7 @@ test('横向标签随文字伸展并以屏幕两侧边距限制长词', () => {
   assert.equal(list.getItemLayout, undefined)
 })
 
-test('筛选标签在横屏边栏换行，竖屏保持横向单行', () => {
+function loadLibraryControls() {
   const { ChipBar } = load('src/components/ui/ChipBar.tsx', {
     'react-native': native, './tokens': tokens, './Text': 'Text', '@/store/theme/hook': theme,
   })
@@ -161,6 +229,27 @@ test('筛选标签在横屏边栏换行，竖屏保持横向单行', () => {
     '@/components/common/Icon': { Icon: 'Icon' }, '@/lang': lang, '../../Vertical/DrawerAccount': {}, '@/core/common': {},
     '@/store/theme/hook': theme, '@/store/common/hook': {},
   })
+  return LibraryControls
+}
+
+test('音乐库筛选栏在滚动内容内保留两侧页边距', () => {
+  const LibraryControls = loadLibraryControls()
+  const controls = LibraryControls({ landscape: false, filter: null, sort: 'custom', grid: true })
+  const bar = controls.props.children[0]
+  const list = bar.type(bar.props)
+  const parent = flatStyle(controls.props.style)
+  const viewport = flatStyle(list.props.style)
+  const content = flatStyle(list.props.contentContainerStyle)
+  for (const side of ['Left', 'Right']) {
+    const outer = (parent['padding' + side] ?? parent.paddingHorizontal ?? 0) +
+      (viewport['margin' + side] ?? viewport.marginHorizontal ?? 0)
+    assert.equal(outer, 0, side + ' viewport')
+    assert.equal(content['padding' + side] ?? content.paddingHorizontal, tokens.space.gutter)
+  }
+})
+
+test('筛选标签在横屏边栏换行，竖屏保持横向单行', () => {
+  const LibraryControls = loadLibraryControls()
   const chips = landscape => {
     const controls = LibraryControls({ landscape, filter: null, sort: 'custom', grid: true })
     const bar = controls.props.children[0]

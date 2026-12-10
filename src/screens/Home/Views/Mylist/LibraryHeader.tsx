@@ -53,10 +53,10 @@ export function LibraryControls({ filter, onFilter, sort, grid, landscape }: {
       onSelect: id => { updateSetting({ 'list.librarySort': id as keyof typeof sortLabels }) },
     })
   }
-  return <View style={styles.controls}>
+  return <View style={[styles.controls, landscape && styles.inset]}>
     <ChipBar wrap={landscape} items={Object.entries(filterLabels).map(([id, label]) => ({ id, label: t(label) }))} value={filter}
       onChange={id => { onFilter(id as LibraryFilter) }} />
-    <View style={styles.toolbar}>
+    <View style={[styles.toolbar, !landscape && styles.inset]}>
       <Pressable style={styles.sort} accessibilityRole="button" accessibilityLabel={t('library_sort') + ' · ' + t(sortLabels[sort])} onPress={showSort}>
         <Icon name="list-order" rawSize={size.iconSmall} color={theme['c-text-sub']} />
         <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{t(sortLabels[sort])}</Text>
@@ -96,7 +96,8 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: size.touch },
   avatar: { minWidth: size.touch, minHeight: size.touch, alignItems: 'center', justifyContent: 'center' },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  controls: { paddingHorizontal: space.gutter, paddingTop: space.tiny },
+  controls: { paddingTop: space.tiny },
+  inset: { paddingHorizontal: space.gutter },
   sort: { flexShrink: 1, minHeight: size.touch, flexDirection: 'row', gap: space.small, alignItems: 'center' },
   view: { minWidth: size.touch, minHeight: size.touch, justifyContent: 'center', alignItems: 'center' },
   heading: { height: size.touch, paddingHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center' },

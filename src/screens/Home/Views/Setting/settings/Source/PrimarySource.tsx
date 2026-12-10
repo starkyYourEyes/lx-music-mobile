@@ -40,6 +40,6 @@ export default memo(() => {
       onChange: id => { setChosenGroup(id as SourceGroupKey) },
     }} />
     <SettingRow title={t('source_sync_primary')} description={details.join('\n')} disabled={!items.length}
-      control={{ type: 'select', value: selected, allowReselect: true, options: items.map(toSourceMenuItem), onChange: setApiSource }} />
+      control={{ type: 'select', value: selected, detailLines: 2, allowReselect: true, options: items.map(toSourceMenuItem), onChange: setApiSource }} />
   </>
 })

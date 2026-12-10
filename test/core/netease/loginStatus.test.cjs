@@ -14,6 +14,14 @@ const empty = { isLoggedIn: false, profile: null }
 const account = { cookie: 'MUSIC_U=private', status, updatedAt: 1 }
 global.i18n = { t: key => zh[key] }
 
+test('简繁中文语言文件用汉字保存登录重试提示', () => {
+  const { readFileSync } = require('node:fs')
+  for (const [locale, expected] of [['zh-cn', '登录状态确认失败，请重试'], ['zh-tw', '登入狀態確認失敗，請重試']]) {
+    const json = readFileSync(require.resolve(`../../../src/lang/${locale}.json`), 'utf8')
+    assert.equal(json.match(/"netease_login_status_retry"\s*:\s*"([^"]*)"/)?.[1], expected, locale)
+  }
+})
+
 for (const [name, statusCode, body, code, isObject] of [
   ['风控 code', 200, { code: -462, profile: status.profile }, '-462', true],
   ['字符串响应', 200, 'private', 'unknown', false],

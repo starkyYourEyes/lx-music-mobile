@@ -172,12 +172,12 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
           setHighlight(item.id)
         }}>
         <Artwork item={item} side={side} visible={visible.has(item.id)} />
-        <View style={[styles.labels, grid && { alignSelf: 'stretch', paddingRight: more ? size.touch : 0 }]}>
+        <View style={[styles.labels, grid && { justifyContent: 'flex-start', alignSelf: 'stretch', paddingRight: more ? size.touch : 0 }]}>
           <Text numberOfLines={grid ? 2 : 1} size={font.title} color={theme['c-text']}>{item.name}</Text>
           {subtitle ? <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{subtitle}</Text> : null}
         </View>
       </Pressable>
-      {grid && more ? <View style={styles.gridMore}>{more}</View> : more}
+      {grid && more ? <View style={[styles.gridMore, { top: space.tiny + side + space.small }]}>{more}</View> : more}
     </View>
   }
 
@@ -207,8 +207,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', paddingHorizontal: space.gutter, gap: space.medium },
   cell: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, borderRadius: radius.card },
   main: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: space.medium },
-  gridMain: { flexDirection: 'column', paddingTop: space.tiny, alignItems: 'flex-start', gap: space.tiny },
-  gridMore: { position: 'absolute', right: 0, bottom: space.small },
+  gridMain: { flexDirection: 'column', paddingTop: space.tiny, alignItems: 'flex-start', gap: space.small },
+  gridMore: { position: 'absolute', right: 0 },
   labels: { flex: 1, minWidth: 0, justifyContent: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
 })

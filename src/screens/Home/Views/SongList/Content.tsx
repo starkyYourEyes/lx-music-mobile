@@ -129,14 +129,12 @@ export default forwardRef<SongListType, Props>(({ componentId, initialSource, in
         change({ source: next, tagId: '', tagName: '', sortId: String(songlistState.sortList[next]?.[0]?.id ?? '') })
       }} />
       <View style={styles.categories}>
-        <View style={styles.grow}><ChipBar value={filters.tagId} onChange={chooseTag}
+        <View style={styles.grow}><ChipBar endPadding={space.small} value={filters.tagId} onChange={chooseTag}
           items={Array.from(shortcuts, id => ({ id, label: categories.get(id)?.label ?? (filters.tagName || id) }))} /></View>
         <IconButton icon="menu" accessibilityLabel={t('ui_all_categories')} onPress={() => { drawer.current?.openDrawer() }} />
       </View>
-      <View style={styles.sorts}>
-        <ChipBar value={filters.sortId} items={(songlistState.sortList[source] ?? []).map(sort => ({ id: String(sort.id), label: t(`songlist_${sort.tid}`) }))}
-          onChange={id => { if (id != null) change({ sortId: id }) }} />
-      </View>
+      <ChipBar value={filters.sortId} items={(songlistState.sortList[source] ?? []).map(sort => ({ id: String(sort.id), label: t(`songlist_${sort.tid}`) }))}
+        onChange={id => { if (id != null) change({ sortId: id }) }} />
     </View>} />
     <OpenList ref={input} onOpenId={(id, source) => { navigations.pushSonglistDetailScreen(componentId, { id, source, author: '', name: '' }) }} />
   </DrawerLayoutFixed>
@@ -148,6 +146,5 @@ const styles = StyleSheet.create({
   drawer: { flex: 1, paddingVertical: space.medium },
   heading: { paddingHorizontal: space.gutter, marginBottom: space.small, fontWeight: font.bold },
   tag: { height: size.action, justifyContent: 'center', paddingHorizontal: space.gutter },
-  categories: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.gutter, paddingRight: space.small },
-  sorts: { paddingHorizontal: space.gutter },
+  categories: { flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
 })

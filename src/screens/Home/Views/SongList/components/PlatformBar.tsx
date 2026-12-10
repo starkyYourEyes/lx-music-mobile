@@ -23,8 +23,8 @@ export default function PlatformBar({ sources, value, onChange }: Props) {
       onSelect: select,
     })
   }
-  return <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: space.gutter, paddingRight: space.small }}>
-    <View style={{ flex: 1 }}><ChipBar items={items} value={value} onChange={select} /></View>
+  return <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: space.small }}>
+    <View style={{ flex: 1 }}><ChipBar endPadding={space.small} items={items} value={value} onChange={select} /></View>
     <IconButton icon="slider" accessibilityLabel={t('ui_choose_platform')} onPress={showPlatforms} />
   </View>
 }

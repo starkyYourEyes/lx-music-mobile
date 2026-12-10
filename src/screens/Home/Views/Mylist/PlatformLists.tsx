@@ -1,5 +1,4 @@
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
-import { View } from 'react-native'
 import { ChipBar, font, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
@@ -77,7 +76,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
   }
   const header = <>
     {controls}{selector}
-    {!loggedIn && <PlatformLogin provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) }) }} />}
+    {!loggedIn && <PlatformLogin buttonInset={space.gutter} provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) }) }} />}
     {[created.error, collected.error].filter(Boolean).map((error, i) => <Text key={i} size={font.secondary}>{error}</Text>)}
   </>
   return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} landscape={landscape} scrollKey={'platform:' + provider} />
@@ -91,10 +90,8 @@ export default function PlatformLists(props: Props) {
   useEffect(() => {
     void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) })
   }, [provider])
-  const selector = <View style={{ paddingHorizontal: space.gutter }}>
-    <ChipBar items={providers.map(({ id }) => ({ id, label: t(platformNames[id]) }))} value={provider}
-      onChange={id => { if (id) setProvider(id as Provider) }} />
-  </View>
+  const selector = <ChipBar items={providers.map(({ id }) => ({ id, label: t(platformNames[id]) }))} value={provider}
+    onChange={id => { if (id) setProvider(id as Provider) }} />
   return <AccountLists key={JSON.stringify([provider, status.loggedIn, status.profile?.id])} {...props}
     provider={provider} selector={selector} loggedIn={status.loggedIn} />
 }

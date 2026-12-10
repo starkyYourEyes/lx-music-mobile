@@ -19,7 +19,8 @@ interface Props<T extends string> {
   title: string
   description?: string
   control: { type: 'switch', value: boolean, onChange: (value: boolean) => void, help?: ReactNode }
-  | ({ type: 'segmented' | 'select' } & Choice<T>)
+  | ({ type: 'segmented' } & Choice<T>)
+  | ({ type: 'select', detailLines?: 1 | 2 } & Choice<T>)
   | { type: 'custom', content: ReactNode }
   | { type: 'link', onPress: () => void, detail?: string }
 }
@@ -62,6 +63,7 @@ export function SettingRow<T extends string = string>({ title, description, cont
   }
   const selection = control.type === 'select' ? control.options.find(option => option.id === control.value) : undefined
   const detail = control.type === 'link' ? control.detail : selection?.label
+  const detailLines = control.type === 'select' ? control.detailLines ?? 1 : 1
   const onPress = () => {
     if (control.type === 'link') {
       control.onPress()
@@ -79,7 +81,7 @@ export function SettingRow<T extends string = string>({ title, description, cont
   return <TouchableOpacity style={[style, styles.inline]} accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} accessibilityLabel={[title, detail].filter(Boolean).join(' · ')}
     accessibilityHint={description} onPress={onPress}>
     {label}
-    {detail ? <Text numberOfLines={1} ellipsizeMode={selection?.ellipsizeMode} size={font.secondary} color={theme['c-text-sub']} style={styles.detail}>{detail}</Text> : null}
+    {detail ? <Text numberOfLines={detailLines} ellipsizeMode={detailLines > 1 ? 'tail' : selection?.ellipsizeMode} size={font.secondary} color={theme['c-text-sub']} style={styles.detail}>{detail}</Text> : null}
     <Icon name="chevron-right" rawSize={size.iconSmall} color={theme['c-text-sub']} />
   </TouchableOpacity>
 }

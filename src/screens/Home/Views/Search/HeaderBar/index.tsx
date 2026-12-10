@@ -51,9 +51,9 @@ export default forwardRef<InputType, Props>(({ filters, sources, onFiltersChange
 })
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: space.gutter, paddingVertical: space.small, gap: space.small },
-  field: { flexDirection: 'row', alignItems: 'center', minHeight: size.action, borderRadius: radius.card, paddingLeft: space.gutter },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: space.small },
+  header: { paddingVertical: space.small, gap: space.small },
+  field: { flexDirection: 'row', alignItems: 'center', minHeight: size.action, borderRadius: radius.card, marginHorizontal: space.gutter, paddingLeft: space.gutter },
+  filters: { flexDirection: 'row', alignItems: 'center', paddingRight: space.gutter },
   types: { flex: 1, minWidth: 0 },
   platform: { maxWidth: '40%', minHeight: size.touch, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.medium, flexDirection: 'row', gap: space.tiny, alignItems: 'center' },
   platformName: { flexShrink: 1 },
