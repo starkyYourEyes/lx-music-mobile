@@ -130,8 +130,8 @@
 ## 6. QQ 音乐的“推荐歌曲与歌单”拆成两栏（用户确认）
 
 - 原来的一栏同时放歌曲和歌单，拆成两栏，两栏相邻放在原分区的位置，“推荐歌单”在上，“推荐歌曲”在下：
-  - 推荐歌单：zh-cn 推荐歌单 / zh-tw 推荐歌單 / en Recommended playlists。
-  - 推荐歌曲：zh-cn 推荐歌曲 / zh-tw 推荐歌曲 / en Recommended songs。
+  - 推荐歌单：zh-cn 推荐歌单 / zh-tw 推薦歌單 / en Recommended playlists。
+  - 推荐歌曲：zh-cn 推荐歌曲 / zh-tw 推薦歌曲 / en Recommended songs。
 - 两栏共用一次接口请求（模块 `home`），刷新任意一栏都会刷新两栏。
 - 某一栏没有内容时不显示这一栏。
 - 两栏各自有“查看全部”；歌曲栏有“播放全部”和喜欢/不喜欢反馈，与原来一致。
