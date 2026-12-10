@@ -26,11 +26,16 @@ const COOKIE_ATTRIBUTE_NAMES = new Set([
   'secure',
 ])
 
+/**
+ * @param {unknown} value
+ * @param {Map<string, string>} [target]
+ */
 const collectCookiePairs = (value, target = new Map()) => {
   const values = Array.isArray(value) ? value : [value]
   for (const rawValue of values) {
     if (!rawValue) continue
-    for (const part of String(rawValue).split(';')) {
+    // RN joins Set-Cookie headers with commas. The comma in an Expires date stays in its attribute.
+    for (const part of String(rawValue).split(/;|,\s*(?=[^;,=\s]+=)/)) {
       const index = part.indexOf('=')
       if (index < 1) continue
       const name = part.slice(0, index).trim()
@@ -46,6 +51,8 @@ const mergeNeteaseCookies = (oldCookie, nextCookie) => {
   collectCookiePairs(nextCookie, cookies)
   return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
 }
+
+const normalizeNeteaseCookie = value => mergeNeteaseCookies('', value)
 
 const shouldContinueLoginQrPolling = code => code == 801 || code == 802
 
@@ -360,6 +367,7 @@ const createNeteaseEapiHeader = rawOptions => {
   }
   const cookie = options.cookie
   if (cookie && typeof cookie == 'object') {
+    if (cookie.__csrf) header.__csrf = cookie.__csrf
     if (cookie.MUSIC_U) header.MUSIC_U = cookie.MUSIC_U
     if (cookie.MUSIC_A) header.MUSIC_A = cookie.MUSIC_A
   }
@@ -634,7 +642,9 @@ module.exports = {
   PRIVATE_FM_CARD_ID,
   PRIVATE_RADAR_PLAYLIST_ID,
   RECOMMEND_HOME_SECTION_IDS,
+  collectCookiePairs,
   mergeNeteaseCookies,
+  normalizeNeteaseCookie,
   shouldContinueLoginQrPolling,
   getDailySongCategoryTagKey,
   parseDailySongCategoryTagKey,

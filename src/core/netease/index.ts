@@ -15,10 +15,12 @@ import {
   createNeteaseEapiCookie,
   createNeteaseEapiHeader,
   DAILY_RECOMMEND_CARD_ID,
+  collectCookiePairs,
   collectDailySongSeedCards,
   getDailySongCategoryPlaylistId,
   getDailySongCategoryTagKey,
   normalizeHomepagePlaylistResource,
+  normalizeNeteaseCookie,
   normalizeNeteaseSong,
   mergeNeteasePlaylists,
   mergeNeteaseCookies,
@@ -74,14 +76,18 @@ const normalizeCookie = (cookie: unknown): string => {
   return String(cookie)
 }
 
+const decodeCookieComponent = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
 const cookieToObject = (cookie: string): AnyObject => {
   const data: AnyObject = {}
-  for (const item of cookie.split(';')) {
-    const index = item.indexOf('=')
-    if (index < 0) continue
-    const key = decodeURIComponent(item.slice(0, index).trim())
-    if (!key) continue
-    data[key] = decodeURIComponent(item.slice(index + 1).trim())
+  for (const [name, value] of collectCookiePairs(cookie)) {
+    data[decodeCookieComponent(name)] = decodeCookieComponent(value)
   }
   return data
 }
@@ -118,7 +124,8 @@ const createEmptyAccount = (): LX.Netease.NeteaseAccountData => ({
 
 export const getAccountData = async() => {
   await accountWriteTail
-  return await getNeteaseAccountData() ?? createEmptyAccount()
+  const account = await getNeteaseAccountData()
+  return account ? { ...account, cookie: normalizeNeteaseCookie(account.cookie) } : createEmptyAccount()
 }
 
 export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null, expected = accountGeneration) => {
@@ -139,6 +146,7 @@ export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null,
 const fetchWeapi = async(url: string, data: AnyObject, cookie: string) => {
   const request = httpFetch(`https://music.163.com${url}`, {
     method: 'post',
+    credentials: 'omit',
     headers: {
       Cookie: cookie,
       Referer: 'https://music.163.com/',
@@ -164,6 +172,7 @@ const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, coo
 const requestApi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
   const request = httpFetch(`https://music.163.com${url}`, {
     method: 'post',
+    credentials: 'omit',
     headers: {
       Cookie: cookie,
       Referer: 'https://music.163.com/',
@@ -189,6 +198,7 @@ const requestEapi = async<T = AnyObject>(url: string, createData: (header: AnyOb
   const data = createData(header)
   const request = httpFetch(`https://interface.music.163.com/eapi/${apiPath.slice(5)}`, {
     method: 'post',
+    credentials: 'omit',
     headers: {
       Cookie: createNeteaseEapiCookie(header),
       'User-Agent': NETEASE_PC_EAPI_USER_AGENT,
@@ -295,7 +305,7 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
     }
   }
 
-  const cookie = normalizeCookie(body.cookie)
+  const cookie = normalizeNeteaseCookie(body.cookie)
   if (!cookie) throw transientLoginError(undefined, body)
   const status = await refreshLoginStatus(cookie, expected)
   if (expected != accountGeneration) throw new Error('登录已取消')
@@ -316,8 +326,9 @@ export const logout = async() => {
   accountWriteTail = clear.catch(() => {})
   await clear
   const account = await previous
-  if (account?.cookie) {
-    await requestWeapi('/weapi/logout', {}, account.cookie).catch(() => null)
+  const cookie = normalizeNeteaseCookie(account?.cookie)
+  if (cookie) {
+    await requestWeapi('/weapi/logout', {}, cookie).catch(() => null)
   }
 }
 

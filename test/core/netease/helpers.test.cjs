@@ -30,6 +30,7 @@ const {
   applyPlaylistSummary,
   buildRecommendSpecialCards,
   mergeNeteaseCookies,
+  normalizeNeteaseCookie,
   shouldContinueLoginQrPolling,
   PRIVATE_RADAR_PLAYLIST_ID,
   PRIVATE_FM_CARD_ID,
@@ -417,6 +418,21 @@ test('cookie merge preserves login tokens and applies partial response updates',
     ),
     'MUSIC_U=login-token; __csrf=new-token; NMTID=device-token',
   )
+})
+
+test('RN 拼接的 Set-Cookie 保留登录凭据并过滤属性和 Expires 日期', () => {
+  const joined = 'MUSIC_R_T=111; Max-Age=2147483647; Expires=Sun, 28 Dec 2094 13:20:45 GMT; Path=/eapi/feedback; HTTPOnly, MUSIC_U=00SECRET; Max-Age=15552000; Expires=Mon, 08 Jun 2027 10:06:38 GMT; Path=/; HTTPOnly, __csrf=abc; Path=/; HTTPOnly'
+  assert.equal(mergeNeteaseCookies('', joined), 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc')
+})
+
+test('RN 拼接在 Path 属性后的 MUSIC_U 也能合并', () => {
+  const joined = 'NMTID=n1; Max-Age=315360000; Path=/, MUSIC_U=00SECRET; Max-Age=15552000; Path=/'
+  assert.equal(mergeNeteaseCookies('', joined), 'NMTID=n1; MUSIC_U=00SECRET')
+})
+
+test('规范化恢复旧格式污染的 cookie 名', () => {
+  const legacy = 'MUSIC_R_T=111; HTTPOnly, MUSIC_U=00SECRET; HTTPOnly, __csrf=abc'
+  assert.equal(normalizeNeteaseCookie(legacy), 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc')
 })
 
 test('login QR polling continues only for waiting and scanned states', () => {
