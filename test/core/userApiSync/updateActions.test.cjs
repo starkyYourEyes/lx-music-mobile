@@ -76,12 +76,9 @@ function fixture(options = {}) {
     '@/core/music/playbackSession': { playbackCoordinator: { invalidate() {} } }, '@/store/setting/state': settings,
     '@/core/music/sourceSettings': sourceSettings, '@/core/music/sourceRegistry': { getAvailableSourceIds: (list = state.list) => new Set(['gdstudio', ...list.map(i => i.id)]) },
     './common': common, './apiSource': { setApiSource: id => selected.push(id) },
-    '@/core/userApiSync/githubClient': { createGitHubClient: () => client, buildGitHubReplacement }, '@/core/userApiSync/helpers': helpers,
+    '@/core/userApiSync/githubClient': { createGitHubClient: () => client, buildGitHubReplacement },
   })
-  const sync = load('src/core/userApiSync.ts', {
-    '@/core/userApi': api, '@/plugins/sync/client': { getClient: () => ({ isReady: true, moduleReadys: { userApi: true }, remoteQueueUserApi: { user_api_pull: options.pull } }) },
-  })
-  return { state, settings, disk, writes, requests, selected, api, sync, data, common }
+  return { state, settings, disk, writes, requests, selected, api, data }
 }
 
 test('prepare does not write until commit', async() => {
@@ -155,37 +152,12 @@ test('remapSourceSettingIds ignores unrelated keys', () => {
   assert.deepEqual(setting, { ...initialSetting, 'player.playQuality': oldId })
 })
 
-test('sync overwrite removing the primary falls back like manual removal', async() => {
-  const manual = fixture()
-  await manual.api.removeUserApi([oldId, removedId])
-  const data = { source: 'desktop', updatedAt: 1, apis: [] }
-  let refreshing
-  const started = new Promise(resolve => { refreshing = resolve })
-  let finish
-  const closing = new Promise(resolve => { finish = resolve })
-  const f = fixture({ pull: async mode => { assert.equal(mode, 'overwrite'); return data }, invalidate: () => { refreshing(); return closing } })
-  const pull = f.sync.pullUserApiFromServer('overwrite')
-  await started
-  try {
-    assert.deepEqual(f.state.list, manual.state.list)
-    assert.deepEqual(f.settings.setting, manual.settings.setting)
-    assert.deepEqual(f.disk.get(settingKey), manual.settings.setting)
-  } finally {
-    finish()
-    await pull
-  }
-  assert.deepEqual(f.selected, manual.selected)
-})
-
-test('a denied pull reports the translated reason without writing', async() => {
-  const f = fixture({ pull: async() => { throw new Error('remote: user_api_pull_not_allowed') } })
-  const previous = global.i18n
-  const translations = require('../../../src/lang/zh-cn.json')
-  global.i18n = { t: key => translations[key] }
-  try {
-    await assert.rejects(f.sync.pullUserApiFromServer('overwrite'), { message: '对端未允许拉取自定义源' })
-    assert.deepEqual(f.writes, [])
-  } finally { global.i18n = previous }
+test('removing the primary source clears its selection', async() => {
+  const f = fixture()
+  await f.api.removeUserApi([oldId, removedId])
+  assert.deepEqual(f.state.list, [{ id: 'user_api_local' }])
+  assert.equal(f.settings.setting['common.apiSource'], '')
+  assert.deepEqual(f.selected, [''])
 })
 
 test('a temporarily suspended script write cannot publish a missing generation', async() => {
@@ -203,40 +175,26 @@ test('a temporarily suspended script write cannot publish a missing generation',
   assert.deepEqual(f.settings.setting, initialSetting)
 })
 
-test('sync publishes the new list before cleaning up old script generations', async() => {
+test('GitHub updates publish the catalog and invalidate rewritten and removed scripts before cleanup completes', async() => {
+  const invalidated = []
   let startCleanup, finishCleanup
   const started = new Promise(resolve => { startCleanup = resolve })
   const blocked = new Promise(resolve => { finishCleanup = resolve })
-  const f = fixture({ generationKeys: true, remove: () => { startCleanup(); return blocked } })
-  const overwrite = f.api.setUserApiSyncData({ source: 'desktop', updatedAt: 1, apis: [] })
+  const f = fixture({
+    items: [downloads[0]],
+    generationKeys: true,
+    invalidate: ids => invalidated.push(ids),
+    remove: () => { startCleanup(); return blocked },
+  })
+  const update = await f.api.prepareGitHubUserApiUpdate(ikun)
+  const committed = update.commit()
   await started
   try {
-    assert.deepEqual(f.state.list, [{ id: 'user_api_local' }])
-    assert.equal(f.settings.setting['common.apiSource'], '')
+    assert.deepEqual(f.state.list.map(api => api.id), ['user_api_local', oldId])
+    assert.equal(f.state.list[1].remote.version, downloads[0].remote.version)
+    assert.deepEqual(invalidated, [[oldId, removedId]])
   } finally {
     finishCleanup()
-    await overwrite
-  }
-})
-
-test('catalog overwrite invalidates capabilities for rewritten and removed scripts at publication', async() => {
-  const invalidated = []
-  let release
-  let cleanup
-  const started = new Promise(resolve => { cleanup = resolve })
-  const pending = new Promise(resolve => { release = resolve })
-  const f = fixture({ generationKeys: true, invalidate: ids => invalidated.push(ids),
-    remove: () => { cleanup(); return pending },
-  })
-  const overwrite = f.api.setUserApiSyncData({ source: 'desktop', updatedAt: 2, apis: [{
-    id: oldId, version: '', name: 'new', author: '', description: '', homepage: '',
-    scriptEncoding: 'plain', script: '/* new platform support */',
-  }] })
-  await started
-  try {
-    assert.deepEqual(invalidated.map(ids => [...ids].sort()), [[oldId, removedId].sort()])
-  } finally {
-    release()
-    await overwrite
+    await committed
   }
 })

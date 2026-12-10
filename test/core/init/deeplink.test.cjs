@@ -32,10 +32,24 @@ test('both schemes dispatch supported routes and preserve encoded query data; un
   assert.equal(errors.length, 3)
 })
 
+const modules = load('src/plugins/sync/client/modules/index.ts', { './list': {}, './listProfile': {}, './dislike': {}, './party': {} })
+const handler = load('src/plugins/sync/client/sync/handler.ts', { '../modules': modules }).default
+
 test('profile sync is negotiated only when the peer supports both list and profile versions', async() => {
-  const handler = load('src/plugins/sync/client/sync/handler.ts', { '../modules': { featureVersion: { list: 1, dislike: 1, party: 1, userApi: 2, listProfile: 1 } } }).default
   for (const peer of [{ list: 1 }, { list: 1, listProfile: 2 }, { list: 2, listProfile: 1 }]) {
     assert.equal((await handler.getEnabledFeatures({}, 'desktop-app', peer)).listProfile, undefined)
   }
   assert.deepEqual((await handler.getEnabledFeatures({}, 'desktop-app', { list: 1, listProfile: 1 })).listProfile, {})
+})
+
+test('legacy servers and desktops can advertise custom sources alongside supported features', async() => {
+  const peer = { list: 1, listProfile: 1, dislike: 1, party: 1, userApi: 2 }
+  for (const type of ['server', 'desktop-app']) {
+    assert.deepEqual(await handler.getEnabledFeatures({}, type, peer), {
+      list: { skipSnapshot: false },
+      listProfile: {},
+      dislike: { skipSnapshot: false },
+      party: {},
+    })
+  }
 })

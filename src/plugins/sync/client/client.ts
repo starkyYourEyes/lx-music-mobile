@@ -199,7 +199,6 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
   client.remoteQueueList = message2read.createQueueRemote('list')
   client.remoteQueueDislike = message2read.createQueueRemote('dislike')
   client.remoteQueueParty = message2read.createQueueRemote('party')
-  client.remoteQueueUserApi = message2read.createQueueRemote('userApi')
   client.remoteQueueListProfile = message2read.createQueueRemote('listProfile')
 
   client.addEventListener('message', ({ data }) => {
@@ -238,7 +237,6 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
       list: false,
       dislike: false,
       party: false,
-      userApi: false,
       listProfile: false,
     }
     disconnected = false

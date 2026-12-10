@@ -2,37 +2,6 @@ const DESKTOP_REMOTE_SOURCE = 'desktop'
 const { canonicalizeRemote } = require('./remote')
 const MAX_USER_API_SCRIPT_LENGTH = 10 * 1024 * 1024
 
-const sanitizeIdPart = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '_')
-
-const getManagedRemoteId = api => api.remoteSource == DESKTOP_REMOTE_SOURCE
-  ? api.remoteId ?? api.id
-  : null
-
-const createManagedApiId = (remoteId, usedIds) => {
-  const baseId = `user_api_sync_${sanitizeIdPart(remoteId)}`
-  if (!usedIds.has(baseId)) return baseId
-  let index = 1
-  while (usedIds.has(`${baseId}_${index}`)) index++
-  return `${baseId}_${index}`
-}
-
-const normalizeSyncApiInfo = (api, existingApi, usedIds = new Set()) => {
-  const id = existingApi?.id ?? createManagedApiId(api.id, usedIds)
-  usedIds.add(id)
-  return {
-    id,
-    name: api.name ?? '',
-    description: api.description ?? '',
-    author: api.author ?? '',
-    homepage: api.homepage ?? '',
-    version: api.version ?? '',
-    allowShowUpdateAlert: api.allowShowUpdateAlert ?? true,
-    remoteId: api.id,
-    remoteSource: DESKTOP_REMOTE_SOURCE,
-    ...(api.remote == null && existingApi?.remote == null ? {} : { remote: canonicalizeRemote(api.remote ?? existingApi?.remote) }),
-  }
-}
-
 const normalizeApiInfoForSync = (api, script) => ({
   id: api.remoteId ?? api.id,
   name: api.name ?? '',
@@ -69,92 +38,7 @@ const validateUserApiSyncData = data => {
   }
 }
 
-const buildUserApiOverwrite = (existingApis, data) => {
-  validateUserApiSyncData(data)
-
-  const existingApisByRemoteId = new Map()
-  const existingApisById = new Map()
-  const usedIds = new Set()
-  const usedExistingIds = new Set()
-  const scriptsToSave = []
-  const incomingIds = new Set(data.apis.map(api => api.id))
-  const preservedApis = existingApis.filter(api => {
-    return api.remoteSource != DESKTOP_REMOTE_SOURCE && !incomingIds.has(api.id)
-  })
-
-  for (const api of existingApis) {
-    const remoteId = getManagedRemoteId(api)
-    if (remoteId) existingApisByRemoteId.set(remoteId, api)
-    existingApisById.set(api.id, api)
-  }
-  for (const api of preservedApis) usedIds.add(api.id)
-
-  const managedApis = data.apis.map(api => {
-    const matchedApi = existingApisByRemoteId.get(api.id) ?? existingApisById.get(api.id)
-    const existingApi = matchedApi && !usedIds.has(matchedApi.id) ? matchedApi : undefined
-    const nextInfo = normalizeSyncApiInfo(api, existingApi, usedIds)
-    usedExistingIds.add(nextInfo.id)
-    scriptsToSave.push([nextInfo.id, api.script])
-    return nextInfo
-  })
-  const nextApis = [...preservedApis, ...managedApis]
-
-  const removedScriptIds = []
-  for (const api of existingApis) {
-    if (api.remoteSource == DESKTOP_REMOTE_SOURCE && !usedExistingIds.has(api.id)) removedScriptIds.push(api.id)
-  }
-
-  return {
-    nextApis,
-    removedScriptIds,
-    scriptsToSave,
-  }
-}
-
-const buildUserApiSyncData = async(apis, getScript, updatedAt = Date.now()) => {
-  const syncApis = []
-  for (const api of apis) {
-    if (!api?.id) continue
-    syncApis.push(normalizeApiInfoForSync(api, await getScript(api.id)))
-  }
-  return {
-    source: DESKTOP_REMOTE_SOURCE,
-    updatedAt,
-    apis: syncApis,
-  }
-}
-
-const getUserApiSyncComparableData = data => {
-  validateUserApiSyncData(data)
-  return {
-    source: DESKTOP_REMOTE_SOURCE,
-    apis: data.apis.map(api => ({
-      id: api.id,
-      name: api.name ?? '',
-      description: api.description ?? '',
-      author: api.author ?? '',
-      homepage: api.homepage ?? '',
-      version: api.version ?? '',
-      allowShowUpdateAlert: api.allowShowUpdateAlert,
-      ...(api.remote == null ? {} : { remote: canonicalizeRemote(api.remote) }),
-      scriptEncoding: api.scriptEncoding,
-      script: api.script,
-    })),
-  }
-}
-
-const resolveSyncedApiSource = (activeApiId, nextApis, fallbackApiId) => {
-  if (!/^user_api/.test(activeApiId)) return activeApiId
-  return nextApis.some(api => api.id == activeApiId) ? activeApiId : fallbackApiId
-}
-
 module.exports = {
-  DESKTOP_REMOTE_SOURCE,
-  buildUserApiSyncData,
-  buildUserApiOverwrite,
-  getUserApiSyncComparableData,
   normalizeApiInfoForSync,
-  normalizeSyncApiInfo,
-  resolveSyncedApiSource,
   validateUserApiSyncData,
 }

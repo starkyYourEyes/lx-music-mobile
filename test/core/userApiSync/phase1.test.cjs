@@ -1,27 +1,15 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
-const { buildUserApiOverwrite, buildUserApiSyncData, getUserApiSyncComparableData } = require('../../../src/core/userApiSync/helpers')
 const { createUserApiRepository } = require('../../../src/core/userApiSync/repository')
 const { buildGitHubReplacement, verifyScriptBlob, createGitHubClient } = require('../../../src/core/userApiSync/githubClient')
 const { downloadGitHubUserApiScripts } = require('../../../src/core/userApiSync/github')
 const remote = { provider: 'github', repository: 'Macrohard0001/lx-ikun-music-sources', version: 'v260911', group: 'A', path: 'v260911/A/one.js', blobSha: 'a'.repeat(40), commitSha: 'b'.repeat(40) }
-const api = { id: 'remote', name: 'Source', description: '', author: '', homepage: '', version: '1', allowShowUpdateAlert: true, scriptEncoding: 'plain', script: '/*\n * @name Test\n */\n', remote }
-const payload = { source: 'desktop', updatedAt: 1, apis: [api] }
-
-test('GitHub metadata survives pull, serialized restart, push and legacy omission', async() => {
-  const imported = buildUserApiOverwrite([], payload)
-  const saved = JSON.parse(JSON.stringify(imported.nextApis))
-  const result = await buildUserApiSyncData(saved, async() => api.script)
-  assert.deepEqual(result.apis[0].remote, remote)
-  assert.deepEqual(getUserApiSyncComparableData(result), getUserApiSyncComparableData(payload))
-  assert.deepEqual(buildUserApiOverwrite(saved, { ...payload, apis: [{ ...api, remote: undefined }] }).nextApis[0].remote, remote)
-  assert.throws(() => buildUserApiOverwrite(saved, { ...payload, apis: [{ ...api, remote: { ...remote, group: 'wrong' } }] }), /remote/)
-})
+const script = '/*\n * @name Test\n */\n'
 
 test('GitHub replacement preserves local sources, uses desktop IDs and rejects all-invalid batches', () => {
   const existing = [{ id: 'local' }]
-  const items = [{ remote, script: api.script }, { remote: { ...remote, path: 'v260911/A/invalid.js' }, script: 'invalid' }]
+  const items = [{ remote, script }, { remote: { ...remote, path: 'v260911/A/invalid.js' }, script: 'invalid' }]
   const result = buildGitHubReplacement(existing, items, remote.repository)
   assert.equal(result.nextApis[0].id, 'local')
   assert.equal(result.nextApis[1].id, 'user_api_github_' + createHash('sha256').update(remote.repository + '\none.js').digest('hex').slice(0, 16))
@@ -29,13 +17,13 @@ test('GitHub replacement preserves local sources, uses desktop IDs and rejects a
   assert.equal(buildGitHubReplacement(result.nextApis, [items[0]], remote.repository).nextApis[1].id, result.nextApis[1].id)
   assert.throws(() => buildGitHubReplacement(existing, [items[1]], remote.repository), /No valid/)
   assert.deepEqual(existing, [{ id: 'local' }])
-  assert.throws(() => buildGitHubReplacement(existing, [items[0], { remote: { ...items[1].remote, commitSha: 'c'.repeat(40) }, script: api.script }], remote.repository), /Mixed/)
+  assert.throws(() => buildGitHubReplacement(existing, [items[0], { remote: { ...items[1].remote, commitSha: 'c'.repeat(40) }, script }], remote.repository), /Mixed/)
 })
 
 test('rejects unregistered repositories before download or replacement', async() => {
   const other = { ...remote, repository: 'unknown/repo' }
   const existing = [{ id: 'selected', remote }]
-  assert.throws(() => buildGitHubReplacement(existing, [{ remote: other, script: api.script }], other.repository), { code: 'GITHUB_INVALID_RESPONSE' })
+  assert.throws(() => buildGitHubReplacement(existing, [{ remote: other, script }], other.repository), { code: 'GITHUB_INVALID_RESPONSE' })
   const snapshot = { repository: other.repository, commitSha: other.commitSha, version: other.version, files: [
     { path: other.path, group: other.group, blobSha: other.blobSha, size: 0 },
   ] }
@@ -46,7 +34,6 @@ test('rejects unregistered repositories before download or replacement', async()
 })
 
 test('downloads verify the exact Git blob and incomplete batches reject', async() => {
-  const script = api.script
   const size = Buffer.byteLength(script)
   const blobSha = createHash('sha1').update(`blob ${size}\0${script}`).digest('hex')
   const file = { path: remote.path, group: 'A', size, blobSha }
@@ -60,7 +47,7 @@ test('downloads verify the exact Git blob and incomplete batches reject', async(
 })
 
 test('verified binary .js files are skipped without rejecting valid scripts in the same snapshot', async() => {
-  const contents = [Buffer.from(api.script), Buffer.from([80, 75, 3, 4, 0, 255, 128])]
+  const contents = [Buffer.from(script), Buffer.from([80, 75, 3, 4, 0, 255, 128])]
   const files = contents.map((bytes, index) => ({ path: `v260911/A/${index}.js`, group: 'A', size: bytes.length, blobSha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') }))
   const client = createGitHubClient(async url => {
     const index = url.endsWith('0.js') ? 0 : 1
@@ -69,7 +56,7 @@ test('verified binary .js files are skipped without rejecting valid scripts in t
   const items = await client.downloadSnapshot({ repository: remote.repository, commitSha: remote.commitSha, version: remote.version, files })
   const result = buildGitHubReplacement([], items, remote.repository)
   assert.equal(result.nextApis.length, 1)
-  assert.equal(result.scriptsToSave[0][1], api.script)
+  assert.equal(result.scriptsToSave[0][1], script)
   assert.match(result.skipped[0], /not a UTF-8/)
 })
 

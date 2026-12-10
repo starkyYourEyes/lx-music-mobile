@@ -86,8 +86,8 @@ test('full restore validates before writes and cannot grant account authority or
   assert.throws(() => backup.prepareFullRestore({ ...value, playList: [{ ...value.playList[0], list: [{ id: 'bad' }] }] }, {}), /Invalid song/)
 })
 
-test('full backup restore retains source provenance for the next desktop synchronization', () => {
-  const api = { id: 'user_api_sync_A', name: 'A', description: '', author: '', homepage: '', version: '1', script: '/* source */', remoteId: 'user_api_A', remoteSource: 'desktop', allowShowUpdateAlert: false }
+test('full backup restore retains source provenance from older catalogs', () => {
+  const api = { id: 'user_api_legacy_A', name: 'A', description: '', author: '', homepage: '', version: '1', script: '/* source */', remoteId: 'user_api_A', remoteSource: 'desktop', allowShowUpdateAlert: false }
   const value = { type: 'allData_v2', setting: {}, playList: [], mobile: { version: 1, userApis: [api], recentPlay: [], listeningTime: stats.createDefaultListeningTimeStats() } }
   const rows = backup.prepareFullRestore(value, {})
   const restored = rows.find(([key]) => key == '@user_api_catalog_v1')[1].apis[0]

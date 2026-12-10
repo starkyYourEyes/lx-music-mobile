@@ -3,7 +3,6 @@ const assert = require('node:assert/strict')
 const { createHash } = require('node:crypto')
 const { buildGitHubReplacement, createGitHubClient } = require('../../../src/core/userApiSync/githubClient')
 const { createGitHubUserApiIds } = require('../../../src/core/userApiSync/repos')
-const { buildUserApiSyncData, validateUserApiSyncData } = require('../../../src/core/userApiSync/helpers')
 const buildZip = require('../../helpers/build-zip.cjs')
 
 const ikun = 'Macrohard0001/lx-ikun-music-sources'
@@ -81,15 +80,13 @@ test('rejects distinct paths that produce the same GitHub ID', () => {
   assert.throws(() => buildGitHubReplacement([], downloads, ikun), /Invalid or duplicate GitHub source/)
 })
 
-test('keeps sync IDs unique after resolving a local ID collision', async() => {
+test('keeps remote IDs unique after resolving a local ID collision', () => {
   const download = item(pdone, 'main', 'grp', 'latest.js')
   const [base] = createGitHubUserApiIds(pdone, 'main', [download.remote.path])
   const existing = [{ id: base }, { id: 'synced', remoteId: base + '_1', remoteSource: 'desktop' }]
   const { nextApis } = buildGitHubReplacement(existing, [download], pdone)
   assert.equal(nextApis[2].id, base + '_1')
-  const data = await buildUserApiSyncData(nextApis, async() => script)
-  validateUserApiSyncData(data)
-  assert.deepEqual(data.apis.map(api => api.id), [base, base + '_1', base + '_1_1'])
+  assert.equal(nextApis[2].remoteId, base + '_1_1')
   assert.deepEqual(buildGitHubReplacement(nextApis, [download], pdone).nextApis, nextApis)
 })
 

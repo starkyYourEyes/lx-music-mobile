@@ -1,5 +1,5 @@
 import { action, state } from '@/store/userApi'
-import { addUserApi, getUserApiSyncData as getUserApiSyncDataFromStore, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiCatalogKey, userApiRepository } from '@/utils/data'
+import { addUserApi, removeUserApi as removeUserApiFromStore, setUserApiAllowShowUpdateAlert as setUserApiAllowShowUpdateAlertFromStore, userApiCatalogKey, userApiRepository } from '@/utils/data'
 import { invalidateSourceRuntimes, loadPrimarySource } from '@/core/sourceRuntime'
 import { log as writeLog } from '@/utils/log'
 import settingState from '@/store/setting/state'
@@ -7,7 +7,6 @@ import { normalizeSourceSettings, remapSourceSettingIds } from '@/core/music/sou
 import { getAvailableSourceIds } from '@/core/music/sourceRegistry'
 import { updateSetting } from './common'
 import { createGitHubClient, buildGitHubReplacement } from '@/core/userApiSync/githubClient'
-import { buildUserApiOverwrite } from '@/core/userApiSync/helpers'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 
 
@@ -64,10 +63,6 @@ export const removeUserApi = async(ids: string[]) => {
   }
 }
 
-export const getUserApiSyncData = async() => {
-  return getUserApiSyncDataFromStore()
-}
-
 type Replacement = Pick<ReturnType<typeof buildGitHubReplacement>, 'nextApis' | 'scriptsToSave'> & { idMap?: Record<string, string> }
 
 const replaceUserApis = async(build: (existing: LX.UserApi.UserApiInfo[]) => Replacement) => {
@@ -104,10 +99,6 @@ const replaceUserApis = async(build: (existing: LX.UserApi.UserApiInfo[]) => Rep
   } catch (error) {
     writeLog.error(error)
   }
-}
-
-export const setUserApiSyncData = async(data: LX.Sync.UserApi.Data) => {
-  await replaceUserApis(existing => buildUserApiOverwrite(existing, data))
 }
 
 export const testGitHubUserApiRepository = async(repository: string) => createGitHubClient().testRepository(repository)
