@@ -147,23 +147,32 @@
 
 ## 6. 平台接口
 
-以下内容来自 2026-12-10 对开源客户端源码的调研，**标"需实测"的必须在真实账号上验证后才能定稿**。
+以下内容来自 2026-12-10 对开源客户端源码的调研，以及当天用用户真实账号做的实测（§8.1）。网易云和 QQ 都已实测定稿，酷狗还没实测，这一轮暂缓（见 §11）。
 
 ### 网易云
 - **找"我喜欢的音乐"：** `/weapi/user/playlist` 返回的歌单里，`specialType == 5` 且 `creator.userId` 等于当前账号的那一个。手机端 `getUserPlaylists`（`src/core/netease/index.ts`）目前没有保留 `specialType`，需要补上，或者单独写一个查找函数。
 - **读取歌曲：** 用现有的 `getPlaylistDetail` 分页拉取。
 - **加入：** 现有的 `/weapi/radio/like`，参数 `like=true`。
-- **移除：** 同一个接口，参数 `like=false`。**需实测**：调用后歌曲确实从"我喜欢的音乐"里消失。如果没有消失，改用 `/api/playlist/manipulate/tracks`，参数 `op=del`，`pid` 是"我喜欢的音乐"的歌单 id。
-- **桌面端：** 用 `@neteasecloudmusicapienhanced/api` 的 `like` 模块，现有调用见 `src/main/modules/netease.ts`。
+- **加入（已实测）：** 新加的歌出现在列表第一位。
+- **移除（已实测，结论推翻了原方案）：** `/weapi/radio/like` 传 `like=false` 返回 200，但歌**仍然留在**"我喜欢的音乐"里，**不能用**。要改用 `playlist/manipulate/tracks`，参数为 `op=del`、`pid=`"我喜欢的音乐"的歌单 id、`trackIds=JSON.stringify([id, ...])`、`imme='true'`。
+  - weapi（`/weapi/playlist/manipulate/tracks`，手机端走这条）和默认传输（`/api/...`，桌面端的 `playlist_tracks` 模块）都实测可用，成功码 200。
+  - `trackIds` 是数组，可以一次删多首。
+  - 上游模块遇到返回码 512 时，会把 id 列表重复一遍再请求一次。实现时照抄这个处理。
+- **桌面端：** 加入用 `@neteasecloudmusicapienhanced/api` 的 `like` 模块，现有调用见 `src/main/modules/netease.ts`。移除用同一个包的 `playlist_tracks` 模块，需要加进 `src/main/modules/netease/api.ts` 的 `endpointNames`。
 
 ### QQ 音乐
 - **加入：** 现有的 musicu 请求 `music.musicasset.PlaylistDetailWrite` / `AddSonglist`，参数 `{ dirId: 201, tid: 0, bFmtUtf8: true, v_songInfo: [{ songId, songType }] }`，成功时 `retCode == 0`。
-- **移除：** 同一个模块，方法改为 `DelSonglist`，参数相同。**需实测**：`tid` 传 0 是否可以。有客户端报告必须传账号自己这个歌单的 tid，否则返回 500026；如果确实如此，就先从"创建的歌单"里取 dirid 201 对应的 tid。
+- **移除（已实测）：** 同一个模块，方法改为 `DelSonglist`，参数相同，**`tid` 传 0 可以**，返回 `retCode == 0`，歌确实从列表里消失。
+- **加入（已实测）：** `tid: 0` 可用。新加的歌出现在列表第一位。歌曲 `type` 为 1 时按映射传 `songType: 0`，平台接受。
 - **songId：** 必须是数字 ID，取 `meta.id`，其次取能转成数字的 `meta.songId`。本地歌曲没有数字 ID 时，先用 songmid 查出数字 ID（具体查询接口由实现者选定）。查不到就算这一首失败。
 - **songType：** 0 和 1 都按 0 处理；5、111、112、113 原样传；其他值按 1 处理。
-- **读取歌曲：** musicu `music.srfDissInfo.DissInfo` / `CgiGetDiss`，参数 `{ disstid: 0, dirid: 201, song_begin, song_num, ... }`，按 `hasmore` 和 `total_song_num` 分页拉完。也可以先取 dirid 201 的 tid，再用现有的 `qqDetail.getPlaylistDetail`。选哪种由实现者定，但每首歌都要带上数字 ID、songType 和 songmid。
+- **读取歌曲（已实测）：** musicu（`https://u.y.qq.com/cgi-bin/musicu.fcg`，comm 和现有 feedback 的 musicu 相同）`music.srfDissInfo.DissInfo` / `CgiGetDiss`，参数 `{ disstid: 0, dirid: 201, tag: 1, song_begin, song_num: 300, userinfo: 1, orderlist: 1, enc_host_uin: '' }`。
+  - 返回的 `data` 里有 `total_song_num`、`hasmore`（1 或 0）和 `songlist`。
+  - `songlist` 每行有 `id`（数字）、`mid`、`type`、`name` 等字段。
+  - 每页 300 首，按 `hasmore` 循环拉完；实测 1053 首可以拉全，总数和 `total_song_num` 一致。
+- **找"我喜欢"的入口项：** `fcg_user_created_diss` 的 `disslist` 里 `dirid == 201` 的那一行，名称"我喜欢"，带有 `tid` 和 `song_cnt`。
 
-### 酷狗
+### 酷狗（这一轮暂缓，以下仅为调研结果，未实测）
 - **找"我喜欢"：** `/v7/get_all_list`（`userPlaylist`）返回的列表里 `is_def == 2` 的那一个；找不到时按名称"我喜欢"匹配。它的 `listid` 每个账号不同，**不能写死**。
 - **读取歌曲：** 用 listid 分页拉取。**需实测**：手机端如果用旧的 `/v4/get_list_all_file`，有报告说它返回的 `fileid` 是过期的，删除会显示成功但实际没删。上游 MakcRe/KuGouMusicApi 在 2026-09-14 改用 `/v4/get_list_all_file_v3`（默认每页 300）。实现时优先用 v3，并实测确认删除确实生效。行数据在 `data.info[]`，每行都有 `fileid` 和 `hash`。
 - **加入：** `/cloudlist.service/v6/add_song`，`listid` 为"我喜欢"的 listid，`data: [{ name, hash, album_id, mixsongid }]`。`album_id` 和 `mixsongid` 有就带上，没有就传 0。
@@ -257,3 +266,17 @@
 - 平台登录过期导致的失败要弹报错框，不当作切换账号而静默跳过。
 - 桌面端侧栏只给"平台我喜欢"的复制开放删除，其他平台歌单的复制保持只读。
 - 桌面端复制列表同步到手机后的行为（作为普通列表、不调平台）保持现状，不在本次处理。
+
+## 11. 范围调整：酷狗暂缓（用户决定，2026-12-10）
+
+酷狗账号暂时登录不上，无法做 §8.1 的实测，用户决定这一轮先不做酷狗。网易云的实测已经证明"接口返回成功但实际没删"确有其事，没实测过的酷狗删除路径不能上线。
+
+这一轮里：
+- 只同步 `source` 为 `wy`、`tx` 的歌；`kg` 的歌不调用平台。
+- 手机端酷狗首页的 Liked songs 卡片保持现状（打开本地"我喜欢"），Library 酷狗分页里的歌单也保持现状（普通只读平台歌单）。
+- 桌面端酷狗的复制列表保持现状（只读）。
+- §5 到 §8 里关于酷狗的规则先不实现。等用户能登录酷狗后，先补 §8.1 的酷狗实测，再按 §6 的酷狗部分和计划里暂缓的任务实现。
+
+实测记录（§8.1，网易云和 QQ）：
+- 网易云：测试歌 287398《我不难过》，测了两轮（默认传输和 weapi 传输）。每轮都是先加入、确认出现，再移除、确认消失。测后"我喜欢的音乐"仍为 1759 首。
+- QQ：测试歌 764256《一眼万年》。加入后出现在第一位，用 `tid: 0` 删除后消失。测后"我喜欢"仍为 1053 首。
