@@ -1,25 +1,41 @@
-import { useSyncExternalStore } from 'react'
-import type { ListInfoItem } from '@/store/songlist/state'
-import { DAILY_RECOMMEND_CARD_ID } from '@/core/netease/helpers'
+import { useEffect, useSyncExternalStore } from 'react'
+import { getRecentPlaylists, saveRecentPlaylists } from '@/utils/data'
+import { log } from '@/utils/log'
+import { addPlaylistPlay, selectRecentPlaylists, type PlaylistPlay, type RecentPlaylist } from './recentPlaylists'
 
-export interface RecentList extends ListInfoItem { platformDetail?: boolean, kind?: 'leaderboard' }
-interface Visit { list: RecentList, scope: string }
-let visits: Visit[] = []
+let rows: PlaylistPlay[] = []
+let initialLoad: Promise<void> | undefined
+let writes = Promise.resolve()
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
-const snapshot = () => visits
-
-export function rememberList(list: RecentList, scope: string = list.source) {
-  if (!list.name || list.id == DAILY_RECOMMEND_CARD_ID) return
-  visits = [{ scope, list }, ...visits.filter(visit => visit.scope != scope || visit.list.id != list.id)].slice(0, 64)
+const snapshot = () => rows
+const publish = (next: PlaylistPlay[]) => {
+  rows = next
   for (const listener of listeners) listener()
 }
 
-export function useRecentLists(source: string, account: string) {
-  const visits = useSyncExternalStore(subscribe, snapshot)
-  const lists = new Map<string, RecentList>()
-  for (const { scope, list } of visits) {
-    if ((scope == source || scope == source + ':' + account) && !lists.has(list.id)) lists.set(list.id, list)
-  }
-  return [...lists.values()]
+export const loadRecentPlaylists = async() => {
+  initialLoad ??= getRecentPlaylists().then(publish).catch(error => {
+    initialLoad = undefined
+    throw error
+  })
+  await initialLoad
+}
+
+export const recordPlaylistPlay = async(list: RecentPlaylist, account = 'public') => {
+  const now = Date.now()
+  const write = writes.then(async() => {
+    await loadRecentPlaylists()
+    const next = addPlaylistPlay(rows, list, account, now)
+    await saveRecentPlaylists(next)
+    publish(next)
+  })
+  writes = write.catch(() => {})
+  await write
+}
+
+export function useRecentPlaylists(source: string, account: string) {
+  const current = useSyncExternalStore(subscribe, snapshot)
+  useEffect(() => { void loadRecentPlaylists().catch(error => { log.warn('Recent playlists', error) }) }, [])
+  return selectRecentPlaylists(current, source, account, Date.now())
 }

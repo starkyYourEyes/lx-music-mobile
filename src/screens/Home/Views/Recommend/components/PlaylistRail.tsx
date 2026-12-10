@@ -8,12 +8,12 @@ import { pause, play } from '@/core/player/player'
 import { playSonglist } from '@/core/init/deeplink/playSonglist'
 import { PRIVATE_RADAR_PLAYLIST_ID } from '@/core/netease/helpers'
 import { toast } from '@/utils/tools'
-import type { ListInfoItem } from '@/store/songlist/state'
+import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 
 interface Props {
-  item: ListInfoItem
+  item: RecentPlaylist
   full: boolean
-  onOpen: (item: ListInfoItem) => void
+  onOpen: (item: RecentPlaylist) => void
 }
 
 export default function PlaylistItem({ item, full, onOpen }: Props) {
@@ -21,11 +21,11 @@ export default function PlaylistItem({ item, full, onOpen }: Props) {
   const playing = useIsPlay()
   const info = usePlayInfo()
   const current = info.playerListId == LIST_IDS.TEMP && listState.tempListMeta.id == item.source + '__' + item.id
-  const radar = item.source == 'wy' && item.id == PRIVATE_RADAR_PLAYLIST_ID
+  const radar = !item.platformDetail && item.source == 'wy' && item.id == PRIVATE_RADAR_PLAYLIST_ID
   const subtitle = item.author.length ? item.author : item.play_count ?? ''
   const open = () => { onOpen(item) }
   const toggle = () => {
-    if (!current) void playSonglist(item.source, item.id).catch(error => { toast(String(error)) })
+    if (!current) void playSonglist(item.source, item.id, 1, item).catch(error => { toast(String(error)) })
     else if (playing) void pause()
     else play()
   }

@@ -13,13 +13,11 @@ import {
 } from '@/core/platform'
 import { cachedPlatformPlaylists, cachedPlatformSongs, refreshPlatformPlaylists, refreshPlatformSongs } from '@/core/platform/catalog'
 import { playlistIdentity } from '@/core/platform/session'
-import { createList, setTempList } from '@/core/list'
+import { createList } from '@/core/list'
 import { applyListProfiles } from '@/core/listProfile'
-import { playList } from '@/core/player/player'
 import { exitPlatformRadio } from '@/store/privateFm/action'
-import { LIST_IDS } from '@/config/constant'
 import { PlatformSwitcher } from './AccountHeader'
-import { rememberList } from '@/store/recommend/recentLists'
+import { playDetailTrack } from '@/screens/ListDetail/playback'
 import LoginQrModal, { LoginQrPanel, QrCodeMatrix } from './LoginQrModal'
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
@@ -87,11 +85,6 @@ export const PlatformLogin = ({ provider, onDone }: { provider: Provider, onDone
 }
 
 export const PlatformPlaylistDetail = ({ provider, playlist, onClose }: { provider: Provider, playlist: { id: string, name: string, img?: string }, onClose: () => void }) => {
-  useEffect(() => {
-    const source = provider == 'netease' ? 'wy' : provider == 'qq_music' ? 'tx' : 'kg'
-    const account = getPlatformStatus(provider).profile?.id ?? 'public'
-    rememberList({ ...playlist, source, author: '', platformDetail: true }, source + ':' + account)
-  }, [provider, playlist])
   const theme = useTheme()
   const [list, setList] = useState<LX.Music.MusicInfo[]>([])
   const [loading, setLoading] = useState(false)
@@ -111,10 +104,7 @@ export const PlatformPlaylistDetail = ({ provider, playlist, onClose }: { provid
   }, [provider, playlist.id, refresh])
   const playable = list.filter(isPlayable)
   const play = async(index: number) => {
-    const target = list[index]
-    if (!target || !isPlayable(target)) throw new Error('这首歌曲的资料暂不可用')
-    await setTempList(`platform_${provider}_${playlist.id}`, playable)
-    await playList(LIST_IDS.TEMP, playable.findIndex(song => song.id == target.id))
+    if (!await playDetailTrack({ kind: 'platform', provider, playlist }, list, index, 'row')) throw new Error('这首歌曲的资料暂不可用')
   }
   const copy = async() => {
     if (!playable.length) return

@@ -100,7 +100,7 @@ function Detail({ componentId, params }: Props) {
   }
 
   const play = (index: number, from: 'row' | 'menu' | 'all') => {
-    void playDetailTrack(params, songs, index, from).then(ok => {
+    void playDetailTrack(params, songs, index, from, profile).then(ok => {
       if (!ok) toast(t('phase1_record_unavailable'))
     }).catch(report)
   }

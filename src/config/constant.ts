@@ -86,6 +86,7 @@ export const storageDataPrefix = {
 
   userApi: '@user_api__',
   neteaseAccount: '@netease_account',
+  recentPlaylists: '@recent_playlists',
   recentPlayList: '@recent_play_list',
   listeningTimeStats: '@listening_time_stats',
 } as const

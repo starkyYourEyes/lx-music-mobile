@@ -15,7 +15,7 @@ interface Props {
   onToggle: (item: QuickItem) => void
   isPlaying: (item: QuickItem) => boolean
 }
-const icons = { daily: 'album', fm: 'volume-higt', love: 'love', recent: 'music_time', list: 'album' }
+const icons = { daily: 'album', fm: 'volume-higt', love: 'love', recent: 'music_time' }
 
 export default function SpecialCards({ items, onOpen, onToggle, isPlaying }: Props) {
   const theme = useTheme()

@@ -2,7 +2,10 @@ import { LIST_IDS } from '@/config/constant'
 import { setTempList } from '@/core/list'
 import { playList, playMusicInfo } from '@/core/player/player'
 import { isPlayableRecord } from '@/core/player/queue'
-import { handlePlay as preview } from '@/components/OnlineList/listAction'
+import { getPlatformStatus } from '@/core/platform'
+import { recordPlaylistPlay } from '@/store/recommend/recentLists'
+import { playlistFromDetail, type PlaylistDisplay } from '@/store/recommend/recentPlaylists'
+import { playOnlineTrack } from '@/components/OnlineList/listAction'
 import settingState from '@/store/setting/state'
 import recentState from '@/store/recentPlay/state'
 import { DAILY_RECOMMEND_TEMP_LIST_ID } from '@/store/dailyRecommend/action'
@@ -16,7 +19,7 @@ export function availableTrack(params: ListDetailParams, song: LX.Music.MusicInf
   return true
 }
 
-export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.MusicInfo[], index: number, from: 'row' | 'menu' | 'all') {
+export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.MusicInfo[], index: number, from: 'row' | 'menu' | 'all', display?: PlaylistDisplay) {
   const song = songs[index]
   if (!song || !availableTrack(params, song)) return false
   const localId = personalListId(params)
@@ -24,16 +27,18 @@ export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.
     await playList(localId, index)
     return true
   }
+  const playlist = playlistFromDetail(params, display)
   const category = params.kind == 'virtual' && !params.provider && params.id != 'recent' && params.id != 'daily'
   if (params.kind == 'online' || params.kind == 'leaderboard' || category) {
     if (song.source == 'local' || song.source == 'webdav') return false
-    if (from == 'menu' || (from == 'row' && !settingState.setting['list.isClickPlayList'])) preview(song)
-    else {
-      const tracks = songs as LX.Music.MusicInfoOnline[]
-      if (params.kind == 'leaderboard') await playBoard(params.boardId, tracks, index)
-      else await playOnline(params.id, params.source ?? 'wy', tracks, index)
+    if (from == 'menu' || (from == 'row' && !settingState.setting['list.isClickPlayList'])) {
+      if (!await playOnlineTrack(song)) return false
+      if (playlist) await recordPlaylistPlay(playlist)
+      return true
     }
-    return true
+    const tracks = songs as LX.Music.MusicInfoOnline[]
+    return params.kind == 'leaderboard' ? playBoard(params.boardId, tracks, index, playlist)
+      : playOnline(params.id, params.source ?? 'wy', tracks, index, playlist)
   }
   if (params.kind == 'virtual' && params.id == 'recent' && from != 'all') {
     const record = recentState.recentPlayList.find(item => isActiveRow(item, song))
@@ -46,7 +51,9 @@ export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.
   else if (params.kind == 'virtual' && params.provider && params.provider != 'netease') queueId = 'platform_' + params.provider + '_' + params.id
   else queueId = params.kind == 'virtual' && params.id == 'daily' ? DAILY_RECOMMEND_TEMP_LIST_ID : 'recommend_recent_play'
   const queue = songs.filter(item => availableTrack(params, item))
+  const account = params.kind == 'platform' ? getPlatformStatus(params.provider).profile?.id ?? 'public' : undefined
   await setTempList(queueId, queue)
   await playList(LIST_IDS.TEMP, queue.findIndex(item => isActiveRow(item, song)))
+  if (playlist) await recordPlaylistPlay(playlist, account)
   return true
 }

@@ -73,12 +73,16 @@ test('list detail params load the matching collection, provider and page', async
 
 test('detail playback rechecks history and starts platform queues at the playable track', async() => {
   const played = []
+  const historyWrites = []
   const queued = []
   const old = { source: 'wy', id: '42', meta: {}, name: 'previous title' }
   const current = { ...old, name: 'updated' }
   const recent = { recentPlayList: [current] }
   const { playDetailTrack } = load('src/screens/ListDetail/playback.ts', {
     './model': load('src/screens/ListDetail/model.ts'),
+    '@/store/recommend/recentLists': { recordPlaylistPlay: async(...args) => historyWrites.push(args) },
+    '@/store/recommend/recentPlaylists': { playlistFromDetail: params => params.kind == 'platform' ? { ...params.playlist, source: 'kg', platformDetail: true } : null },
+    '@/core/platform': { getPlatformStatus: () => ({ profile: { id: 'alice' } }) },
     '@/core/player/queue': require('../../src/core/player/queue.js'),
     '@/core/player/player': { playMusicInfo: async(...args) => played.push(args), playList: async(...args) => played.push(args) },
     '@/core/list': { setTempList: async(...args) => queued.push(args) },
@@ -101,6 +105,9 @@ test('detail playback rechecks history and starts platform queues at the playabl
   assert.equal(await playDetailTrack(platform, [first, { source: 'kg', id: '3', meta: {} }, last], 2, 'row'), true)
   assert.deepEqual(queued, [['platform_kugou_mix', [first, last]]])
   assert.deepEqual(played[1], ['temp', 1])
+  assert.deepEqual(historyWrites, [[{ id: 'mix', name: 'Mix', source: 'kg', platformDetail: true }, 'alice']])
+  assert.equal(await playDetailTrack(platform, [{ source: 'kg', id: '3', meta: {} }], 0, 'all'), false)
+  assert.equal(historyWrites.length, 1)
 })
 
 test('range selection keeps the pressed anchor across reverse ranges and clears at the anchor', () => {
@@ -217,7 +224,7 @@ test('playlist profiles prefer the detail author and only copy the current accou
     '@/core/platform': { getPlatformStatus: () => ({ profile: { id: account } }) },
     '@/lang': { useI18n: () => key => key }, '@/store/common/hook': { useSourceNames: () => ({ tx: 'QQ' }) },
     '@/store/dailyRecommend/action': {}, '@/store/list/hook': { useMyList: () => [] },
-    '@/store/list/state': { userList: [] }, '@/store/leaderboard/state': {}, '@/store/recommend/recentLists': {},
+    '@/store/list/state': { userList: [] }, '@/store/leaderboard/state': {},
     '@/utils/tools': { toast() {} }, '../Home/Vertical/DrawerAccount': { platformNames: { qq_music: 'QQ' } },
     '../Home/Views/Leaderboard/listAction': {}, '../SonglistDetail/listAction': {},
     './model': load('src/screens/ListDetail/model.ts'), './playback': { availableTrack: () => true },
@@ -230,4 +237,26 @@ test('playlist profiles prefer the detail author and only copy the current accou
   account = 'bob'
   await platform.copy()
   assert.deepEqual(copies, [[song]])
+})
+
+test('单曲菜单等候起播成功后才记录来源歌单', async() => {
+  const recorded = []
+  let played = false
+  const info = { id: 'list', name: 'List', source: 'wy', author: '' }
+  const { playDetailTrack } = load('src/screens/ListDetail/playback.ts', {
+    './model': load('src/screens/ListDetail/model.ts'),
+    '@/config/constant': {}, '@/core/list': {}, '@/core/player/player': {}, '@/core/player/queue': {}, '@/core/platform': {},
+    '@/components/OnlineList/listAction': { playOnlineTrack: async() => played },
+    '@/store/recentPlay/state': {}, '@/store/setting/state': { setting: {} }, '@/store/dailyRecommend/action': {},
+    '../SonglistDetail/listAction': {}, '../Home/Views/Leaderboard/listAction': {},
+    '@/store/recommend/recentPlaylists': { playlistFromDetail: params => params.info },
+    '@/store/recommend/recentLists': { recordPlaylistPlay: async list => recorded.push(list) },
+  })
+  const params = { kind: 'online', id: 'list', source: 'wy', info }
+  const songs = [{ id: 'song', source: 'wy', meta: {} }]
+  assert.equal(await playDetailTrack(params, songs, 0, 'menu'), false)
+  assert.deepEqual(recorded, [])
+  played = true
+  assert.equal(await playDetailTrack(params, songs, 0, 'menu'), true)
+  assert.deepEqual(recorded, [info])
 })

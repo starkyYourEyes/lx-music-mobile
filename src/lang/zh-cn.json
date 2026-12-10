@@ -16,6 +16,7 @@
   "detail_partial_duration": "共 {total} 首 · 已加载 {count} 首，时长 {duration}",
   "home_netease": "网易云",
   "home_kugou": "酷狗",
+  "home_recent_playlists": "最近播放的歌单",
   "home_daily": "每日推荐",
   "home_fm": "私人 FM",
   "home_liked": "喜欢的音乐",

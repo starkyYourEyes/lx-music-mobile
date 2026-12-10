@@ -94,8 +94,8 @@ test('recommend screen exposes recent plays and records them only after playback
     playerEvent.indexOf('const handleEmpied'),
   )
   assert.match(recommend, /useRecentPlayList\(\)/)
-  assert.match(recommend, /id: 'recent_play',\s*title: t\('recent_play'\),\s*songs: recent/)
-  assert.match(recommend, /section\.id == 'recent_play'\) navigations\.pushRecentPlayScreen/)
+  assert.match(recommend, /id: 'recent_playlists',\s*title: t\('home_recent_playlists'\),\s*playlists: history/)
+  assert.match(recommend, /case 'recent': navigations\.pushRecentPlayScreen/)
   assert.doesNotMatch(player, /addRecentPlayMusic\(/)
   assert.match(handlePlaying, /addRecentPlayMusic\(/)
 })

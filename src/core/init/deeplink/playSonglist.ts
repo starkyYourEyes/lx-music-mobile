@@ -1,42 +1,19 @@
-import { LIST_IDS } from '@/config/constant'
-import { setTempList } from '@/core/list'
-import { playList } from '@/core/player/player'
+import { playPagedPlaylist } from '@/core/player/playlistPlayback'
 import { getListDetail, getListDetailAll } from '@/core/songlist'
-import listState from '@/store/list/state'
+import { playlistFromDetail } from '@/store/recommend/recentPlaylists'
+import type { ListInfoItem } from '@/store/songlist/state'
 
-const getListPlayIndex = (list: LX.Music.MusicInfoOnline[], index?: number) => {
-  if (index == null) {
-    index = 1
-  } else {
-    if (index < 1) index = 1
-    else if (index > list.length) index = list.length
-  }
-  return index - 1
-}
-
-const playSongListDetail = async(source: LX.OnlineSource, link: string, playIndex?: number) => {
-  // console.log(source, link, playIndex)
+export const playSonglist = async(source: LX.OnlineSource, link: string, playIndex = 1, info?: ListInfoItem) => {
   if (link == null) return
-  let isPlayingList = false
-  const id = decodeURIComponent(link)
-  const playListId = `${source}__${decodeURIComponent(link)}`
-  let list = (await getListDetail(id, source, 1)).list
-  if (playIndex == null || list.length > playIndex) {
-    isPlayingList = true
-    await setTempList(playListId, list)
-    await playList(LIST_IDS.TEMP, getListPlayIndex(list, playIndex))
-  }
-  list = await getListDetailAll(source, id)
-  if (isPlayingList) {
-    if (listState.tempListMeta.id == id) await setTempList(playListId, list)
-  } else {
-    await setTempList(playListId, list)
-    await playList(LIST_IDS.TEMP, getListPlayIndex(list, playIndex))
-  }
-}
-export const playSonglist = async(source: LX.OnlineSource, link: string, playIndex?: number) => {
   try {
-    await playSongListDetail(source, link, playIndex)
+    const id = decodeURIComponent(link)
+    const detail = await getListDetail(id, source, 1)
+    const playlist = playlistFromDetail({ kind: 'online', source, id, info }, {
+      title: info?.name ?? detail.info.name ?? id,
+      cover: info?.img ?? detail.info.img,
+      byline: info?.author ?? detail.info.author ?? '',
+    })
+    await playPagedPlaylist(source + '__' + id, detail.list, Math.max(0, playIndex - 1), async() => getListDetailAll(source, id), playlist)
   } catch (err) {
     console.error(err)
     throw new Error('Get play list failed.')

@@ -1,7 +1,8 @@
-import { createList, setTempList } from '@/core/list'
-import { playList } from '@/core/player/player'
+import { createList } from '@/core/list'
+import { playPagedPlaylist } from '@/core/player/playlistPlayback'
+import boardState from '@/store/leaderboard/state'
+import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 import { getListDetail, getListDetailAll } from '@/core/leaderboard'
-import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
 import syncSourceList from '@/core/syncSourceList'
 import { confirmDialog, toMD5, toast } from '@/utils/tools'
@@ -9,26 +10,12 @@ import { confirmDialog, toMD5, toast } from '@/utils/tools'
 
 const getListId = (id: string) => `board__${id}`
 
-export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], index = 0) => {
-  let isPlayingList = false
-  // console.log(list)
-  const listId = getListId(id)
+export const handlePlay = async(id: string, list?: LX.Music.MusicInfoOnline[], index = 0, playlist?: RecentPlaylist | null) => {
   if (!list?.length) list = (await getListDetail(id, 1)).list
-  if (list?.length) {
-    await setTempList(listId, [...list])
-    void playList(LIST_IDS.TEMP, index)
-    isPlayingList = true
-  }
-  const fullList = await getListDetailAll(id)
-  if (!fullList.length) return
-  if (isPlayingList) {
-    if (listState.tempListMeta.id == listId) {
-      await setTempList(listId, [...fullList])
-    }
-  } else {
-    await setTempList(listId, [...fullList])
-    void playList(LIST_IDS.TEMP, index)
-  }
+  const [source] = id.split('__') as [LX.OnlineSource, string]
+  const name = boardState.boards[source]?.list.find(board => board.id == id)?.name ?? id
+  return playPagedPlaylist(getListId(id), list, index, async() => getListDetailAll(id),
+    playlist ?? { id, name, source, author: '', kind: 'leaderboard' })
 }
 
 export const handleCollect = async(id: string, name: string, source: LX.OnlineSource) => {

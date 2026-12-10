@@ -1,7 +1,7 @@
-import { createList, setTempList } from '@/core/list'
-import { playList } from '@/core/player/player'
+import { createList } from '@/core/list'
+import { playPagedPlaylist } from '@/core/player/playlistPlayback'
+import { playlistFromDetail, type RecentPlaylist } from '@/store/recommend/recentPlaylists'
 import { getListDetail, getListDetailAll } from '@/core/songlist'
-import { LIST_IDS } from '@/config/constant'
 import listState from '@/store/list/state'
 import syncSourceList from '@/core/syncSourceList'
 import { confirmDialog, toMD5, toast } from '@/utils/tools'
@@ -9,26 +9,15 @@ import { type Source } from '@/store/songlist/state'
 
 const getListId = (id: string, source: LX.OnlineSource) => `${source}__${id}`
 
-export const handlePlay = async(id: string, source: Source, list?: LX.Music.MusicInfoOnline[], index = 0) => {
-  const listId = getListId(id, source)
-  let isPlayingList = false
-  // console.log(list)
-  if (!list?.length) list = (await getListDetail(id, source, 1)).list
-  if (list?.length) {
-    await setTempList(listId, [...list])
-    void playList(LIST_IDS.TEMP, index)
-    isPlayingList = true
+export const handlePlay = async(id: string, source: Source, list?: LX.Music.MusicInfoOnline[], index = 0, playlist?: RecentPlaylist | null) => {
+  let info
+  if (!list?.length) {
+    const detail = await getListDetail(id, source, 1)
+    list = detail.list
+    info = { ...detail.info, id, source, name: detail.info.name?.trim() ?? id, author: detail.info.author ?? '' }
   }
-  const fullList = await getListDetailAll(source, id)
-  if (!fullList.length) return
-  if (isPlayingList) {
-    if (listState.tempListMeta.id == listId) {
-      await setTempList(listId, [...fullList])
-    }
-  } else {
-    await setTempList(listId, [...fullList])
-    void playList(LIST_IDS.TEMP, index)
-  }
+  if (playlist === undefined) playlist = playlistFromDetail({ kind: 'online', id, source, info })
+  return playPagedPlaylist(getListId(id, source), list, index, async() => getListDetailAll(source, id), playlist)
 }
 
 export const handleCollect = async(id: string, source: Source, name: string) => {

@@ -8,12 +8,11 @@ const input = {
   recentLists: Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: 'List ' + i, cover: 'cover-' + i })),
 }
 
-test('quick grid order and cap', () => {
+test('quick grid contains only fixed shortcuts', () => {
   global.i18n = { t: key => key }
   const { buildQuickGrid } = load(gridPath)
   const grid = buildQuickGrid(input)
-  assert.deepEqual(grid.map(item => item.kind), ['daily', 'fm', 'love', 'recent', 'list', 'list', 'list', 'list'])
-  assert.deepEqual(grid.slice(4), input.recentLists.slice(0, 4).map(({ id, name, cover }) => ({ id, kind: 'list', title: name, cover })))
+  assert.deepEqual(grid.map(item => item.kind), ['daily', 'fm', 'love', 'recent'])
   assert.deepEqual(buildQuickGrid({ ...input, hasFm: false, hasDaily: false }).slice(0, 2).map(item => item.kind), ['love', 'recent'])
 })
 
@@ -22,7 +21,7 @@ test('logged out grid hides daily and fm', () => {
   const { buildQuickGrid } = load(gridPath)
   for (const platform of ['wy', 'tx', 'kg']) {
     const grid = buildQuickGrid({ ...input, platform, loggedIn: false, loveCount: 0 })
-    assert.deepEqual(grid.map(item => item.kind), ['love', 'recent', ...Array(6).fill('list')])
+    assert.deepEqual(grid.map(item => item.kind), ['love', 'recent'])
   }
 })
 
@@ -124,21 +123,6 @@ test('a pull during initial loading forces a fresh request and a successful shel
   offline = false
   await actions.refreshRecommendHomeSection('charts')
   assert.equal(state.homeRecommendationError, null)
-})
-
-test('recent playlists merge public and account visits in opening order', () => {
-  const { rememberList, useRecentLists } = load('src/store/recommend/recentLists.ts', {
-    react: { useSyncExternalStore: (_, snapshot) => snapshot() },
-    '@/core/netease/helpers': { DAILY_RECOMMEND_CARD_ID: 'wy_daily_recommend' },
-  })
-  const playlist = id => ({ id, name: id, source: 'tx' })
-  rememberList(playlist('one'))
-  rememberList(playlist('two'), 'tx:alice')
-  rememberList(playlist('three'))
-  rememberList(playlist('bob-only'), 'tx:bob')
-  rememberList(playlist('one'), 'tx:alice')
-  assert.deepEqual(useRecentLists('tx', 'alice').map(item => item.id), ['one', 'three', 'two'])
-  assert.deepEqual(useRecentLists('tx', 'public').map(item => item.id), ['three', 'one'])
 })
 
 test('QQ feedback survives an in-flight shelf refresh without changing the radio queue', async() => {

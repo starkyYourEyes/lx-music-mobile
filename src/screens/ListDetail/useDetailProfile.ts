@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { LIST_IDS } from '@/config/constant'
 import { createList } from '@/core/list'
 import { applyListProfiles, useListProfiles } from '@/core/listProfile'
@@ -9,7 +8,6 @@ import { DAILY_RECOMMEND_TEMP_LIST_ID } from '@/store/dailyRecommend/action'
 import { useMyList } from '@/store/list/hook'
 import listState from '@/store/list/state'
 import boardState from '@/store/leaderboard/state'
-import { rememberList } from '@/store/recommend/recentLists'
 import { toast } from '@/utils/tools'
 import { platformNames } from '../Home/Vertical/DrawerAccount'
 import { handleCollect as collectBoard } from '../Home/Views/Leaderboard/listAction'
@@ -48,23 +46,6 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
     case 'leaderboard': title ||= boardState.boards[params.source]?.list.find(item => item.id == params.boardId)?.name ?? params.boardId; break
     case 'online': title ||= params.id; break
   }
-
-  useEffect(() => {
-    if (params.kind == 'platform' && source) {
-      rememberList({ ...params.playlist, source, author: params.playlist.author ?? '', platformDetail: true }, source + ':' + (account ?? 'public'))
-    } else if (params.kind == 'online' || params.kind == 'leaderboard' || (params.kind == 'virtual' && params.info)) {
-      const id = params.kind == 'leaderboard' ? params.boardId : params.id
-      rememberList({
-        ...params.info,
-        id,
-        name: title,
-        img: cover,
-        source: source ?? 'wy',
-        author: byline,
-        kind: params.kind == 'leaderboard' ? 'leaderboard' : undefined,
-      })
-    }
-  }, [params, source, title, cover, byline, account])
 
   const collect = () => {
     let operation: Promise<void>

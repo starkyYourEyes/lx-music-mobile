@@ -1,3 +1,4 @@
+import type { PlaylistPlay } from '@/store/recommend/recentPlaylists'
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
@@ -297,6 +298,9 @@ export const saveNeteaseAccountData = async(data: LX.Netease.NeteaseAccountData 
     await saveData(neteaseAccountKey, data)
   }
 }
+
+export const getRecentPlaylists = async() => await getData<PlaylistPlay[]>(storageDataPrefix.recentPlaylists) ?? []
+export const saveRecentPlaylists = async(rows: PlaylistPlay[]) => saveData(storageDataPrefix.recentPlaylists, rows)
 
 export const getRecentPlayList = async() => {
   return await getData<LX.Music.MusicInfo[]>(recentPlayListKey) ?? []

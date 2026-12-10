@@ -21,7 +21,8 @@ import { usePrivateFmState } from '@/store/privateFm/hook'
 import { initRecentPlayList } from '@/store/recentPlay/action'
 import { useRecentPlayList } from '@/store/recentPlay/hook'
 import { loadRecommendHome, setRecommendHomeScrollPosition } from '@/store/recommend/action'
-import { useRecentLists, type RecentList } from '@/store/recommend/recentLists'
+import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
+import { useRecentPlaylists } from '@/store/recommend/recentLists'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { toast } from '@/utils/tools'
@@ -79,7 +80,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const [refreshing, setRefreshing] = useState(false)
   const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
   const recent = useRecentPlayList()
-  const history = useRecentLists(source, account)
+  const history = useRecentPlaylists(source, account)
   const [dailyCover, setDailyCover] = useState<string>()
   const fm = usePrivateFmState()
   const playing = useIsPlay()
@@ -107,38 +108,31 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     return () => { current = false }
   }, [wy, account, loggedIn])
 
-  const openPlaylist = (item: RecentList) => {
+  const openPlaylist = (item: RecentPlaylist) => {
     if (item.platformDetail) navigations.pushListDetailScreen(componentId, { kind: 'platform', provider, playlist: item })
     else if (item.source == 'wy' && parseDailySongCategoryPlaylistId(item.id)) {
       navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: item.id, source: item.source, info: item })
     } else navigations.pushSonglistDetailScreen(componentId, item, item.kind)
   }
   const showAll = (section: Pick<HomeSection, 'id' | 'title'>) => {
-    if (section.id == 'recent_play') navigations.pushRecentPlayScreen(componentId)
-    else if (section.id == 'daily' || section.id == 'love') navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: section.id, provider })
+    if (section.id == 'daily' || section.id == 'love') navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: section.id, provider })
     else openShelf(componentId, provider, section.id, section.title)
   }
   const refreshRecent = async() => {
     const latest = await initRecentPlayList()
     global.state_event.recentPlayListUpdated([...latest])
   }
-  const recentSection: HomeSection = {
-    id: 'recent_play', title: t('recent_play'), songs: recent, onRefresh: () => { void refreshRecent().catch(report) },
-  }
   const items = buildQuickGrid({
     platform: source,
     loggedIn,
     hasDaily: wy || !!dailySection,
     hasFm: wy || sections.some(section => section.id == fmModule),
-    loveCount: love.length,
-    recentLists: history.map(item => ({ id: item.id, name: item.name, cover: item.img })),
   }).map(item => {
     switch (item.kind) {
       case 'daily': return { ...item, cover: wy ? dailyCover : dailySection?.songs?.[0]?.meta.picUrl ?? undefined }
       case 'fm': return { ...item, cover: fm.privateFmList[0]?.source == source ? fm.privateFmList[0].meta.picUrl ?? undefined : undefined }
       case 'love': return { ...item, cover: love[0]?.meta.picUrl ?? undefined }
-      case 'recent': return { ...item, cover: recent[0]?.meta.picUrl ?? undefined }
-      default: return item
+      default: return { ...item, cover: recent[0]?.meta.picUrl ?? undefined }
     }
   })
   const startFm = () => { void (wy ? enterPrivateFmMode() : platform.radio(fmModule)).catch(report) }
@@ -148,13 +142,8 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
       case 'daily':
         navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'daily', provider })
         break
-      case 'recent': showAll(recentSection); break
+      case 'recent': navigations.pushRecentPlayScreen(componentId); break
       case 'love': navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'love' }); break
-      case 'list': {
-        const list = history.find(list => list.id == item.id)
-        if (list) openPlaylist(list)
-        break
-      }
     }
   }
   const current = (item: QuickItem) => {
@@ -193,7 +182,8 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     {wy && netease.state.homeRecommendationError && <EmptyState icon="available_updates" title={t('home_load_failed')}
       action={{ label: t('version_btn_failed'), onPress: refresh }} />}
   </>
-  return <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={[...sections, recentSection]}
+  return <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={history.length
+    ? [...sections, { id: 'recent_playlists', title: t('home_recent_playlists'), playlists: history }] : sections}
     refreshing={refreshing} onRefresh={refresh} onOpen={openPlaylist} onShowAll={showAll}
     offset={wy ? netease.state.account == account ? netease.state.scrollPosition : 0 : platform.cache.offset}
     saveOffset={wy ? setRecommendHomeScrollPosition : offset => { platform.cache.offset = offset }} />

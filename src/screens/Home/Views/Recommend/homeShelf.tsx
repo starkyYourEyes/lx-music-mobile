@@ -22,7 +22,7 @@ export interface HomeSection {
   queueId?: string
   loading?: boolean
   error?: string
-  onRefresh: () => void
+  onRefresh?: () => void
   onRadio?: () => void
   onSettings?: () => void
   onFeedback?: (song: LX.Music.MusicInfo, dislike: boolean) => Promise<void>
@@ -63,7 +63,7 @@ function SectionContent({ section, componentId, full = false, onOpen, onShowAll 
     ? <SongItem item={item} full={full} componentId={componentId} onPlay={() => { play(index) }} onFeedback={section.onFeedback} />
     : <PlaylistItem item={item} full={full} onOpen={onOpen} />
   const header = <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingRight: space.small }}>
-    {full ? <IconButton icon="available_updates" accessibilityLabel={t('ui_refresh_section', { title: section.title })}
+    {full ? section.onRefresh && <IconButton icon="available_updates" accessibilityLabel={t('ui_refresh_section', { title: section.title })}
       onPress={section.onRefresh} disabled={section.loading} />
       : <View style={{ flex: 1 }}><SectionHeader title={section.title} onShowAll={onShowAll} onRefresh={section.onRefresh} loading={section.loading} /></View>}
     {songs.length > 0 && <IconButton icon="play" accessibilityLabel={t('play_all') + ' · ' + section.title} onPress={() => { play(0) }} />}
@@ -71,7 +71,7 @@ function SectionContent({ section, componentId, full = false, onOpen, onShowAll 
     {section.onSettings && <IconButton icon="setting" accessibilityLabel={t('ui_recommend_preferences')} onPress={section.onSettings} />}
   </View>
   const empty = <Text size={font.secondary} color={theme['c-text-sub']} style={{ margin: space.gutter }}>
-    {section.error ?? t(section.loading ? 'recommend_loading' : section.id == 'recent_play' ? 'ui_recent_empty' : 'no_item')}
+    {section.error ?? t(section.loading ? 'recommend_loading' : 'no_item')}
   </Text>
   if (full) {
     return <>{header}<FlatList data={data} keyExtractor={entryKey} extraData={visible} ListEmptyComponent={empty}
