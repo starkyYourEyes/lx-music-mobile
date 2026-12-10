@@ -86,7 +86,7 @@
   "source_sync_down": "Move down",
   "source_sync_remove": "Remove",
   "source_sync_add": "Add fallback source",
-  "source_sync_management": "Custom source management",
+  "source_sync_management": "Custom sources",
   "source_sync_gd_support": "NetEase · 128k / 192k / 320k / FLAC / Hi-Res",
   "source_sync_script_support": "Platform and quality support is declared by the script and read when used.",
   "source_sync_gd_about": "About the GD Studio API",

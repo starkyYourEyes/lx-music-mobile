@@ -86,7 +86,7 @@
   "source_sync_down": "下移",
   "source_sync_remove": "移除",
   "source_sync_add": "新增備用源",
-  "source_sync_management": "自訂源管理",
+  "source_sync_management": "自訂源",
   "source_sync_gd_support": "支援網易雲 · 128k / 192k / 320k / FLAC / Hi-Res",
   "source_sync_script_support": "支援平台與音質由腳本宣告，使用時讀取。",
   "source_sync_gd_about": "GD 音樂台介面說明",

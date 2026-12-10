@@ -86,7 +86,7 @@
   "source_sync_down": "下移",
   "source_sync_remove": "移除",
   "source_sync_add": "添加备用源",
-  "source_sync_management": "自定义源管理",
+  "source_sync_management": "自定义源",
   "source_sync_gd_support": "支持网易云 · 128k / 192k / 320k / FLAC / Hi-Res",
   "source_sync_script_support": "支持平台与音质由脚本声明，使用时读取。",
   "source_sync_gd_about": "GD 音乐台接口说明",
