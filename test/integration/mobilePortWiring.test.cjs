@@ -18,7 +18,7 @@ test('private FM preview does not replace the shared temp list before entry', ()
   )
 
   assert.doesNotMatch(prepare, /setTempList\(/)
-  assert.match(enter, /setTempList\(PRIVATE_FM_TEMP_LIST_ID, state\.privateFmList\)/)
+  assert.match(enter, /setTempList\(PRIVATE_FM_TEMP_LIST_ID, songs\)/)
 })
 
 test('primary tabs and search expose the former navigation destinations', () => {

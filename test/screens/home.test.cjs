@@ -132,7 +132,7 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
   const service = {
     generation: () => 1,
     assertGeneration() {},
-    recommendationModules: () => [{ id: 'guess', private: true, continuous: true }],
+    recommendationModules: () => [{ id: 'home', private: true }],
     getPlatformRecommendation: async() => new Promise(resolve => { finish = resolve }),
     platformFeedback: async(_, track, skip) => { calls.push([skip ? 'skip' : 'save', track.id]) },
   }
@@ -144,14 +144,16 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
     '@/utils/tools': { toast() {} }, '@/lang': { useI18n: () => key => key },
     './components/SongSection': { favoriteSong: async track => { calls.push(['local', track.id]) } },
   })
-  const home = usePlatformHome('qq_music', 'alice', true, ['similarSongs'])
+  const home = usePlatformHome('qq_music', 'alice', true, ['recommendPlaylists'])
   finish({ songs: [song], playlists: [] })
-  await home.cache.load('guess')
+  await home.cache.load('home')
+  const songs = usePlatformHome('qq_music', 'alice', true, ['recommendPlaylists']).sections.find(section => section.id == 'home_songs')
+  assert.ok(songs?.onFeedback)
   const refresh = home.refresh()
-  await home.sections[0].onFeedback(song, false)
-  await home.sections[0].onFeedback(song, true)
+  await songs.onFeedback(song, false)
+  await songs.onFeedback(song, true)
   finish({ songs: [song], playlists: [] })
   await refresh
   assert.deepEqual(calls, [['local', song.id], ['save', song.id], ['skip', song.id]])
-  assert.deepEqual(home.cache.snapshot().guess.songs, [])
+  assert.deepEqual(home.cache.snapshot().home.songs, [])
 })

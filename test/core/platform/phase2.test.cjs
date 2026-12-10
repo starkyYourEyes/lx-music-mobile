@@ -281,7 +281,7 @@ test('Netease pending preview cannot replace a newly started QQ continuous queue
   const writes = []
   global.state_event = { privateFmUpdated: () => {} }
   const radio = load('src/store/privateFm/action.ts', {
-    '@/core/netease': { getPrivateFm: async() => gate.promise },
+    '@/core/netease': { getPrivateFm: async() => gate.promise, getNeteaseAccountGeneration: () => 0 },
     '@/core/list': { setTempList: async(id, songs) => { writes.push(songs) } },
     '@/core/player/player': { playList: async() => {} },
     './state': state,

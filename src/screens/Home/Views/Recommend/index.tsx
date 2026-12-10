@@ -7,7 +7,7 @@ import Text from '@/components/ui/Text'
 import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { normalizeRecommendHomeSectionOrder, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
-import { initPlatformAccount, type Provider } from '@/core/platform'
+import { generation, initPlatformAccount, type Provider } from '@/core/platform'
 import { pause, play } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
@@ -16,7 +16,7 @@ import { useComponentIds } from '@/store/common/hook'
 import { DAILY_RECOMMEND_TEMP_LIST_ID, loadDailyRecommendSongs, playDailyRecommend } from '@/store/dailyRecommend/action'
 import listState from '@/store/list/state'
 import { useIsPlay, usePlayInfo } from '@/store/player/hook'
-import { enterPrivateFmMode, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
+import { enterPrivateFmMode, preparePrivateFmQueue, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
 import { usePrivateFmState } from '@/store/privateFm/hook'
 import { initRecentPlayList } from '@/store/recentPlay/action'
 import { useRecentPlayList } from '@/store/recentPlay/hook'
@@ -75,7 +75,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const savedOrder = useSettingValue('recommend.homeSectionOrder')
   const order = useMemo(() => normalizeRecommendHomeSectionOrder(savedOrder) as LX.RecommendHomeSectionId[], [savedOrder])
   const netease = useNeteaseHome(wy, account, loggedIn, order, componentId)
-  const platform = usePlatformHome(provider, account, loggedIn, order)
+  const platform = usePlatformHome(provider, account, loggedIn, order, selected)
   const sections = wy ? netease.sections : platform.sections
   const [refreshing, setRefreshing] = useState(false)
   const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
@@ -85,8 +85,14 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const fm = usePrivateFmState()
   const playing = useIsPlay()
   const playInfo = usePlayInfo()
-  const fmModule = provider == 'qq_music' ? 'guess' : 'fm'
-  const dailySection = sections.find(section => section.id == 'daily')
+  const activeFm = fm.isPrivateFmActive && fm.privateFmList[0]?.source == source
+  const neteaseGeneration = wy ? generation('netease') : undefined
+  const preview = fm.preview
+  const previewSong = preview && preview.mode == fm.privateFmMode && preview.accountGeneration == neteaseGeneration ? preview.songs[0] : undefined
+  const fmSong = activeFm ? fm.privateFmList[0] : wy ? previewSong : platform.fm?.songs?.[0]
+  useEffect(() => {
+    if (wy && loggedIn) void preparePrivateFmQueue().catch(() => {})
+  }, [wy, account, neteaseGeneration, loggedIn, fm.privateFmMode, activeFm])
 
   const loadLove = useCallback(async() => { setLove([...(await getListMusics(LIST_IDS.LOVE))]) }, [])
   useEffect(() => {
@@ -125,17 +131,20 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const items = buildQuickGrid({
     platform: source,
     loggedIn,
-    hasDaily: wy || !!dailySection,
-    hasFm: wy || sections.some(section => section.id == fmModule),
+    hasDaily: wy || !!platform.daily,
+    hasFm: wy || !!platform.fm,
   }).map(item => {
     switch (item.kind) {
-      case 'daily': return { ...item, cover: wy ? dailyCover : dailySection?.songs?.[0]?.meta.picUrl ?? undefined }
-      case 'fm': return { ...item, cover: fm.privateFmList[0]?.source == source ? fm.privateFmList[0].meta.picUrl ?? undefined : undefined }
+      case 'daily': return { ...item, cover: wy ? dailyCover : platform.daily?.songs?.[0]?.meta.picUrl ?? undefined }
+      case 'fm': return { ...item, cover: fmSong?.meta.picUrl ?? undefined }
       case 'love': return { ...item, cover: love[0]?.meta.picUrl ?? undefined }
       default: return { ...item, cover: recent[0]?.meta.picUrl ?? undefined }
     }
   })
-  const startFm = () => { void (wy ? enterPrivateFmMode() : platform.radio(fmModule)).catch(report) }
+  const startFm = () => {
+    if (wy) void enterPrivateFmMode().catch(report)
+    else if (platform.fm) void platform.radio(platform.fm.id).catch(report)
+  }
   const openQuick = (item: QuickItem) => {
     switch (item.kind) {
       case 'fm': startFm(); break
@@ -148,8 +157,8 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   }
   const current = (item: QuickItem) => {
     if (playInfo.playerListId != LIST_IDS.TEMP) return false
-    if (item.kind == 'fm') return fm.isPrivateFmActive && fm.privateFmList[0]?.source == source && listState.tempListMeta.id == PRIVATE_FM_TEMP_LIST_ID
-    return item.kind == 'daily' && listState.tempListMeta.id == (wy ? DAILY_RECOMMEND_TEMP_LIST_ID : dailySection?.queueId)
+    if (item.kind == 'fm') return activeFm && listState.tempListMeta.id == PRIVATE_FM_TEMP_LIST_ID
+    return item.kind == 'daily' && listState.tempListMeta.id == (wy ? DAILY_RECOMMEND_TEMP_LIST_ID : platform.daily?.queueId)
   }
   const toggle = (item: QuickItem) => {
     if (current(item)) {
@@ -157,10 +166,11 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
       else play()
     } else if (item.kind == 'fm') startFm()
     else if (wy) void playDailyRecommend().catch(report)
-    else if (dailySection) {
-      void platform.cache.load('daily').then(async() => {
-        const data = platform.cache.snapshot().daily
-        if (data.songs.length) await playSection({ ...dailySection, songs: data.songs }, 0)
+    else if (platform.daily) {
+      const daily = platform.daily
+      void platform.cache.load(daily.id).then(async() => {
+        const data = platform.cache.snapshot()[daily.id]
+        if (data.songs.length) await playSection({ ...daily, title: item.title, songs: data.songs }, 0)
         else toast(data.error ?? t('no_item'))
       }).catch(report)
     }

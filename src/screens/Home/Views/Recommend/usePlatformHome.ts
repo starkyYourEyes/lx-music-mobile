@@ -28,7 +28,7 @@ const titles = {
   fm: 'home_fm',
 } as const
 
-export function usePlatformHome(provider: Provider, account: string, loggedIn: boolean, order: LX.RecommendHomeSectionId[]) {
+export function usePlatformHome(provider: Provider, account: string, loggedIn: boolean, order: LX.RecommendHomeSectionId[], selected?: string) {
   const t = useI18n()
   const cache = platformHomeCache(provider, account)
   const modules = useMemo(() => {
@@ -57,31 +57,62 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
       dislike: provider == 'qq_music' ? async song => platformFeedback(provider, song, true) : undefined,
     }, songs as LX.Music.MusicInfoOnline[])
   }
-  const sections: HomeSection[] = modules.map(module => {
+  const fmId = provider == 'qq_music' ? 'guess' : 'fm'
+  const queueId = (id: string) => 'platform_' + provider + '_' + id
+  const shortcut = (id: string) => modules.some(module => module.id == id)
+    ? { id, queueId: queueId(id), songs: data[id]?.songs }
+    : undefined
+  const sections = modules.flatMap<HomeSection>(module => {
     const id = module.id
+    if ((id == 'daily' || id == fmId) && id != selected) return []
     const value = data[id]
-    return {
-      id,
-      title: t(provider == 'qq_music' && id == 'daily' ? 'home_qq_daily' : titles[id as keyof typeof titles]),
-      queueId: 'platform_' + provider + '_' + id,
-      songs: value?.songs,
-      playlists: value?.playlists.map(item => ({ ...item, platformDetail: !(provider == 'qq_music' && id == 'public'), author: '', source: provider == 'qq_music' ? 'tx' : 'kg' })),
+    const shared = {
       loading: !value || value.loading,
       error: value?.error,
       onRefresh: () => { void cache.load(id, true) },
-      onRadio: module.continuous ? () => { void radio(id).catch(error => { toast(String(error)) }) } : undefined,
-      onFeedback: provider == 'qq_music' && loggedIn ? async(song, dislike) => {
-        const expected = generation(provider)
-        if (!dislike) await favoriteSong(song)
-        assertGeneration(provider, expected)
-        try { await platformFeedback(provider, song, dislike) } catch (error) {
-          if (!dislike) throw new Error(t('home_qq_sync_failed', { error: String(error) }))
-          throw error
-        }
-        if (dislike) cache.removeSong(id, song.id)
-        toast(t(dislike ? 'home_qq_skipped' : 'home_qq_saved'))
-      } : undefined,
     }
+    const playlists: HomeSection['playlists'] = value?.playlists.map(item => ({
+      ...item,
+      platformDetail: !(provider == 'qq_music' && id == 'public'),
+      author: '',
+      source: provider == 'qq_music' ? 'tx' : 'kg',
+    }))
+    const onFeedback: HomeSection['onFeedback'] = provider == 'qq_music' && loggedIn ? async(song, dislike) => {
+      const expected = generation(provider)
+      if (!dislike) await favoriteSong(song)
+      assertGeneration(provider, expected)
+      try { await platformFeedback(provider, song, dislike) } catch (error) {
+        if (!dislike) throw new Error(t('home_qq_sync_failed', { error: String(error) }))
+        throw error
+      }
+      if (dislike) cache.removeSong(id, song.id)
+      toast(t(dislike ? 'home_qq_skipped' : 'home_qq_saved'))
+    } : undefined
+    if (provider == 'qq_music' && id == 'home' && selected != id) {
+      const rows: HomeSection[] = [
+        { ...shared, id: 'home_playlists', title: t('home_qq_playlists'), playlists },
+        { ...shared, id: 'home_songs', title: t('home_qq_songs'), songs: value?.songs, queueId: queueId('home_songs'), onFeedback },
+      ]
+      if (shared.loading || shared.error) return rows
+      return rows.filter(row => row.id == selected || !!row.playlists?.length || !!row.songs?.length)
+    }
+    return [{
+      ...shared,
+      id,
+      title: t(provider == 'qq_music' && id == 'daily' ? 'home_qq_daily' : titles[id as keyof typeof titles]),
+      queueId: queueId(id),
+      songs: value?.songs,
+      playlists,
+      onFeedback,
+      onRadio: module.continuous ? () => { void radio(id).catch(error => { toast(String(error)) }) } : undefined,
+    }]
   })
-  return { sections, radio, cache, refresh: async() => Promise.all(modules.map(async module => cache.load(module.id, true))) }
+  return {
+    sections,
+    daily: shortcut('daily'),
+    fm: shortcut(fmId),
+    radio,
+    cache,
+    refresh: async() => Promise.all(modules.map(async module => cache.load(module.id, true))),
+  }
 }

@@ -1,4 +1,4 @@
-import { getPrivateFm, trashPrivateFmMusic as trashMusic } from '@/core/netease'
+import { getNeteaseAccountGeneration, getPrivateFm, trashPrivateFmMusic as trashMusic } from '@/core/netease'
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
 import state from './state'
@@ -6,13 +6,15 @@ import { LIST_IDS } from '@/config/constant'
 import { appendUniqueMusicInfos, getMusicIdentity } from './helpers'
 
 export const PRIVATE_FM_TEMP_LIST_ID = 'wy_private_fm'
-let preparePrivateFmPromise: Promise<LX.Music.MusicInfoOnline[]> | null = null
+let pendingPreview: { accountGeneration: number, request: Promise<LX.Music.MusicInfoOnline[]> } | null = null
+let activeNeteaseAccount: number | null = null
+let modeRevision = 0
 let appendNextSongsPromise: Promise<LX.Music.MusicInfoOnline[]> | null = null
 let platformRadio: { provider: string, load: () => Promise<LX.Music.MusicInfoOnline[]>, current: () => boolean, dislike?: (song: LX.Music.MusicInfo) => Promise<void> } | null = null
 let radioGeneration = 0
 const replaceRadioRequests = () => {
   radioGeneration++
-  preparePrivateFmPromise = null
+  activeNeteaseAccount = null
   appendNextSongsPromise = null
   state.isLoadingPrivateFm = false
 }
@@ -46,45 +48,55 @@ const emitPrivateFmState = () => {
 }
 
 export const setPrivateFmMode = (mode: LX.Netease.PrivateFmModeId) => {
+  if (mode == state.privateFmMode) return
+  modeRevision++
   state.privateFmMode = mode
+  state.preview = null
+  pendingPreview = null
+  activeNeteaseAccount = null
   emitPrivateFmState()
 }
 
-export const preparePrivateFmQueue = async(force = false) => {
-  if (preparePrivateFmPromise) return preparePrivateFmPromise
-  if (appendNextSongsPromise) return appendNextSongsPromise
-  if (state.privateFmList.length && (!force || state.isPrivateFmActive)) return state.privateFmList
-  state.isLoadingPrivateFm = true
-  emitPrivateFmState()
-  const expected = radioGeneration
-  const promise = (async() => {
-    const songs = await getPrivateFm({ mode: state.privateFmMode, limit: 3 })
-    if (expected != radioGeneration || platformRadio) return state.privateFmList
-    state.privateFmList = songs
-    return state.privateFmList
-  })()
-  preparePrivateFmPromise = promise
-  return promise.finally(() => {
-    if (preparePrivateFmPromise == promise) {
-      preparePrivateFmPromise = null
-      state.isLoadingPrivateFm = false
+export const preparePrivateFmQueue = async() => {
+  const mode = state.privateFmMode
+  const accountGeneration = getNeteaseAccountGeneration()
+  if (activeNeteaseAccount == accountGeneration && state.privateFmList.length) {
+    return appendNextSongsPromise ?? state.privateFmList
+  }
+  const preview = state.preview
+  if (preview?.mode == mode && preview.accountGeneration == accountGeneration) return preview.songs
+  if (pendingPreview?.accountGeneration == accountGeneration) return pendingPreview.request
+
+  const request = getPrivateFm({ mode, limit: 3 }).then(songs => {
+    if (pendingPreview?.request != request || getNeteaseAccountGeneration() != accountGeneration) return []
+    if (songs.length) {
+      state.preview = { mode, accountGeneration, songs }
       emitPrivateFmState()
     }
+    return songs
+  }).finally(() => {
+    if (pendingPreview?.request == request) pendingPreview = null
   })
+  pendingPreview = { accountGeneration, request }
+  return request
 }
 
 export const enterPrivateFmMode = async(index = 0) => {
-  if (platformRadio) {
-    platformRadio = null
-    replaceRadioRequests()
-    state.isPrivateFmActive = false
-    state.privateFmList = []
-  }
   const expected = radioGeneration
-  await preparePrivateFmQueue(true)
-  if (expected != radioGeneration) return
-  await setTempList(PRIVATE_FM_TEMP_LIST_ID, state.privateFmList)
-  if (expected != radioGeneration) return
+  const revision = modeRevision
+  const accountGeneration = getNeteaseAccountGeneration()
+  const current = (radio: number) => radio == radioGeneration && revision == modeRevision && accountGeneration == getNeteaseAccountGeneration()
+  const songs = await preparePrivateFmQueue()
+  if (!songs.length || !current(expected)) return
+
+  const started = ++radioGeneration
+  await setTempList(PRIVATE_FM_TEMP_LIST_ID, songs)
+  if (!current(started)) return
+  replaceRadioRequests()
+  platformRadio = null
+  activeNeteaseAccount = accountGeneration
+  state.privateFmList = songs
+  state.preview = null
   state.isPrivateFmActive = true
   emitPrivateFmState()
   await playList(LIST_IDS.TEMP, index)
