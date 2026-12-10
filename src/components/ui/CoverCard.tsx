@@ -22,7 +22,7 @@ export const CoverCard = memo(({ coverNativeID, uri, title, subtitle = '', shape
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={[title, subtitle].filter(Boolean).join(' · ')} onPress={onPress} onLongPress={onLongPress}
       style={{ width: size, minWidth: sizes.touch, minHeight: sizes.touch, borderRadius: radius.card }}>
       <Cover nativeID={coverNativeID} uri={uri} size={size} round={shape === 'round'} />
-      <Text numberOfLines={1} ellipsizeMode="tail" size={font.title} color={theme['c-text']} style={{ marginTop: space.small }}>{title || ' '}</Text>
+      <Text numberOfLines={2} ellipsizeMode="tail" size={font.title} color={theme['c-text']} style={{ marginTop: space.small }}>{title || ' '}</Text>
       <Text numberOfLines={1} ellipsizeMode="tail" size={font.secondary} color={theme['c-text-sub']}>{subtitle || ' '}</Text>
     </TouchableOpacity>
   )

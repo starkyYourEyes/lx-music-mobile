@@ -30,15 +30,40 @@ test('the fixed account header paints the theme background', () => {
   assert.equal(Object.assign({}, ...[header.props.style].flat()).backgroundColor, '#121212')
 })
 
-test('cover cards reserve both single-line labels even when the subtitle is empty', () => {
+test('cover cards allow two title lines and reserve one subtitle line', () => {
   const { CoverCard } = load('src/components/ui/CoverCard.tsx', {
     'react-native': native, './tokens': tokens, './Text': 'Text', './Cover': { Cover: 'Cover' },
     '@/store/theme/hook': { useTheme: () => ({}) },
   })
   for (const subtitle of ['', 'Singer '.repeat(30)]) {
     const card = render(CoverCard, { size: 128, shape: 'square', title: 'Title '.repeat(30), subtitle, onPress() {} })
-    assert.deepEqual(elements(card, 'Text').map(line => line.props.numberOfLines), [1, 1])
+    assert.deepEqual(elements(card, 'Text').map(line => line.props.numberOfLines), [2, 1])
+    assert.ok(elements(card, 'Text')[1].props.children)
   }
+})
+
+test('home shelf height includes two title lines and a subtitle at the effective font scale', () => {
+  const { homeShelfRowHeight } = load('src/components/ui/cardLayout.ts', { './tokens': tokens })
+  // At 1× the header occupies 44 dp and the labels 48 + 20 dp.
+  assert.equal(homeShelfRowHeight(1), 264)
+  // At 2× the header needs 60 dp and the labels 96 + 39 dp.
+  assert.equal(homeShelfRowHeight(2), 347)
+})
+
+test('quick cards share a height that fits two title lines with app and system scaling', () => {
+  const Cards = load(directory + 'SpecialCards.tsx', {
+    'react-native': { ...native, useWindowDimensions: () => ({ fontScale: 1.6 }) },
+    '@/components/ui/cardLayout': load('src/components/ui/cardLayout.ts', { './tokens': tokens }),
+    '@/components/ui': { ...tokens, IconButton: 'Button' }, '@/components/ui/Text': 'Text',
+    '@/components/ui/Cover': { Cover: 'Cover' }, '@/components/common/Icon': { Icon: 'Icon' },
+    '@/lang': lang, '@/store/theme/hook': { useTheme: () => ({}) }, '@/store/common/hook': { useFontSize: () => 1.25 },
+  }).default
+  const items = [{ kind: 'love', id: '1', title: 'Favorites' }, { kind: 'daily', id: '2', title: 'Daily recommendations' }]
+  const grid = render(Cards, { items, isPlaying: () => false })
+  const heights = grid.props.children.map(cell => Object.assign({}, ...[cell.props.children.props.style].flat()).height)
+  assert.deepEqual(elements(grid, 'Text').map(line => line.props.numberOfLines), [2, 2])
+  assert.equal(heights[0], heights[1])
+  assert.ok(heights[0] >= 78)
 })
 
 test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback on long press', async() => {

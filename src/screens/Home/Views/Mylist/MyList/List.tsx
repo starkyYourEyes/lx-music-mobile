@@ -173,7 +173,7 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
         }}>
         <Artwork item={item} side={side} visible={visible.has(item.id)} />
         <View style={[styles.labels, grid && { alignSelf: 'stretch', paddingRight: more ? size.touch : 0 }]}>
-          <Text numberOfLines={1} size={font.title} color={theme['c-text']}>{item.name}</Text>
+          <Text numberOfLines={grid ? 2 : 1} size={font.title} color={theme['c-text']}>{item.name}</Text>
           {subtitle ? <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{subtitle}</Text> : null}
         </View>
       </Pressable>

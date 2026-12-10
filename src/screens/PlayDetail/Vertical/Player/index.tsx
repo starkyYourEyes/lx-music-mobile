@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { IconButton, font, radius, space } from '@/components/ui'
+import { IconButton, Marquee, font, radius, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import PlayQueueModal from '@/components/player/PlayQueueModal'
 import { LIST_IDS, NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
@@ -55,7 +55,7 @@ export default function Player({ info, song, sourceName, visible, artwork, onCom
     <View style={[styles.row, artwork && styles.withArtwork]}>
       {artwork}
       <View style={styles.text}>
-        <Text size={font.pageTitle} numberOfLines={1} style={styles.title}>{info.name || t('ui_player_empty')}</Text>
+        <Marquee size={font.pageTitle} style={styles.title}>{info.name || t('ui_player_empty')}</Marquee>
         <Text size={font.title} numberOfLines={1} color={theme['c-text-sub']}>{info.singer}</Text>
       </View>
       {song && <Favorite key={song.id} songId={song.id} />}

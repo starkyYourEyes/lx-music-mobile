@@ -1,7 +1,8 @@
-import { font, size, space } from '@/components/ui/tokens'
+import { size, space } from '@/components/ui/tokens'
+import { coverCardLabelHeight } from '@/components/ui/cardLayout'
 
 export function getLibraryGridLayout(width: number, availableHeight: number, landscape: boolean, fontScale: number) {
-  const labelHeight = Math.max(size.touch, Math.ceil((font.title + font.secondary) * fontScale * 1.5))
+  const labelHeight = Math.max(size.touch, coverCardLabelHeight(fontScale))
   const rowSpacing = labelHeight + space.gutter
   // Include a trailing gap so each column has the same pitch.
   const span = width - 2 * space.gutter + space.medium

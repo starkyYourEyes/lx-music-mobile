@@ -8,8 +8,13 @@ const directory = 'src/screens/Home/Views/Mylist/'
 const tokens = load('src/components/ui/tokens.ts')
 const theme = { useTheme: () => ({}) }
 const lang = { useI18n: () => key => key }
-const native = { View: 'View', FlatList: 'FlatList', Pressable: 'Pressable', TouchableOpacity: 'Chip', StyleSheet: { create: styles => styles } }
-const layoutModule = () => load(directory + 'libraryLayout.ts', { '@/components/ui/tokens': tokens })
+const native = {
+  View: 'View', FlatList: 'FlatList', Pressable: 'Pressable', TouchableOpacity: 'Chip',
+  StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width: 360, fontScale: 1 }),
+}
+const layoutModule = () => load(directory + 'libraryLayout.ts', {
+  '@/components/ui/tokens': tokens, '@/components/ui/cardLayout': load('src/components/ui/cardLayout.ts', { './tokens': tokens }),
+})
 
 test('横屏隐藏搜索和音乐库的大标题并保留音乐库操作，竖屏显示大标题', () => {
   const mocks = {
@@ -59,13 +64,13 @@ for (const [name, width, height, landscape, columns] of [
   })
 }
 
-test('大字号横屏网格保留两行文字和最小封面', () => {
+test('大字号横屏网格保留两行标题、一行副标题和最小封面', () => {
   const { getLibraryGridLayout } = layoutModule()
-  // At double font size the two labels need 87 dp, plus 16 dp for spacing.
+  // At double font size the three lines need 135 dp, even in a shorter viewport.
   const layout = getLibraryGridLayout(480, 199, true, 2)
   assert.equal(layout.columns, 4)
   assert.equal(layout.side, 2 * tokens.size.cover)
-  assert.equal(layout.rowHeight, 199)
+  assert.equal(layout.rowHeight, 247)
 })
 
 function loadLibraryList() {
@@ -76,6 +81,20 @@ function loadLibraryList() {
     '@/utils/data': {}, '@/config/constant': {}, '../libraryLayout': layoutModule(),
   }).default
 }
+
+test('音乐库网格标题最多两行，列表标题和副标题各一行', () => {
+  const renderer = new Renderer()
+  const List = loadLibraryList()
+  const sections = [{ id: 'lists', entries: [{ id: 'playlist', name: 'Playlist title', subtitle: 'Author' }] }]
+  for (const grid of [false, true]) {
+    renderer.render(React.createElement(List, { sections, grid, landscape: false, scrollKey: 'all' }))
+    const list = renderer.getRenderOutput().props.children.props
+    const row = list.renderItem({ item: list.data[0], index: 0 })
+    const labels = row.props.children[0].props.children[0].props.children[1].props.children
+    assert.deepEqual(labels.map(label => label.props.numberOfLines), [grid ? 2 : 1, 1])
+  }
+  renderer.unmount()
+})
 
 test('横屏首行接续置顶条目，有标题的歌单另起一行', () => {
   const renderer = new Renderer()
@@ -108,12 +127,29 @@ test('平台歌单按实测列表高度扣除选择器和分组标题', () => {
   page().onLayout(layout(480, 400))
   list().ListHeaderComponent.props.onLayout(layout(480, 44))
   assert.equal(list().data[1].entries.length, 2)
-  page().onLayout(layout(480, 250))
-  const { offset, length } = list().getItemLayout(null, 1)
-  assert.equal(offset, 88)
-  assert.ok(offset + length <= 250, `首行底边为 ${offset + length} dp`)
-  assert.equal(list().data[1].entries.length, 4)
+  for (const height of [268, 250]) {
+    page().onLayout(layout(480, height))
+    const { offset, length } = list().getItemLayout(null, 1)
+    assert.equal(offset, 88)
+    assert.equal(offset + length, 268)
+    assert.equal(list().data[1].entries.length, 4)
+  }
   renderer.unmount()
+})
+
+test('横向标签随文字伸展并以屏幕两侧边距限制长词', () => {
+  const { ChipBar } = load('src/components/ui/ChipBar.tsx', {
+    'react-native': native, './tokens': tokens, './Text': 'Text', '@/store/theme/hook': theme,
+  })
+  const item = { id: 'platform', label: 'Platform playlists' }
+  const list = ChipBar({ items: [item], value: item.id, onChange() {} }).props
+  const chip = list.renderItem({ item }).props
+  const style = Object.assign({}, ...chip.style.flat())
+  assert.equal(style.width, undefined)
+  assert.equal(style.minWidth, tokens.size.chip)
+  assert.equal(style.maxWidth, 328)
+  assert.ok(style.paddingHorizontal > 0)
+  assert.equal(list.getItemLayout, undefined)
 })
 
 test('筛选标签在横屏边栏换行，竖屏保持横向单行', () => {

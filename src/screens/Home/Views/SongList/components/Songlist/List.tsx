@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type Re
 import { FlatList, RefreshControl, StyleSheet, TouchableOpacity, useWindowDimensions, View, type ViewToken } from 'react-native'
 import { CoverCard, CoverVisible, PlaylistRow, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
+import { coverCardLabelHeight } from '@/components/ui/cardLayout'
 import { useI18n } from '@/lang'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useFontSize } from '@/store/common/hook'
@@ -45,7 +46,7 @@ export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRef
   const [headerHeight, setHeaderHeight] = useState(0)
   const grid = layout == 'grid'
   const coverSize = Math.max(0, Math.floor((width - space.gutter * 2 - space.medium) / 2))
-  const rowHeight = grid ? coverSize + Math.ceil((font.title + font.secondary) * appFont * fontScale * 1.5) + space.small + space.gutter : size.row
+  const rowHeight = grid ? coverSize + coverCardLabelHeight(appFont * fontScale) + space.small + space.gutter : size.row
 
   useImperativeHandle(ref, () => ({
     setList(list, showSource = false) {

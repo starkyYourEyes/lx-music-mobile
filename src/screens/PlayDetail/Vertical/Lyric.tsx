@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { FlatList, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native'
-import { font, IconButton, radius, size, space } from '@/components/ui'
+import { font, IconButton, Marquee, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { toggleRoma, toggleTranslation } from '@/core/lyric'
 import { updateSetting } from '@/core/common'
@@ -134,7 +134,7 @@ export default function Lyric({ visible, direction = 'vertical', onClose }: {
     <View style={styles.header}>
       {onClose && <IconButton icon="chevron-left" accessibilityLabel={t('phase1_back')} onPress={onClose} />}
       <View style={styles.heading}>
-        <Text size={font.title} numberOfLines={1} style={styles.bold}>{info.name || t('player_lyrics')}</Text>
+        <Marquee center size={font.title} style={styles.bold}>{info.name || t('player_lyrics')}</Marquee>
         <Text size={font.secondary} numberOfLines={1}>{info.singer}</Text>
       </View>
       <IconButton icon="slider" accessibilityLabel={t('player_lyric_settings')} onPress={() => {

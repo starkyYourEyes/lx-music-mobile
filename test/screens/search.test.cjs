@@ -79,10 +79,11 @@ test('leaderboards expose one entry per board and retain platform selection and 
   const states = ['kg', boards, 'ready', 0]
   const Screen = load('src/screens/Home/Views/Leaderboard/index.tsx', {
     react: { useEffect() {}, useState: initial => [states.length ? states.shift() : initial, () => {}] },
-    'react-native': { View: 'View', FlatList: 'List', TouchableOpacity: 'Button', StyleSheet: { create: value => value } },
+    'react-native': { View: 'View', FlatList: 'List', TouchableOpacity: 'Button', StyleSheet: { create: value => value }, useWindowDimensions: () => ({ fontScale: 2 }) },
     '@/components/ui': { ...load('src/components/ui/tokens.ts'), ChipBar: 'Chips', IconButton: 'IconButton' },
     '@/components/ui/Text': 'Text', '@/components/common/Icon': { Icon: 'Icon' },
-    '@/core/leaderboard': {}, '@/store/leaderboard/state': { sources: ['kg'] }, '@/utils/tools': {},
+    '@/core/leaderboard': {}, '@/store/leaderboard/state': { sources: ['kg'] }, '@/utils/tools': {}, '@/store/common/hook': { useFontSize: () => 1 },
+    '@/components/ui/cardLayout': load('src/components/ui/cardLayout.ts', { './tokens': load('src/components/ui/tokens.ts') }),
     '@/navigation': { navigations: { pushSonglistDetailScreen: (...args) => pushes.push(args) } },
     '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
     '@/utils/data': { saveLeaderboardSetting() {} }, '../SongList/components/PlatformBar': 'PlatformBar', './listAction': {},
@@ -90,6 +91,13 @@ test('leaderboards expose one entry per board and retain platform selection and 
   const grid = Screen({ initialSource: 'kg', componentId: 'browse' }).props.children.props
   assert.deepEqual([grid.ListHeaderComponent.props.children].flat().filter(Boolean).map(node => node.type), ['PlatformBar'])
   assert.deepEqual(grid.data, boards)
-  grid.renderItem({ item: boards[0] }).props.children.props.children[0].props.onPress()
+  const cell = grid.renderItem({ item: boards[0] })
+  const body = cell.props.children.props.children[0].props
+  assert.equal(body.children[1].props.numberOfLines, 2)
+  const { length, offset } = grid.getItemLayout(null, 1)
+  assert.equal(offset, length)
+  assert.equal(Object.assign({}, ...[cell.props.style].flat()).height, length)
+  assert.ok(length >= 96 + 24 + 2 * 12 + 12)
+  body.onPress()
   assert.deepEqual(pushes, [['browse', { id: 'kg_1', name: 'Top', source: 'kg', author: '' }, 'leaderboard']])
 })

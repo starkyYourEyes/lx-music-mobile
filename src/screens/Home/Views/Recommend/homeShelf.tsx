@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { FlatList, RefreshControl, View, useWindowDimensions, type ViewToken } from 'react-native'
 import { CoverVisible, IconButton, SectionHeader, Shelf, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
+import { homeShelfRowHeight } from '@/components/ui/cardLayout'
 import { LIST_IDS } from '@/config/constant'
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
@@ -112,7 +113,7 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     ref.current?.scrollToOffset({ offset: Math.min(initialOffset.current, max), animated: false })
   }
   const scale = useFontSize() * useWindowDimensions().fontScale
-  const height = size.shelfCard + size.touch + Math.ceil((font.title + font.secondary) * scale * 1.5) + space.large
+  const height = homeShelfRowHeight(scale)
   const rowHeight = (section: HomeSection) => (section.songs?.length ?? 0) + (section.playlists?.length ?? 0) > 0 ? height : size.touch * 2 + space.gutter
   if (selected) {
     const section = sections.find(item => item.id == selected)
