@@ -120,3 +120,34 @@ test('createLikedReporter holds reports while a dialog is open and shows them af
   assert.deepEqual(calls[1].message.split('\n').map(line => line.split('：').at(-1)), ['second', 'third'])
   dialogs[1].resolve()
 })
+
+test('createLikedReporter stops waiting for a dialog that never closes and a late close does not show twice', async() => {
+  const calls = []
+  const dialogs = []
+  const report = createLikedReporter((title, message) => {
+    calls.push(message)
+    const dialog = deferred()
+    dialogs.push(dialog)
+    return dialog.promise
+  }, t, 5, 150)
+  report({ provider: 'netease', action: 'add', failed: failures(1, 'first') })
+  await wait(20)
+  assert.equal(calls.length, 1)
+  // 第一个框一直不回调：超时后，之后的报告照常弹出
+  report({ provider: 'netease', action: 'add', failed: failures(1, 'second') })
+  await wait(100)
+  assert.equal(calls.length, 1)
+  await wait(70)
+  assert.equal(calls.length, 2)
+  assert.match(calls[1], /second/)
+  // 第一个框迟到的关闭不能放行第二个框还开着时到达的报告
+  report({ provider: 'netease', action: 'remove', failed: failures(1, 'third') })
+  dialogs[0].resolve()
+  await wait(20)
+  assert.equal(calls.length, 2)
+  dialogs[1].resolve()
+  await wait(20)
+  assert.equal(calls.length, 3)
+  assert.match(calls[2], /third/)
+  dialogs[2].resolve()
+})

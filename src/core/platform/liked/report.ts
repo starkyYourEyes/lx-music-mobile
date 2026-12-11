@@ -29,8 +29,9 @@ export const formatLikedReports = (reports: LikedReport[], t: Translate): { titl
   return { title: t('liked_sync_failed_title'), message: lines.join('\n') }
 }
 
-// 短时间内的报告合并成一个框；框还开着时来的报告等它关掉后再合并弹出，不叠加
-export const createLikedReporter = (show: (title: string, message: string) => Promise<void>, t: Translate, windowMs = 800) => {
+// 短时间内的报告合并成一个框；框还开着时来的报告等它关掉后再合并弹出，不叠加。
+// 框一直不回调（例如弹框宿主已卸载）时，最多等 showTimeoutMs 就当它已关掉，免得之后的报告全被扣住
+export const createLikedReporter = (show: (title: string, message: string) => Promise<void>, t: Translate, windowMs = 800, showTimeoutMs = 60_000) => {
   const pending: LikedReport[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
   let showing = false
@@ -42,10 +43,17 @@ export const createLikedReporter = (show: (title: string, message: string) => Pr
     timer = null
     const { title, message } = formatLikedReports(pending.splice(0), t)
     showing = true
-    void Promise.resolve().then(async() => { await show(title, message) }).catch(() => {}).finally(() => {
+    // 关闭和超时谁先到算谁，只放行一次；迟到的那个不会提前放行后面的框
+    let closed = false
+    const close = () => {
+      if (closed) return
+      closed = true
+      clearTimeout(safety)
       showing = false
       schedule()
-    })
+    }
+    const safety = setTimeout(close, showTimeoutMs)
+    void Promise.resolve().then(async() => { await show(title, message) }).catch(() => {}).finally(close)
   }
 
   return (report: LikedReport) => {
