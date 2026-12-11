@@ -22,6 +22,9 @@ export const qqSongType = (type?: number): number => {
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
+// 登录失效要交给外层 accountCall 刷新凭据并重试，不能算作单首失败
+const isAuthError = (error: unknown) => (error as Error | null)?.name == 'QQMusicAuthError'
+
 const positiveId = (value: unknown) => {
   const id = typeof value == 'string' && /^\d+$/.test(value) ? Number(value) : value
   return typeof id == 'number' && Number.isSafeInteger(id) && id > 0 ? id : null
@@ -81,6 +84,7 @@ export const createQQLiked = ({ getUserPlaylists, getLikedSongs, resolveSongIds,
       await send([...refs.values()])
       result.done.push(...batch.map(item => item.song))
     } catch (error) {
+      if (isAuthError(error)) throw error
       const message = errorMessage(error)
       result.failed.push(...batch.map(({ song }): LikedFailure => ({ song, error: message })))
     }
@@ -117,6 +121,7 @@ export const createQQLiked = ({ getUserPlaylists, getLikedSongs, resolveSongIds,
           else result.failed.push({ song, error: '查不到 QQ 音乐歌曲 ID' })
         }
       } catch (error) {
+        if (isAuthError(error)) throw error
         const message = errorMessage(error)
         result.failed.push(...unresolved.map((song): LikedFailure => ({ song, error: message })))
       }

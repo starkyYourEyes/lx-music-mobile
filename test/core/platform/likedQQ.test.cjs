@@ -262,3 +262,16 @@ test('QQ created playlist with dirid 201 is marked liked', async() => {
   const list = await service.getUserPlaylists()
   assert.deepEqual(list.map(item => [item.id, item.liked === true]), [['500', true], ['501', false], ['9876', false]])
 })
+
+test('QQ auth errors from resolve, add and remove are rethrown, not reported as failed', async() => {
+  const authError = () => new qqSong.QQMusicAuthError()
+  const addFails = createService([], { addLiked: async() => { throw authError() } })
+  await assert.rejects(addFails.service.add([song('a', { id: 1 })]), { name: 'QQMusicAuthError' })
+
+  const resolveFails = createService([], { resolveSongIds: async() => { throw authError() } })
+  await assert.rejects(resolveFails.service.add([song('a', { id: 1 }), song('b')]), { name: 'QQMusicAuthError' })
+  assert.deepEqual(resolveFails.calls.add, [])
+
+  const removeFails = createService([song('a', { id: 11 })], { removeLiked: async() => { throw authError() } })
+  await assert.rejects(removeFails.service.remove([song('a')]), { name: 'QQMusicAuthError' })
+})
