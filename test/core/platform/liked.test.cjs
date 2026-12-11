@@ -35,6 +35,15 @@ test('likedKeys uses the QQ songmid and adds the numeric id only when it is a po
   assert.equal(likedProvider(song('tx', 'tx_mid1', { songId: 'mid1' })), 'qq_music')
 })
 
+test('likedKeys also gives legacy QQ songs whose songId is the numeric id an id key', () => {
+  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '300' })), ['mid:300', 'id:300'])
+  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '300', id: 300 })), ['mid:300', 'id:300'])
+  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '0' })), ['mid:0'])
+  assert.deepEqual(likedKeys(song('tx', 'tx_m3', { songId: '003a' })), ['mid:003a'])
+  const platformRow = song('tx', 'tx_mid1', { songId: 'mid1', id: 300 })
+  assert.equal(sameLikedSong(song('tx', 'tx_300', { songId: '300' }), platformRow), true)
+})
+
 test('KuGou and every other source have no liked provider or keys this round', () => {
   for (const source of ['kg', 'kw', 'mg', 'local', 'webdav']) {
     const item = song(source, `${source}_1`, { songId: '1', hash: 'ABC' })

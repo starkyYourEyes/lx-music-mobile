@@ -131,6 +131,19 @@ test('remove skips songs missing on platform', async() => {
   assert.deepEqual(allMissing, { done: [], skipped: [missing], failed: [] })
 })
 
+test('remove matches a legacy song whose songId is the numeric id and removes the platform row', async() => {
+  const { service, calls } = createService([song('mid1', { id: 300, songType: 111 }), song('mid2', { id: 12 })])
+  const legacy = song('300')
+  const result = await service.remove([legacy])
+  assert.deepEqual(calls.remove, [[{ songId: 300, songType: 111 }]])
+  assert.deepEqual(result, { done: [legacy], skipped: [], failed: [] })
+
+  // 同一首加入时也认得出平台上已有，不会重复加
+  const add = await service.add([legacy])
+  assert.deepEqual(calls.add, [])
+  assert.deepEqual(add, { done: [], skipped: [legacy], failed: [] })
+})
+
 test('remove batch failure fails every matched song', async() => {
   const { service } = createService([song('a', { id: 11 })], { removeLiked: async() => { throw new Error('nope') } })
   const local = song('a')
