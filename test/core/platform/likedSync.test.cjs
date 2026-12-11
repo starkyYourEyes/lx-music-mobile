@@ -4,6 +4,8 @@ const load = require('../../helpers/load-ts-module.cjs')
 
 const keys = load('src/core/platform/liked/keys.ts')
 const { createLikedSync } = load('src/core/platform/liked/sync.ts', { './keys': keys })
+const { createLikedReporter } = load('src/core/platform/liked/report.ts')
+const zhCn = require('../../../src/lang/zh-cn.json')
 
 const song = (source, id, meta = {}) => ({ id: `${source}_${id}`, name: `${source}-${id}`, singer: 's', source, interval: null, meta: { songId: String(id), albumName: '', ...meta } })
 const deferred = () => {
@@ -12,11 +14,13 @@ const deferred = () => {
   return { promise, resolve: complete }
 }
 const tick = () => new Promise(resolve => setImmediate(resolve))
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const ok = (songs, extra = {}) => ({ done: songs, skipped: [], failed: [], ...extra })
 
 const createHarness = (overrides = {}) => {
   const calls = []
   const reports = []
+  const reportCalls = []
   const synced = []
   const serviceFor = provider => ({
     locate: async() => { throw new Error('unexpected locate') },
@@ -33,11 +37,15 @@ const createHarness = (overrides = {}) => {
       return services.get(provider)
     },
     run: async(provider, task) => task(),
-    report: report => { reports.push(report) },
+    // report 每次收到一次操作的全部失败报告；reports 摊平方便断言
+    report: batch => {
+      reportCalls.push(batch)
+      reports.push(...batch)
+    },
     onSynced: provider => { synced.push(provider) },
     ...overrides,
   }
-  return { sync: createLikedSync(deps), calls, reports, synced, services }
+  return { sync: createLikedSync(deps), calls, reports, reportCalls, synced, services }
 }
 
 const operations = calls => calls.filter(call => call[1] != 'service')
@@ -178,6 +186,41 @@ test('skipped songs do not report', async() => {
   await harness.sync.added([a, song('wy', 2)])
   assert.equal(harness.reports.length, 1)
   assert.deepEqual(harness.synced, ['netease'])
+})
+
+test('one local operation reports every failed provider in a single call after all of them finish', async() => {
+  const harness = createHarness()
+  const gate = deferred()
+  const [a, b] = [song('wy', 1), song('tx', 'b')]
+  let wyFailed = false
+  harness.services.set('netease', { add: async songs => { wyFailed = true; return { done: [], skipped: [], failed: songs.map(item => ({ song: item, error: 'wy down' })) } } })
+  harness.services.set('qq_music', { add: async() => { await gate.promise; throw new Error('tx down') } })
+  const pending = harness.sync.added([a, b])
+  await tick()
+  assert.ok(wyFailed)
+  assert.deepEqual(harness.reportCalls, [])
+  gate.resolve()
+  await pending
+  assert.equal(harness.reportCalls.length, 1)
+  assert.deepEqual(harness.reportCalls[0].map(item => [item.provider, item.action, item.failed.map(f => [f.song.id, f.error])]).sort(), [
+    ['netease', 'add', [['wy_1', 'wy down']]],
+    ['qq_music', 'add', [['tx_b', 'tx down']]],
+  ])
+})
+
+test('a platform that finishes long after another still ends up in the same dialog', async() => {
+  const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
+  const t = (key, vars) => fill(zhCn[key], vars)
+  const shown = []
+  const reporter = createLikedReporter(async(title, message) => { shown.push({ title, message }) }, t, 10)
+  const harness = createHarness({ report: reports => { for (const item of reports) reporter(item) } })
+  harness.services.set('netease', { add: async() => { throw new Error('wy down') } })
+  harness.services.set('qq_music', { add: async() => { await wait(60); throw new Error('tx down') } })
+  await harness.sync.added([song('wy', 1), song('tx', 'b')])
+  await wait(40)
+  assert.equal(shown.length, 1)
+  assert.match(shown[0].message, /wy down/)
+  assert.match(shown[0].message, /tx down/)
 })
 
 // ---- src/event/listEvent.ts ----

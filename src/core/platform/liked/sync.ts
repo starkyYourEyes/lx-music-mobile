@@ -6,7 +6,7 @@ export interface LikedSyncDeps {
   isLoggedIn: (p: Provider) => boolean | Promise<boolean> // 手机端要先确保账号已从存储读出，所以允许异步
   service: (p: Provider) => LikedService
   run: <T>(p: Provider, task: () => Promise<T>) => Promise<T> // 线上传 accountCall
-  report: (r: LikedReport) => void
+  report: (reports: LikedReport[]) => void // 一次本地操作最多调用一次，带上所有失败平台的报告
   onSynced?: (p: Provider) => void // 某平台这一批里有 done 时调用；手机端不用，桌面端用它刷新复制列表
 }
 
@@ -44,10 +44,13 @@ export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: 
   // 每个平台一条链，按到达顺序执行；不同平台互不阻塞
   const tails = new Map<Provider, Promise<void>>()
 
-  const enqueue = async(provider: Provider, task: () => Promise<void>) => {
-    const next = (tails.get(provider) ?? Promise.resolve()).then(task).catch(error => { console.log(error) })
-    tails.set(provider, next)
-    return next
+  const enqueue = async<T>(provider: Provider, task: () => Promise<T>): Promise<T | null> => {
+    const next = (tails.get(provider) ?? Promise.resolve()).then(task)
+    tails.set(provider, next.then(() => {}, () => {}))
+    return next.catch(error => {
+      console.log(error)
+      return null
+    })
   }
 
   // 读不出登录状态时按没登录处理
@@ -59,9 +62,10 @@ export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: 
     }
   }
 
-  const execute = async(provider: Provider, action: LikedAction, songs: LX.Music.MusicInfo[]) => {
+  // 返回这个平台要报的失败，没有就返回 null
+  const execute = async(provider: Provider, action: LikedAction, songs: LX.Music.MusicInfo[]): Promise<LikedReport | null> => {
     // 没登录就跳过，不报错，不排队补发
-    if (!await loggedIn(provider)) return
+    if (!await loggedIn(provider)) return null
     let result: LikedResult
     try {
       result = await run(provider, async() => {
@@ -69,18 +73,20 @@ export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: 
         return action == 'add' ? target.add(songs) : target.remove(songs)
       })
     } catch (error) {
-      if (isStaleAccount(error)) return
+      if (isStaleAccount(error)) return null
       // 登录失效等整批失败：这一批都算失败
       const message = errorMessage(error)
-      report({ provider, action, failed: songs.map(song => ({ song, error: message })) })
-      return
+      return { provider, action, failed: songs.map(song => ({ song, error: message })) }
     }
-    if (result.failed.length) report({ provider, action, failed: result.failed })
     if (result.done.length) onSynced?.(provider)
+    return result.failed.length ? { provider, action, failed: result.failed } : null
   }
 
+  // 等这次操作涉及的平台都结束后再一起报，一次操作只弹一个框
   const dispatch = async(action: LikedAction, songs: LX.Music.MusicInfo[]) => {
-    await Promise.all([...groupByProvider(songs)].map(async([provider, group]) => enqueue(provider, async() => execute(provider, action, group))))
+    const results = await Promise.all([...groupByProvider(songs)].map(async([provider, group]) => enqueue(provider, async() => execute(provider, action, group))))
+    const failed = results.filter((item): item is LikedReport => !!item)
+    if (failed.length) report(failed)
   }
 
   // 两个入口都不会 reject，调用方可以直接 void

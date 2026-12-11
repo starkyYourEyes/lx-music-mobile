@@ -34,11 +34,14 @@ const isLoggedIn = async(provider: Provider) => {
   return getPlatformStatus(provider).loggedIn
 }
 
+const reportLiked = createLikedReporter(async(title, message) => tipDialog({ title, message }), (key, vars) => global.i18n.t(key as keyof Message, vars))
+
 export const likedSync = createLikedSync({
   isLoggedIn,
   service: likedService,
   run: async(provider, task) => accountCall(provider, task),
-  report: createLikedReporter(async(title, message) => tipDialog({ title, message }), (key, vars) => global.i18n.t(key as keyof Message, vars)),
+  // 同一批报告同步交给 reporter，落在同一个合并窗口里，只弹一个框
+  report: reports => { for (const item of reports) reportLiked(item) },
 })
 
 export const loadLikedSongs = async(provider: Provider): Promise<LX.Music.MusicInfo[]> => accountCall(provider, async() => (await likedService(provider).list()).map(entry => entry.song))
