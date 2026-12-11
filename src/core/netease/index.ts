@@ -14,6 +14,7 @@ import {
   createLoginQrUrl,
   createNeteaseEapiCookie,
   createNeteaseEapiHeader,
+  createNeteaseRequestCookie,
   DAILY_RECOMMEND_CARD_ID,
   collectCookiePairs,
   collectDailySongSeedCards,
@@ -143,18 +144,28 @@ export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null,
   await task
 }
 
+// _ntes_nuid 和 NMTID 由本机持久化的设备 GUID 派生：每次安装固定，不同盐保证两者互不相关，也不暴露 GUID
+const getNeteaseCookieDeviceIds = async() => {
+  const { KUGOU_API_GUID: guid } = await getDeviceProfile()
+  return {
+    nuid: sha256Hex(`${guid}:netease:_ntes_nuid`).slice(0, 32),
+    nmtid: sha256Hex(`${guid}:netease:NMTID`).slice(0, 16),
+  }
+}
+
 const fetchWeapi = async(url: string, data: AnyObject, cookie: string) => {
+  const requestCookie = createNeteaseRequestCookie(cookie, { uri: url, ...await getNeteaseCookieDeviceIds() })
   const request = httpFetch(`https://music.163.com${url}`, {
     method: 'post',
     credentials: 'omit',
     headers: {
-      Cookie: cookie,
+      Cookie: requestCookie,
       Referer: 'https://music.163.com/',
       origin: 'https://music.163.com',
       'User-Agent': NETEASE_PC_EAPI_USER_AGENT,
     },
     form: weapi({
-      csrf_token: '',
+      csrf_token: cookieToObject(cookie).__csrf ?? '',
       ...data,
     }),
   })
@@ -1087,7 +1098,7 @@ export const getDailySongCategoryPlaylistDetail = async(categoryId: string, tagI
 export const likeMusic = async(musicInfo: LX.Music.MusicInfo, like = true) => {
   const cookie = await getCookie(true)
   const id = getSongId(musicInfo)
-  const body = await requestWeapi<AnyObject>(`/weapi/radio/like?alg=itembased&trackId=${id}&like=${like}&time=${Date.now()}`, {}, cookie)
+  const body = await requestWeapi<AnyObject>('/weapi/radio/like', { alg: 'itembased', trackId: id, like, time: '3' }, cookie)
   assertOk(body, 'Failed to sync like')
   return body
 }

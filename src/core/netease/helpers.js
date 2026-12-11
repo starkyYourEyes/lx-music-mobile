@@ -54,6 +54,30 @@ const mergeNeteaseCookies = (oldCookie, nextCookie) => {
 
 const normalizeNeteaseCookie = value => mergeNeteaseCookies('', value)
 
+// 与桌面端 NeteaseCloudMusicApi（util/request.js processCookieObject）一致，给请求 cookie 补上设备字段；
+// 缺这些字段时 weapi 会被风控拒绝（-460）。只补缺的，不改已有的值；登录接口不带 NMTID。
+const createNeteaseRequestCookie = (cookie, rawOptions) => {
+  const options = rawOptions ?? {}
+  const cookies = collectCookiePairs(cookie)
+  const nuid = cookies.get('_ntes_nuid') || String(options.nuid ?? '')
+  const now = Math.floor(Number(options.now ?? Date.now()) || Date.now())
+  const fields = [
+    ['__remember_me', 'true'],
+    ['_ntes_nuid', nuid],
+    ['_ntes_nnid', `${nuid},${now}`],
+    ['WEVNSM', '1.0.0'],
+    ['osver', 'Microsoft-Windows-10-Professional-build-19045-64bit'],
+    ['os', 'pc'],
+    ['channel', 'netease'],
+    ['appver', '3.1.17.204416'],
+  ]
+  if (!String(options.uri ?? '').includes('login')) fields.push(['NMTID', String(options.nmtid ?? '')])
+  for (const [name, value] of fields) {
+    if (!cookies.get(name)) cookies.set(name, value)
+  }
+  return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
+}
+
 const shouldContinueLoginQrPolling = code => code == 801 || code == 802
 
 const getDailySongCategoryTagKey = (categoryId, tagId) => {
@@ -645,6 +669,7 @@ module.exports = {
   collectCookiePairs,
   mergeNeteaseCookies,
   normalizeNeteaseCookie,
+  createNeteaseRequestCookie,
   shouldContinueLoginQrPolling,
   getDailySongCategoryTagKey,
   parseDailySongCategoryTagKey,

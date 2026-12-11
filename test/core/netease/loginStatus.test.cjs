@@ -13,6 +13,8 @@ const deferred = () => {
 const empty = { isLoggedIn: false, profile: null }
 const account = { cookie: 'MUSIC_U=private', status, updatedAt: 1 }
 global.i18n = { t: key => zh[key] }
+// weapi 请求会在已存 cookie 之后补上设备字段（见 requestCookie.test.cjs），这里只比较已存部分
+const storedPart = cookie => String(cookie).split('; __remember_me=')[0]
 
 test('简繁中文语言文件用汉字保存登录重试提示', () => {
   const { readFileSync } = require('node:fs')
@@ -86,7 +88,7 @@ test('扫码请求禁用共享 CookieJar，803 后用规范化的 cookie 确认�
   const result = await service.checkLoginQr(key)
   assert.deepEqual(requests.map(({ path }) => path), ['/eapi/login/qrcode/unikey', '/eapi/login/qrcode/client/login', '/weapi/w/nuser/account/get'])
   for (const { path, options } of requests) assert.equal(options.credentials, 'omit', path)
-  assert.equal(requests[2].options.headers.Cookie, expectedCookie)
+  assert.equal(storedPart(requests[2].options.headers.Cookie), expectedCookie)
   assert.equal(result.isLoggedIn, true)
   assert.equal(persisted.value.cookie, expectedCookie)
 })
@@ -110,7 +112,7 @@ test('旧格式 cookie 在读时修复，首次账号确认直接使用修复后
   const persisted = { value: { ...account, cookie: legacy } }
   const requests = []
   const service = neteaseModule(async(url, options) => {
-    requests.push([new URL(url).pathname, options.headers.Cookie])
+    requests.push([new URL(url).pathname, storedPart(options.headers.Cookie)])
     return { statusCode: 200, body: { code: 200, profile: status.profile } }
   }, persisted)
   assert.equal((await service.getAccountData()).cookie, expectedCookie)
@@ -123,7 +125,7 @@ test('登出使用规范化后的旧 cookie，请求失败仍清空账号', asyn
   const persisted = { value: { ...account, cookie: 'MUSIC_R_T=111; HTTPOnly, MUSIC_U=00SECRET; HTTPOnly, __csrf=abc' } }
   const requests = []
   const service = neteaseModule(async(url, options) => {
-    requests.push({ path: new URL(url).pathname, cookie: options.headers.Cookie, credentials: options.credentials })
+    requests.push({ path: new URL(url).pathname, cookie: storedPart(options.headers.Cookie), credentials: options.credentials })
     throw new Error('offline')
   }, persisted)
   await service.logout()
@@ -244,7 +246,7 @@ test('扫码期间启动的旧账号确认不能覆盖新账号', async() => {
   const service = neteaseModule(async(url, options) => {
     if (url.includes('unikey')) return { body: { code: 200, unikey: 'key' } }
     if (url.includes('client/login')) return { body: { code: 803, cookie: 'MUSIC_U=new' } }
-    if (options.headers.Cookie == account.cookie) {
+    if (storedPart(options.headers.Cookie) == account.cookie) {
       started.resolve()
       return response.promise
     }
