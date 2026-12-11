@@ -24,7 +24,7 @@ const normalizePlaylist = (
   // dirid is an account-local folder number, not a playable global playlist ID.
   const id = getId(kind == 'created' ? playlist?.tid : playlist?.dissid)
   if (!id) return null
-  return {
+  const summary: LX.PlatformPlaylistSummary = {
     provider: 'qq_music',
     kind,
     id,
@@ -33,6 +33,9 @@ const normalizePlaylist = (
     coverUrl: getText(kind == 'created' ? playlist?.diss_cover : playlist?.logo),
     accountKey,
   }
+  // 账号自建列表里 dirid 201 就是"我喜欢"
+  if (kind == 'created' && Number(playlist?.dirid) == 201) summary.liked = true
+  return summary
 }
 
 const getTotal = (value: unknown): number | null => {

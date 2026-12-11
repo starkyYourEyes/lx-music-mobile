@@ -15,6 +15,8 @@ const REQUEST_KEY = 'req_1'
 type ResultCodeName = 'retCode' | 'Retcode'
 type FeedbackTransport = 'signed' | 'musicu'
 
+interface QQSongRef { songId: number, songType: number }
+
 interface FeedbackRequest {
   module: string
   method: string
@@ -49,7 +51,7 @@ const getTmeLoginType = (cookie: string, key: string) => {
   return key.startsWith('W_X') ? 1 : 2
 }
 
-const createMusicuComm = (cookie: string, uin: string, key: string) => ({
+export const createMusicuComm = (cookie: string, uin: string, key: string) => ({
   cv: MUSICU_VERSION,
   v: MUSICU_VERSION,
   ct: '11',
@@ -151,20 +153,28 @@ export const createQQMusicFeedbackService = ({
     }
   }
 
-  const likeMusic = async(musicInfo: LX.Music.MusicInfo_tx): Promise<void> => {
-    const songId = getNumericSongId(musicInfo)
+  // "我喜欢"固定是 dirId 201；tid 传 0 已实测可用
+  const writeLiked = async(method: 'AddSonglist' | 'DelSonglist', items: QQSongRef[]): Promise<void> => {
+    if (!items.length) return
     await sendRequest({
       module: 'music.musicasset.PlaylistDetailWrite',
-      method: 'AddSonglist',
+      method,
       param: {
         dirId: 201,
         tid: 0,
         bFmtUtf8: true,
-        v_songInfo: [{ songId, songType: getSongType(musicInfo) }],
+        v_songInfo: items.map(({ songId, songType }) => ({ songId, songType })),
       },
       resultCodeName: 'retCode',
       transport: 'musicu',
     })
+  }
+
+  const addLiked = async(items: QQSongRef[]) => writeLiked('AddSonglist', items)
+  const removeLiked = async(items: QQSongRef[]) => writeLiked('DelSonglist', items)
+
+  const likeMusic = async(musicInfo: LX.Music.MusicInfo_tx): Promise<void> => {
+    await addLiked([{ songId: getNumericSongId(musicInfo), songType: getSongType(musicInfo) }])
   }
 
   const dislikeMusic = async(musicInfo: LX.Music.MusicInfo_tx): Promise<void> => {
@@ -177,5 +187,5 @@ export const createQQMusicFeedbackService = ({
     })
   }
 
-  return { likeMusic, dislikeMusic }
+  return { likeMusic, dislikeMusic, addLiked, removeLiked }
 }
