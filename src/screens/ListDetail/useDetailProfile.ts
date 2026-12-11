@@ -25,7 +25,9 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
   const lists = useMyList()
   const { profiles } = useListProfiles()
   const listId = personalListId(params)
-  const account = params.kind == 'platform' ? getPlatformStatus(params.provider).profile?.id : undefined
+  // 平台歌单和平台"我喜欢"都可以复制到本地；只复制打开页面时那个账号的歌
+  const copyable = params.kind == 'platform' || params.kind == 'liked'
+  const account = copyable ? getPlatformStatus(params.provider).profile?.id : undefined
   const userList = listState.userList.find(item => item.id == listId)
   const profile = listId ? profiles[listId] : undefined
   const info = params.kind == 'platform' ? params.playlist : params.kind == 'my' || params.kind == 'liked' ? undefined : params.info
@@ -58,7 +60,7 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
     void operation.catch(error => { toast(String(error)) })
   }
   const copy = async() => {
-    if (params.kind != 'platform' || getPlatformStatus(params.provider).profile?.id != account) return
+    if (!copyable || getPlatformStatus(params.provider).profile?.id != account) return
     const list = data.list.filter(song => availableTrack(params, song))
     if (!list.length) return
     const id = 'userlist_' + Date.now()
@@ -68,5 +70,5 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
   }
   const canCollect = params.kind == 'online' || params.kind == 'leaderboard' ||
     (params.kind == 'virtual' && params.id != 'recent' && params.id != 'love' && (!params.provider || params.provider == 'netease'))
-  return { title, byline, cover, description, userList, collect: canCollect ? collect : undefined, copy }
+  return { title, byline, cover, description, userList, collect: canCollect ? collect : undefined, copy: copyable ? copy : undefined }
 }

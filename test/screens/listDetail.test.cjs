@@ -241,6 +241,36 @@ test('playlist profiles prefer the detail author and only copy the current accou
   assert.deepEqual(copies, [[song]])
 })
 
+test('the platform liked page can be copied to a local playlist like other platform playlists', async() => {
+  let account = 'alice'
+  const copies = []
+  const profiles = []
+  const song = { id: 'song', source: 'wy', meta: {} }
+  const { useDetailProfile } = load('src/screens/ListDetail/useDetailProfile.ts', {
+    react: { useEffect() {} }, '@/config/constant': { LIST_IDS: {} },
+    '@/core/list': { createList: async info => { copies.push({ name: info.name, list: info.list }) } },
+    '@/core/listProfile': { applyListProfiles: async value => { profiles.push(Object.values(value)[0]) }, useListProfiles: () => ({ profiles: {} }) },
+    '@/core/platform': { getPlatformStatus: () => ({ profile: { id: account } }) },
+    '@/lang': { useI18n: () => key => key }, '@/store/common/hook': { useSourceNames: () => ({}) },
+    '@/store/dailyRecommend/action': {}, '@/store/list/hook': { useMyList: () => [] },
+    '@/store/list/state': { userList: [] }, '@/store/leaderboard/state': {},
+    '@/utils/tools': { toast() {} }, '../Home/Vertical/DrawerAccount': { platformNames: { netease: 'ui_netease' } },
+    '../Home/Views/Leaderboard/listAction': {}, '../SonglistDetail/listAction': {},
+    './model': load('src/screens/ListDetail/model.ts'), './playback': { availableTrack: () => true },
+  })
+  const page = { list: [song], info: null }
+  const liked = useDetailProfile({ kind: 'liked', provider: 'netease', cover: 'liked.jpg' }, page)
+  assert.equal(typeof liked.copy, 'function')
+  await liked.copy()
+  assert.deepEqual(copies, [{ name: 'library_liked', list: [song] }])
+  assert.equal(profiles[0].coverUrl, 'liked.jpg')
+  account = 'bob'
+  await liked.copy()
+  assert.equal(copies.length, 1)
+  // 本地歌单、虚拟书架等不提供复制，菜单里也就不显示
+  assert.equal(useDetailProfile({ kind: 'virtual', id: 'love' }, page).copy, undefined)
+})
+
 test('单曲菜单等候起播成功后才记录来源歌单', async() => {
   const recorded = []
   let played = false

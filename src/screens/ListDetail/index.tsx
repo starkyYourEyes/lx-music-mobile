@@ -128,7 +128,7 @@ function Detail({ componentId, params }: Props) {
       { id: 'select', icon: 'checkbox-marked', label: t('ui_select_tracks'), disabled: !playable.length },
       { id: 'refresh', icon: 'available_updates', label: t('ui_refresh_section', { title: profile.title }), disabled: status == 'refreshing' },
     ]
-    if (params.kind == 'platform') items.push({ id: 'copy', icon: 'add_folder', label: t('detail_copy'), disabled: !playable.length || status == 'loading' || status == 'refreshing' })
+    if (profile.copy) items.push({ id: 'copy', icon: 'add_folder', label: t('detail_copy'), disabled: !playable.length || status == 'loading' || status == 'refreshing' })
     void ActionSheet.show({
       header: { title: profile.title, cover: profile.cover },
       items,
@@ -138,7 +138,7 @@ function Detail({ componentId, params }: Props) {
           case 'locate': scroll.locate(currentIndex); break
           case 'select': startSelection(); break
           case 'refresh': void load(true); break
-          case 'copy': void profile.copy().catch(report); break
+          case 'copy': void profile.copy?.().catch(report); break
         }
       },
     })
