@@ -181,18 +181,72 @@ test('list pages until complete', async() => {
   assert.equal(songs[649].meta.id, 1649)
 })
 
-test('getLikedSongs stops on an empty page and never loops forever', async() => {
-  let count = 0
-  const emptyService = createQQMusicLikedSongService({
+const pagedService = (respond) => {
+  const begins = []
+  const service = createQQMusicLikedSongService({
     getCookie: () => cookie,
-    fetchImpl: async() => {
-      count++
-      return jsonResponse({ code: 0, req_1: { code: 0, data: { hasmore: 1, songlist: count == 1 ? [{ id: 1, mid: 'a', type: 0, name: 'a' }] : [] } } })
+    fetchImpl: async(url, options) => {
+      const { song_begin: begin, song_num: num } = JSON.parse(options.body).req_1.param
+      begins.push(begin)
+      return jsonResponse({ code: 0, req_1: { code: 0, data: respond(begin, num, begins.length) } })
     },
   })
-  assert.equal((await emptyService.getLikedSongs()).length, 1)
-  assert.equal(count, 2)
+  return { service, begins }
+}
+const qqRows = count => Array.from({ length: count }, (_, i) => ({ id: 1000 + i, mid: `m${i}`, type: 0, name: `n${i}` }))
+const qqPage = (rows, begin, num) => ({ total_song_num: rows.length, hasmore: begin + num < rows.length ? 1 : 0, songlist: rows.slice(begin, begin + num) })
 
+test('getLikedSongs retries an empty page once while more songs are expected', async() => {
+  const rows = qqRows(650)
+  let emptyOnce = true
+  const { service, begins } = pagedService((begin, num) => {
+    if (begin == 300 && emptyOnce) {
+      emptyOnce = false
+      return { ...qqPage(rows, begin, num), songlist: [] }
+    }
+    return qqPage(rows, begin, num)
+  })
+  assert.equal((await service.getLikedSongs()).length, 650)
+  assert.deepEqual(begins, [0, 300, 300, 600])
+})
+
+test('getLikedSongs throws instead of returning a partial list when a page stays empty', async() => {
+  const rows = qqRows(650)
+  const { service, begins } = pagedService((begin, num) => begin >= 300 ? { ...qqPage(rows, begin, num), songlist: [] } : qqPage(rows, begin, num))
+  await assert.rejects(service.getLikedSongs(), { message: 'QQ 音乐"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(begins, [0, 300, 300])
+
+  // 没有 total_song_num 时，上一页 hasmore 为 1 也说明还有歌
+  let count = 0
+  const noTotal = pagedService(() => {
+    count++
+    return { hasmore: 1, songlist: count == 1 ? [{ id: 1, mid: 'a', type: 0, name: 'a' }] : [] }
+  })
+  await assert.rejects(noTotal.service.getLikedSongs(), { message: 'QQ 音乐"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(noTotal.begins, [0, 300, 300])
+
+  // 第一页就空但 total_song_num 说有歌
+  const firstEmpty = pagedService(() => ({ total_song_num: 5, hasmore: 0, songlist: [] }))
+  await assert.rejects(firstEmpty.service.getLikedSongs(), { message: 'QQ 音乐"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(firstEmpty.begins, [0, 0])
+
+  // 第一页空、没有 total_song_num，但本页 hasmore 为 1
+  const firstHasMore = pagedService(() => ({ hasmore: 1, songlist: [] }))
+  await assert.rejects(firstHasMore.service.getLikedSongs(), { message: 'QQ 音乐"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(firstHasMore.begins, [0, 0])
+})
+
+test('getLikedSongs ends cleanly on an empty liked list and on an exact last page', async() => {
+  const empty = pagedService(() => ({ total_song_num: 0, hasmore: 0, songlist: [] }))
+  assert.deepEqual(await empty.service.getLikedSongs(), [])
+  assert.deepEqual(empty.begins, [0])
+  const rows = qqRows(600)
+  const exact = pagedService((begin, num) => qqPage(rows, begin, num))
+  assert.equal((await exact.service.getLikedSongs()).length, 600)
+  assert.deepEqual(exact.begins, [0, 300])
+})
+
+test('getLikedSongs never loops forever', async() => {
   let endless = 0
   const endlessService = createQQMusicLikedSongService({
     getCookie: () => cookie,

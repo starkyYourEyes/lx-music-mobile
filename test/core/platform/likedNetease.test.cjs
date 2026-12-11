@@ -55,16 +55,54 @@ test('list pages until complete', async() => {
   assert.equal(entries[0].song, platformSongs[0])
 })
 
-test('list stops on an empty page instead of looping forever', async() => {
+test('list retries an empty page once while more songs are expected and keeps going', async() => {
+  const platformSongs = Array.from({ length: 450 }, (_, i) => song(1000 + i))
+  let emptyOnce = true
+  const { service, calls } = createService(platformSongs, {
+    getPlaylistDetail: async(id, page, limit) => {
+      calls.detail.push(page)
+      if (page == 2 && emptyOnce) {
+        emptyOnce = false
+        return { list: [], total: platformSongs.length }
+      }
+      return { list: platformSongs.slice((page - 1) * limit, page * limit), total: platformSongs.length }
+    },
+  })
+  const entries = await service.list()
+  assert.equal(entries.length, 450)
+  assert.deepEqual(calls.detail, [1, 2, 2, 3])
+})
+
+test('list throws instead of returning a partial list when a page stays empty', async() => {
   const { service, calls } = createService([], {
     getPlaylistDetail: async(id, page) => {
       calls.detail.push(page)
       return { list: page == 1 ? [song(1)] : [], total: 500 }
     },
   })
-  const entries = await service.list()
-  assert.deepEqual(entries.map(entry => entry.handle), ['1'])
-  assert.deepEqual(calls.detail, [1, 2])
+  await assert.rejects(service.list(), { message: '网易云"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(calls.detail, [1, 2, 2])
+})
+
+test('list does not stop at 1600 of 1760 when the last partial page comes back empty', async() => {
+  const platformSongs = Array.from({ length: 1760 }, (_, i) => song(1000 + i))
+  const { service, calls } = createService(platformSongs, {
+    getPlaylistDetail: async(id, page, limit) => {
+      calls.detail.push(page)
+      return { list: page == 9 ? [] : platformSongs.slice((page - 1) * limit, page * limit), total: platformSongs.length }
+    },
+  })
+  await assert.rejects(service.list(), { message: '网易云"我喜欢"未能完整加载，请稍后重试' })
+  assert.deepEqual(calls.detail, [1, 2, 3, 4, 5, 6, 7, 8, 9, 9])
+})
+
+test('list ends cleanly on an empty liked list and on an exact last page', async() => {
+  const empty = createService([])
+  assert.deepEqual(await empty.service.list(), [])
+  assert.deepEqual(empty.calls.detail.map(call => call.page), [1])
+  const exact = createService(Array.from({ length: 400 }, (_, i) => song(1000 + i)))
+  assert.equal((await exact.service.list()).length, 400)
+  assert.deepEqual(exact.calls.detail.map(call => call.page), [1, 2])
 })
 
 test('list stops when total is not a number', async() => {

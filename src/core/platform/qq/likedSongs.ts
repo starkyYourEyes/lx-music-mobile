@@ -5,6 +5,7 @@ import { normalizeQQMusicTracks, QQMusicAuthError } from './song'
 const MUSICU_URL = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
 const REQUEST_KEY = 'req_1'
 const LIKED_SONGS_ERROR = 'QQ Music liked songs request failed'
+const LIKED_INCOMPLETE_ERROR = 'QQ 音乐"我喜欢"未能完整加载，请稍后重试'
 const LIKED_DIRID = 201
 const PAGE_SIZE = 300
 const MAX_PAGES = 200 // 6 万首，只是防止死循环的上限
@@ -59,24 +60,36 @@ export const createQQMusicLikedSongService = ({
     }
   }
 
-  // "我喜欢"（dirid 201）按 hasmore 分页拉完；空页时停止
+  const getLikedPage = async(page: number) => {
+    const data = await request('music.srfDissInfo.DissInfo', 'CgiGetDiss', {
+      disstid: 0,
+      dirid: LIKED_DIRID,
+      tag: 1,
+      song_begin: page * PAGE_SIZE,
+      song_num: PAGE_SIZE,
+      userinfo: 1,
+      orderlist: 1,
+      enc_host_uin: '',
+    })
+    const songlist: unknown = data.songlist ?? []
+    if (!Array.isArray(songlist)) throw new Error(LIKED_SONGS_ERROR)
+    return { data, songlist: songlist as unknown[] }
+  }
+
+  // "我喜欢"（dirid 201）按 hasmore 分页拉完。还应有歌（已取数少于 total_song_num，或上一页 hasmore 为 1）
+  // 却拿到空页时重试一次，仍为空就报错：残缺列表会让同步把平台上的歌当成缺失，进而误删本地
   const getLikedSongs = async(): Promise<LX.Music.MusicInfo_tx[]> => {
     const rows: unknown[] = []
     for (let page = 0; ; page++) {
       if (page >= MAX_PAGES) throw new Error(LIKED_SONGS_ERROR)
-      const data = await request('music.srfDissInfo.DissInfo', 'CgiGetDiss', {
-        disstid: 0,
-        dirid: LIKED_DIRID,
-        tag: 1,
-        song_begin: page * PAGE_SIZE,
-        song_num: PAGE_SIZE,
-        userinfo: 1,
-        orderlist: 1,
-        enc_host_uin: '',
-      })
-      const songlist: unknown = data.songlist ?? []
-      if (!Array.isArray(songlist)) throw new Error(LIKED_SONGS_ERROR)
-      rows.push(...(songlist as unknown[]))
+      let { data, songlist } = await getLikedPage(page)
+      // page > 0 说明上一页 hasmore 为 1
+      const expectsMore = () => rows.length < Number(data.total_song_num) || page > 0 || Number(data.hasmore) == 1
+      if (!songlist.length && expectsMore()) {
+        ({ data, songlist } = await getLikedPage(page))
+        if (!songlist.length && expectsMore()) throw new Error(LIKED_INCOMPLETE_ERROR)
+      }
+      rows.push(...songlist)
       if (!songlist.length || Number(data.hasmore) != 1) break
     }
     return normalizeQQMusicTracks(rows)

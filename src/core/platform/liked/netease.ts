@@ -2,6 +2,7 @@ import { likedKeys, likedProvider } from './keys'
 import type { LikedEntry, LikedFailure, LikedResult, LikedService } from './types'
 
 const PAGE_LIMIT = 200
+const INCOMPLETE_ERROR = '网易云"我喜欢"未能完整加载，请稍后重试'
 
 export interface NeteaseLikedDeps {
   getUserPlaylists: () => Promise<LX.PlatformPlaylistSummary[]>
@@ -36,7 +37,12 @@ export const createNeteaseLiked = ({ getUserPlaylists, getPlaylistDetail, getTra
   const listOf = async(pid: string) => {
     const entries: LikedEntry[] = []
     for (let page = 1; ; page++) {
-      const { list, total } = await getPlaylistDetail(pid, page, PAGE_LIMIT)
+      let { list, total } = await getPlaylistDetail(pid, page, PAGE_LIMIT)
+      // 还应有歌却拿到空页：重试一次，仍为空就报错。返回残缺列表会让同步把平台上的歌当成缺失，进而误删本地
+      if (!list.length && (page - 1) * PAGE_LIMIT < total) {
+        ({ list, total } = await getPlaylistDetail(pid, page, PAGE_LIMIT))
+        if (!list.length && (page - 1) * PAGE_LIMIT < total) throw new Error(INCOMPLETE_ERROR)
+      }
       for (const song of list) {
         const handle = songIdOf(song)
         if (handle) entries.push({ song, handle })
