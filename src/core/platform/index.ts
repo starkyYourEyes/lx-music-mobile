@@ -10,6 +10,8 @@ import { createQQMusicPlaylistDetailService } from './qq/playlistDetail'
 import { createQQMusicUserPlaylistService } from './qq/userPlaylists'
 import { createQQMusicFeedbackService } from './qq/feedback'
 import { createQQMusicCredentialService } from './qq/credential'
+import { createQQMusicLikedSongService } from './qq/likedSongs'
+import type { QQLikedDeps } from './liked/qq'
 import { createKugouApiClient } from './kugou/api'
 import { createKugouRecommendationService, normalizeKugouSong } from './kugou/recommend'
 import { createKugouUserPlaylistService } from './kugou/userPlaylists'
@@ -62,6 +64,15 @@ const qqPlaylists = createQQMusicUserPlaylistService({
     return profile ? { uin: profile.id, nickname: profile.nickname } : null
   },
 })
+const qqLikedSongs = createQQMusicLikedSongService(qqOptions)
+// QQ"我喜欢"同步用的依赖，沿用上面的账号 cookie 和资料
+export const qqLikedDeps: QQLikedDeps = {
+  getUserPlaylists: async() => qqPlaylists.getUserPlaylists(['created']),
+  getLikedSongs: qqLikedSongs.getLikedSongs,
+  resolveSongIds: qqLikedSongs.resolveSongIds,
+  addLiked: qqFeedback.addLiked,
+  removeLiked: qqFeedback.removeLiked,
+}
 const kgApi = createKugouApiClient()
 const kgOptions = { api: kgApi, getCookie: () => sessions.kugou.account()?.cookie ?? '' }
 // Authentication errors are handled by the outer generation guard, so a late error cannot log out a new account.

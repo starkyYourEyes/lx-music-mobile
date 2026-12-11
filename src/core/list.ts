@@ -62,9 +62,10 @@ export const moveListMusics = async(fromId: string, toId: string, musicInfos: LX
 
 /**
  * 批量删除列表内歌曲
+ * @param options.platformSync 传 false 时从"我喜欢"删除不同步到平台
  */
-export const removeListMusics = async(listId: string, ids: string[]) => {
-  await global.list_event.list_music_remove(listId, ids)
+export const removeListMusics = async(listId: string, ids: string[], options?: { platformSync?: boolean }) => {
+  await global.list_event.list_music_remove(listId, ids, false, options)
 }
 
 /**

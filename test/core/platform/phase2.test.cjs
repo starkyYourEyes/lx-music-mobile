@@ -332,6 +332,7 @@ const loadPlatform = (storage, native, options = {}) => load('src/core/platform/
   './qq/playlistDetail': { createQQMusicPlaylistDetailService: () => ({}) },
   './qq/userPlaylists': { createQQMusicUserPlaylistService: () => ({ getUserPlaylists: async() => [] }) },
   './qq/feedback': { createQQMusicFeedbackService: () => ({}) },
+  './qq/likedSongs': { createQQMusicLikedSongService: () => ({}) },
   './qq/credential': { createQQMusicCredentialService: () => ({ getRefreshDueAt: () => null, refresh: options.refresh ?? (async cookie => cookie) }) },
   './kugou/api': { createKugouApiClient: () => ({}) },
   './kugou/recommend': { createKugouRecommendationService: () => ({}) },

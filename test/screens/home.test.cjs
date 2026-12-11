@@ -154,6 +154,7 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
   await songs.onFeedback(song, true)
   finish({ songs: [song], playlists: [] })
   await refresh
-  assert.deepEqual(calls, [['local', song.id], ['save', song.id], ['skip', song.id]])
+  // ♥ 只收藏到本地，平台加入由列表事件同步，不再单独调用 platformFeedback
+  assert.deepEqual(calls, [['local', song.id], ['skip', song.id]])
   assert.deepEqual(home.cache.snapshot().home.songs, [])
 })

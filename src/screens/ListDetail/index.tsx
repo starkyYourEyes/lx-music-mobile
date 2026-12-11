@@ -143,20 +143,20 @@ function Detail({ componentId, params }: Props) {
     })
   }
   const feedback = params.kind == 'virtual' && params.provider == 'qq_music' ? async(song: LX.Music.MusicInfo, dislike: boolean) => {
+    // ♥ 只收藏到本地"我喜欢"，平台同步由列表事件统一处理
+    if (!dislike) {
+      await favoriteSong(song)
+      toast(t('collect_success'))
+      return
+    }
     const expected = generation('qq_music')
     const account = getPlatformStatus('qq_music').profile?.id ?? 'public'
-    if (!dislike) await favoriteSong(song)
     assertGeneration('qq_music', expected)
-    try { await platformFeedback('qq_music', song, dislike) } catch (error) {
-      if (!dislike) throw new Error(t('home_qq_sync_failed', { error: String(error) }))
-      throw error
-    }
+    await platformFeedback('qq_music', song, true)
     assertGeneration('qq_music', expected)
-    if (dislike) {
-      platformHomeCache('qq_music', account).removeSong(params.id, song.id)
-      removeTrack(song)
-    }
-    toast(t(dislike ? 'home_qq_skipped' : 'home_qq_saved'))
+    platformHomeCache('qq_music', account).removeSong(params.id, song.id)
+    removeTrack(song)
+    toast(t('home_qq_skipped'))
   } : undefined
 
   return <PageContent>

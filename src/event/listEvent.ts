@@ -16,11 +16,12 @@ import {
   listMusicUpdatePosition,
   listMusicClear,
   allMusicList,
+  getListMusics,
 } from '@/utils/listManage'
 import { LIST_IDS } from '@/config/constant'
 import { setActiveList, setUserList } from '@/core/list'
 import listState from '@/store/list/state'
-import { likeMusic } from '@/core/netease'
+import { likedSync } from '@/core/platform/liked'
 import { removeListProfiles } from '@/core/listProfile'
 
 const updateUserList = async(userLists: LX.List.UserListInfo[]) => {
@@ -176,12 +177,8 @@ export class ListEvent extends Event {
   async list_music_add(listId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
     const changedIds = await listMusicAdd(listId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
-    if (!isRemote && listId == LIST_IDS.LOVE) {
-      for (const musicInfo of musicInfos) {
-        if (musicInfo.source != 'wy') continue
-        void likeMusic(musicInfo).catch(err => { console.log(err) })
-      }
-    }
+    // 本地"我喜欢"的改动在后台同步到平台，不阻塞本地操作
+    if (!isRemote && listId == LIST_IDS.LOVE) void likedSync.added(musicInfos)
     this.emit('list_music_add', listId, musicInfos, addMusicLocationType, isRemote)
   }
 
@@ -196,6 +193,10 @@ export class ListEvent extends Event {
   async list_music_move(fromId: string, toId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
     const changedIds = await listMusicMove(fromId, toId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
+    if (!isRemote && fromId != toId) {
+      if (toId == LIST_IDS.LOVE) void likedSync.added(musicInfos)
+      else if (fromId == LIST_IDS.LOVE) void likedSync.removed(musicInfos, [...await getListMusics(LIST_IDS.LOVE)])
+    }
     this.emit('list_music_move', fromId, toId, musicInfos, addMusicLocationType, isRemote)
   }
 
@@ -205,11 +206,19 @@ export class ListEvent extends Event {
    * @param listId 列表Id
    * @param ids 要删除歌曲的id
    * @param isRemote 是否属于远程操作
+   * @param options.platformSync 传 false 时不把从"我喜欢"删除的歌同步到平台（平台页删除时，平台那边已经删过了）
    */
-  async list_music_remove(listId: string, ids: string[], isRemote: boolean = false) {
+  async list_music_remove(listId: string, ids: string[], isRemote: boolean = false, options: { platformSync?: boolean } = {}) {
+    // 只拿到 id，要在本地删除前先读出完整的歌曲信息
+    let likedRemoved: LX.Music.MusicInfo[] = []
+    if (!isRemote && listId == LIST_IDS.LOVE && options.platformSync !== false) {
+      const removedIds = new Set(ids)
+      likedRemoved = (await getListMusics(listId)).filter(musicInfo => removedIds.has(musicInfo.id))
+    }
     const changedIds = await listMusicRemove(listId, ids)
     // console.log(changedIds)
     await checkUpdateList(changedIds)
+    if (likedRemoved.length) void likedSync.removed(likedRemoved, [...await getListMusics(LIST_IDS.LOVE)])
     this.emit('list_music_remove', listId, ids, isRemote)
   }
 

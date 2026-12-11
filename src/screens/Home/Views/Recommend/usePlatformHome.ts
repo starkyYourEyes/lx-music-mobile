@@ -78,15 +78,17 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
       source: provider == 'qq_music' ? 'tx' : 'kg',
     }))
     const onFeedback: HomeSection['onFeedback'] = provider == 'qq_music' && loggedIn ? async(song, dislike) => {
-      const expected = generation(provider)
-      if (!dislike) await favoriteSong(song)
-      assertGeneration(provider, expected)
-      try { await platformFeedback(provider, song, dislike) } catch (error) {
-        if (!dislike) throw new Error(t('home_qq_sync_failed', { error: String(error) }))
-        throw error
+      // ♥ 只收藏到本地"我喜欢"，平台同步由列表事件统一处理
+      if (!dislike) {
+        await favoriteSong(song)
+        toast(t('collect_success'))
+        return
       }
-      if (dislike) cache.removeSong(id, song.id)
-      toast(t(dislike ? 'home_qq_skipped' : 'home_qq_saved'))
+      const expected = generation(provider)
+      assertGeneration(provider, expected)
+      await platformFeedback(provider, song, true)
+      cache.removeSong(id, song.id)
+      toast(t('home_qq_skipped'))
     } : undefined
     if (provider == 'qq_music' && id == 'home' && selected != id) {
       const rows: HomeSection[] = [

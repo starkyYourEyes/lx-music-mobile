@@ -24,8 +24,6 @@
   "home_qq_love": "Save and sync to QQ Music",
   "home_qq_skip": "Not interested",
   "home_qq_skipped": "Feedback sent",
-  "home_qq_saved": "Saved and synced to QQ Music",
-  "home_qq_sync_failed": "Saved locally. QQ Music sync failed: {error}",
   "liked_sync_failed_title": "Platform Liked songs sync failed",
   "liked_sync_add_failed": "{platform}: could not add {names} to Liked songs: {error}",
   "liked_sync_remove_failed": "{platform}: could not remove {names} from Liked songs: {error}",
