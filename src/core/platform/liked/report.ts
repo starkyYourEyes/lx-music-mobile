@@ -9,7 +9,7 @@ const platformNames: Record<Provider, string> = { netease: 'ui_netease', qq_musi
 const actionKeys = { add: 'liked_sync_add_failed', remove: 'liked_sync_remove_failed' } as const
 
 const formatNames = (failed: LikedFailure[], t: Translate) => {
-  const names = failed.slice(0, MAX_NAMES).map(item => item.song.name).join('、')
+  const names = failed.slice(0, MAX_NAMES).map(item => t('liked_sync_name', { name: item.song.name })).join(t('liked_sync_separator'))
   return failed.length > MAX_NAMES ? names + t('liked_sync_more', { count: failed.length - MAX_NAMES }) : names
 }
 

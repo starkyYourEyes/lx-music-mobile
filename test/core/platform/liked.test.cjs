@@ -5,10 +5,10 @@ const zhCn = require('../../../src/lang/zh-cn.json')
 const { likedProvider, likedKeys, sameLikedSong } = load('src/core/platform/liked/keys.ts')
 const { formatLikedReports, createLikedReporter } = load('src/core/platform/liked/report.ts')
 
-const t = (key, vars = {}) => {
-  const text = zhCn[key]
-  if (text == null) throw new Error(`missing i18n key: ${key}`)
-  return text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
+const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
+const t = (key, vars) => {
+  if (zhCn[key] == null) throw new Error(`missing i18n key: ${key}`)
+  return fill(zhCn[key], vars)
 }
 const song = (source, id, meta = {}) => ({ id, name: `${source}-${id}`, singer: 's', source, interval: null, meta: { albumName: '', ...meta } })
 const failures = (count, error = 'boom') => Array.from({ length: count }, (_, i) => ({ song: { ...song('wy', `wy_${i + 1}`), name: `歌${i + 1}` }, error }))
@@ -62,8 +62,15 @@ test('sameLikedSong never matches songs from different platforms even with the s
 test('formatLikedReports lists five names and then the remaining count', () => {
   const { title, message } = formatLikedReports([{ provider: 'netease', action: 'add', failed: failures(7, '网络错误') }], t)
   assert.equal(title, "平台'我喜欢'同步失败")
-  assert.equal(message, "网易云音乐：《歌1、歌2、歌3、歌4、歌5等 2 首》未能加入'我喜欢'：网络错误")
+  assert.equal(message, "网易云音乐：《歌1》、《歌2》、《歌3》、《歌4》、《歌5》等 2 首未能加入'我喜欢'：网络错误")
   assert.equal(message.includes('歌6'), false)
+})
+
+test('formatLikedReports wraps each name and joins them with the localised separator', () => {
+  const overrides = { liked_sync_name: '“{name}”', liked_sync_separator: ' | ', liked_sync_more: ' and {count} more' }
+  const custom = (key, vars) => Object.hasOwn(overrides, key) ? fill(overrides[key], vars) : t(key, vars)
+  const { message } = formatLikedReports([{ provider: 'netease', action: 'remove', failed: failures(6, 'e') }], custom)
+  assert.equal(message, "网易云音乐：“歌1” | “歌2” | “歌3” | “歌4” | “歌5” and 1 more未能从'我喜欢'移除：e")
 })
 
 test('formatLikedReports merges reports from two platforms into one title and a multi-line body', () => {
@@ -75,7 +82,7 @@ test('formatLikedReports merges reports from two platforms into one title and a 
   ], t)
   assert.equal(title, "平台'我喜欢'同步失败")
   assert.deepEqual(message.split('\n'), [
-    "网易云音乐：《歌1、歌2》未能加入'我喜欢'：第一",
+    "网易云音乐：《歌1》、《歌2》未能加入'我喜欢'：第一",
     "QQ 音乐：《一眼万年》未能从'我喜欢'移除：登录失效",
   ])
 })
