@@ -7,6 +7,8 @@ export type ListDetailParams =
   | { kind: 'platform', provider: Provider, playlist: { id: string, name: string, img?: string, desc?: string, author?: string } }
   | { kind: 'virtual', id: string, provider?: Provider, source?: LX.OnlineSource, info?: ListInfoItem }
   | { kind: 'leaderboard', source: LX.OnlineSource, boardId: string, info?: ListInfoItem }
+  // 平台"我喜欢"：每次打开都从平台完整拉取，可以删除；入口已经知道歌单封面，直接传进来
+  | { kind: 'liked', provider: Provider, cover?: string }
 
 export function buildListMeta(songs: LX.Music.MusicInfo[]) {
   let total = 0

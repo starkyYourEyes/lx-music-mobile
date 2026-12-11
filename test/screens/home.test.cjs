@@ -16,12 +16,12 @@ test('quick grid contains only fixed shortcuts', () => {
   assert.deepEqual(buildQuickGrid({ ...input, hasFm: false, hasDaily: false }).slice(0, 2).map(item => item.kind), ['love', 'recent'])
 })
 
-test('logged out grid hides daily and fm', () => {
+test('logged out grid hides daily, fm and the platform liked card', () => {
   global.i18n = { t: key => key }
   const { buildQuickGrid } = load(gridPath)
-  for (const platform of ['wy', 'tx', 'kg']) {
+  for (const [platform, kinds] of [['wy', ['recent']], ['tx', ['recent']], ['kg', ['love', 'recent']]]) {
     const grid = buildQuickGrid({ ...input, platform, loggedIn: false, loveCount: 0 })
-    assert.deepEqual(grid.map(item => item.kind), ['love', 'recent'])
+    assert.deepEqual(grid.map(item => item.kind), kinds)
   }
 })
 

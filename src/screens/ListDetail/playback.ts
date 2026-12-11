@@ -48,6 +48,7 @@ export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.
   }
   let queueId: string
   if (params.kind == 'platform') queueId = 'platform_' + params.provider + '_' + params.playlist.id
+  else if (params.kind == 'liked') queueId = 'platform_' + params.provider + '_liked'
   else if (params.kind == 'virtual' && params.provider && params.provider != 'netease') queueId = 'platform_' + params.provider + '_' + params.id
   else queueId = params.kind == 'virtual' && params.id == 'daily' ? DAILY_RECOMMEND_TEMP_LIST_ID : 'recommend_recent_play'
   const queue = songs.filter(item => availableTrack(params, item))

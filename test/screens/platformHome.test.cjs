@@ -22,6 +22,7 @@ function setup(provider, loggedIn = true) {
   const calls = []
   const results = {}
   const events = []
+  const catalogs = []
   const fm = { isPrivateFmActive: false, privateFmList: [], privateFmMode: 'DEFAULT' }
   const player = { playing: false, playerListId: 'temp' }
   const list = { tempListMeta: {} }
@@ -60,6 +61,7 @@ function setup(provider, loggedIn = true) {
     '@/components/ui': { space: {}, radius: {}, font: {} }, '@/components/ui/Text': 'Text',
     '@/config/constant': { LIST_IDS: { TEMP: 'temp', LOVE: 'love' } }, '@/core/list': { getListMusics: async() => [] },
     '@/core/netease/helpers': { normalizeRecommendHomeSectionOrder }, '@/core/platform': service, '@/lang': lang,
+    '@/core/platform/catalog': { refreshPlatformPlaylists: async(...args) => { catalogs.push(args); return [{ liked: true, coverUrl: 'liked.jpg' }] } },
     '@/core/player/player': { pause: () => events.push('pause'), play: () => events.push('resume') },
     '@/navigation': { navigations: { pushListDetailScreen: (_, params) => events.push(params) } }, '@/screens/StackPage': 'Stack',
     '@/store/common/hook': { useComponentIds: () => ({ home: 'stack' }) }, '@/store/list/state': list,
@@ -82,7 +84,7 @@ function setup(provider, loggedIn = true) {
     return { feed, cards: feed.header.props.children[0].props }
   }
   const home = (sort = order, selected) => usePlatformHome(provider, 'public', loggedIn, sort, selected)
-  return { render, home, results, fm, list, player, calls, events, failPreview: () => { previewError = true } }
+  return { render, home, results, fm, list, player, calls, events, catalogs, failPreview: () => { previewError = true } }
 }
 
 test('平台首页按排序去重，隐藏模块仍加载和刷新', async() => {
@@ -100,14 +102,30 @@ test('平台首页按排序去重，隐藏模块仍加载和刷新', async() => 
   }
 })
 
-test('未登录的平台首页保留公开分区和固定快捷卡片', async() => {
-  for (const [provider, ids] of [['qq_music', ['public']], ['kugou', ['public', 'rank']]]) {
-    const { render } = setup(provider, false)
+test('未登录的平台首页保留公开分区，QQ 不显示平台我喜欢卡片，酷狗保留本地我喜欢卡片', async() => {
+  for (const [provider, ids, kinds] of [['qq_music', ['public'], ['recent']], ['kugou', ['public', 'rank'], ['love', 'recent']]]) {
+    const { render, catalogs } = setup(provider, false)
     render()
     await tick()
     const { feed, cards } = render()
     assert.deepEqual(feed.sections.map(s => s.id), ids)
-    assert.deepEqual(cards.items.map(item => item.kind), ['love', 'recent'])
+    assert.deepEqual(cards.items.map(item => item.kind), kinds)
+    assert.deepEqual(catalogs, [])
+  }
+})
+
+test('已登录时 QQ 和网易云的我喜欢卡片打开平台我喜欢，酷狗打开本地我喜欢', async() => {
+  for (const [provider, target, catalog] of [
+    ['qq_music', { kind: 'liked', provider: 'qq_music' }, [['qq_music', 'created']]],
+    ['netease', { kind: 'liked', provider: 'netease' }, [['netease', 'created']]],
+    ['kugou', { kind: 'virtual', id: 'love' }, []],
+  ]) {
+    const { render, events, catalogs } = setup(provider)
+    const { cards } = render()
+    await tick()
+    cards.onOpen(cards.items.find(item => item.kind == 'love'))
+    assert.deepEqual(events.filter(event => event.kind), [target])
+    assert.deepEqual(catalogs.slice(0, 1), catalog)
   }
 })
 

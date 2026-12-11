@@ -1,12 +1,15 @@
+import { LIST_IDS } from '@/config/constant'
+import { getListMusics, removeListMusics } from '@/core/list'
 import { accountCall, getPlatformStatus, initPlatformAccount, qqLikedDeps, type Provider } from '@/core/platform'
 import { getPlaylistDetail, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
 import type { Message } from '@/lang'
 import { tipDialog } from '@/utils/tools'
 import { createNeteaseLiked } from './netease'
 import { createQQLiked } from './qq'
+import { sameLikedSong } from './keys'
 import { createLikedReporter } from './report'
 import { createLikedSync } from './sync'
-import type { LikedService } from './types'
+import type { LikedResult, LikedService } from './types'
 
 const services: Partial<Record<Provider, LikedService>> = {
   netease: createNeteaseLiked({
@@ -45,3 +48,29 @@ export const likedSync = createLikedSync({
 })
 
 export const loadLikedSongs = async(provider: Provider): Promise<LX.Music.MusicInfo[]> => accountCall(provider, async() => (await likedService(provider).list()).map(entry => entry.song))
+
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+// 平台页删除：先删平台，平台上已删掉（done）或本来就没有（skipped）的歌，再删本地"我喜欢"里平台键相同的条目。
+// 本地这一步跳过平台同步，不会再调用一次平台；失败的歌两边都不删，交给同一个 reporter 合并弹框
+export const removeFromPlatformLiked = async(provider: Provider, songs: LX.Music.MusicInfo[]): Promise<LikedResult> => {
+  let result: LikedResult
+  try {
+    result = await accountCall(provider, async() => likedService(provider).remove(songs))
+  } catch (error) {
+    // 账号中途切换：不弹框，本地不动，页面会被 AccountScope 关掉
+    if ((error as Error | null)?.name == 'StaleAccountError') return { done: [], skipped: [], failed: [] }
+    const message = errorMessage(error)
+    result = { done: [], skipped: [], failed: songs.map(song => ({ song, error: message })) }
+  }
+  try {
+    const removed = [...result.done, ...result.skipped]
+    if (removed.length) {
+      const ids = (await getListMusics(LIST_IDS.LOVE)).filter(item => removed.some(song => sameLikedSong(item, song))).map(item => item.id)
+      if (ids.length) await removeListMusics(LIST_IDS.LOVE, ids, { platformSync: false })
+    }
+  } finally {
+    if (result.failed.length) reportLiked({ provider, action: 'remove', failed: result.failed })
+  }
+  return result
+}

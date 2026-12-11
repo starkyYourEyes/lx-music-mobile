@@ -7,12 +7,18 @@ import { cachedPlatformPlaylists, refreshPlatformPlaylists } from '@/core/platfo
 import { playlistIdentity } from '@/core/platform/session'
 import { platformNames } from '../../Vertical/DrawerAccount'
 import { navigations } from '@/navigation'
+import type { ListDetailParams } from '@/screens/ListDetail/model'
 import commonState from '@/store/common/state'
 import { PlatformLogin } from '../Recommend/components/PlatformHub'
 import { LibrarySectionHeading } from './LibraryHeader'
 import LibraryList, { type Section } from './MyList/List'
 import { sortLibraryLists } from './librarySort'
 import { toast } from '@/utils/tools'
+
+// 平台"我喜欢"打开和首页卡片同一个页面（每次现拉、可删除）；其他歌单仍是普通平台歌单
+export const platformListTarget = (provider: Provider, item: LX.PlatformPlaylistSummary): ListDetailParams => item.liked
+  ? { kind: 'liked', provider, cover: item.coverUrl }
+  : { kind: 'platform', provider, playlist: { id: item.sourceListId, name: item.name, img: item.coverUrl } }
 
 function useCatalog(provider: Provider, kind: LX.PlatformPlaylistKind, loggedIn: boolean) {
   const [items, setItems] = useState<LX.PlatformPlaylistSummary[]>([])
@@ -61,9 +67,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
         kind: 'platform' as const,
         cover: item.coverUrl,
         onPress: () => {
-          navigations.pushListDetailScreen(commonState.componentIds.home!, {
-            kind: 'platform', provider, playlist: { id: item.sourceListId, name: item.name, img: item.coverUrl },
-          })
+          navigations.pushListDetailScreen(commonState.componentIds.home!, platformListTarget(provider, item))
         },
       }))
       sections.push({

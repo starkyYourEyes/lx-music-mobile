@@ -12,6 +12,7 @@ import { setComponentId, updateSetting } from '@/core/common'
 import { getTargetMusicInfo } from '@/core/player/helpers'
 import { toggleShuffle } from '@/core/player/playModeButtons'
 import { assertGeneration, generation, getPlatformStatus, platformFeedback } from '@/core/platform'
+import { removeFromPlatformLiked } from '@/core/platform/liked'
 import { useI18n } from '@/lang'
 import { pop } from '@/navigation/utils'
 import { useStatusbarHeight } from '@/store/common/hook'
@@ -43,7 +44,7 @@ interface Props { componentId: string, params: ListDetailParams }
 export default function ListDetail(props: Props) {
   const { params, componentId } = props
   let provider
-  if (params.kind == 'platform') provider = params.provider
+  if (params.kind == 'platform' || params.kind == 'liked') provider = params.provider
   if (params.kind == 'virtual' && params.id != 'recent' && params.id != 'love') provider = params.provider ?? 'netease'
   return provider ? <AccountScope provider={provider} componentId={componentId}><Detail {...props} /></AccountScope> : <Detail {...props} />
 }
@@ -158,6 +159,11 @@ function Detail({ componentId, params }: Props) {
     removeTrack(song)
     toast(t('home_qq_skipped'))
   } : undefined
+  // 先删平台再删本地"我喜欢"；平台上已删掉或本来就没有的歌从页面去掉，失败的留着
+  const likedRemove = params.kind == 'liked' ? async(list: LX.Music.MusicInfo[]) => {
+    const result = await removeFromPlatformLiked(params.provider, list)
+    for (const song of [...result.done, ...result.skipped]) removeTrack(song)
+  } : undefined
 
   return <PageContent>
     <StatusBar />
@@ -229,7 +235,7 @@ function Detail({ componentId, params }: Props) {
         onSelect={song => { setSearching(false); scroll.locate(songs.findIndex(item => isActiveRow(item, song))) }} />}
     </View>
     <MiniPlayer componentId={componentId} />
-    <TrackActions ref={actions} componentId={componentId} clearSelection={clearSelection} feedback={feedback} shelfFavorites={shelfFavorites}
+    <TrackActions ref={actions} componentId={componentId} clearSelection={clearSelection} feedback={feedback} likedRemove={likedRemove} shelfFavorites={shelfFavorites}
       startSelection={startSelection} play={song => { play(songs.findIndex(item => isActiveRow(item, song)), 'menu') }} />
     <ListProfileEdit ref={edit} />
   </PageContent>

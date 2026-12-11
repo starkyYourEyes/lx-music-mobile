@@ -10,7 +10,7 @@ import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
 import { existsFile } from '@/utils/fs'
 import { useUnmounted } from '@/utils/hooks/useUnmounted'
-import { toast } from '@/utils/tools'
+import { confirmDialog, toast } from '@/utils/tools'
 import {
   handleDislikeMusic, handlePlayLater, handleRemove, handleShare, handleShowMusicSourceDetail,
   handleUpdateMusicInfo, handleUpdateMusicPosition,
@@ -30,11 +30,12 @@ interface Props {
   clearSelection: () => void
   shelfFavorites?: boolean
   feedback?: (song: LX.Music.MusicInfo, dislike: boolean) => Promise<void>
+  likedRemove?: (songs: LX.Music.MusicInfo[]) => Promise<void> // 平台"我喜欢"页面的删除，单首和多选共用
 }
 
 const report = (err: unknown) => { toast(String(err)) }
 
-export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSelection, clearSelection, shelfFavorites, feedback }, ref) => {
+export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSelection, clearSelection, shelfFavorites, feedback, likedRemove }, ref) => {
   const t = useI18n()
   const unmounted = useUnmounted()
   const add = useRef<MusicAddModalType>(null)
@@ -62,6 +63,7 @@ export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSel
         const saved = (await getListMusics(LIST_IDS.LOVE)).some(item => item.source == song.source && item.id == song.id)
         items.push({ id: saved ? 'unfavorite' : 'favorite', icon: 'love', label: t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song') })
       }
+      if (likedRemove) items.push({ id: 'liked_remove', icon: 'remove', label: t('liked_remove'), danger: true })
       if (feedback) items.push({ id: 'qqLove', icon: 'love', label: t('home_qq_love') }, { id: 'qqSkip', icon: 'minus-box', label: t('home_qq_skip') })
     }
     if (unmounted.current) return
@@ -93,6 +95,20 @@ export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSel
           case 'comment': navigations.pushCommentScreen(componentId); break
           case 'dislike': void handleDislikeMusic(song).catch(report); break
           case 'remove': handleRemove(listId, song, selectedList, clearSelection); break
+          case 'liked_remove':
+            // 确认方式和本地列表的删除一致：单首直接删，多选先确认
+            if (!selectedList.length) void likedRemove?.([song]).catch(report)
+            else {
+              void confirmDialog({
+                message: t('list_remove_music_multi_tip', { num: selectedList.length }),
+                confirmButtonText: t('list_remove_tip_button'),
+              }).then(async confirmed => {
+                if (!confirmed) return
+                clearSelection()
+                await likedRemove?.(selectedList)
+              }).catch(report)
+            }
+            break
           case 'select': startSelection(info.index); break
           case 'qqLove':
           case 'qqSkip': void feedback?.(song, id == 'qqSkip').catch(report); break

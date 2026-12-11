@@ -8,6 +8,7 @@ import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { normalizeRecommendHomeSectionOrder, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
 import { generation, initPlatformAccount, type Provider } from '@/core/platform'
+import { refreshPlatformPlaylists } from '@/core/platform/catalog'
 import { pause, play } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
@@ -30,7 +31,7 @@ import { useDrawerAccounts } from '../../Vertical/DrawerAccount'
 import AccountHeader from './components/AccountHeader'
 import { PlatformLogin } from './components/PlatformHub'
 import SpecialCards from './components/SpecialCards'
-import { buildQuickGrid, type QuickItem } from './quickGrid'
+import { buildQuickGrid, likedTarget, type QuickItem } from './quickGrid'
 import { HomeFeed, playSection, type HomeSection } from './homeShelf'
 import { useNeteaseHome } from './useNeteaseHome'
 import { usePlatformHome } from './usePlatformHome'
@@ -79,6 +80,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const sections = wy ? netease.sections : platform.sections
   const [refreshing, setRefreshing] = useState(false)
   const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
+  const [likedCover, setLikedCover] = useState<string>()
   const recent = useRecentPlayList()
   const history = useRecentPlaylists(source, account)
   const [dailyCover, setDailyCover] = useState<string>()
@@ -104,6 +106,14 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   useEffect(() => {
     if (provider != 'netease') void initPlatformAccount(provider).catch(report)
   }, [provider])
+  // 网易云和 QQ 的 love 卡片用平台"我喜欢"歌单的封面；取不到就显示默认图标，不报错
+  const platformLiked = loggedIn && provider != 'kugou'
+  const loadLikedCover = useCallback(async() => {
+    if (!platformLiked) return
+    const items = await refreshPlatformPlaylists(provider, 'created').catch(() => null)
+    if (items) setLikedCover(items.find(item => item.liked)?.coverUrl)
+  }, [platformLiked, provider])
+  useEffect(() => { void loadLikedCover() }, [loadLikedCover])
   useEffect(() => {
     let current = true
     if (wy && loggedIn) {
@@ -137,7 +147,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     switch (item.kind) {
       case 'daily': return { ...item, cover: wy ? dailyCover : platform.daily?.songs?.[0]?.meta.picUrl ?? undefined }
       case 'fm': return { ...item, cover: fmSong?.meta.picUrl ?? undefined }
-      case 'love': return { ...item, cover: love[0]?.meta.picUrl ?? undefined }
+      case 'love': return { ...item, cover: platformLiked ? likedCover : love[0]?.meta.picUrl ?? undefined }
       default: return { ...item, cover: recent[0]?.meta.picUrl ?? undefined }
     }
   })
@@ -152,7 +162,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
         navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'daily', provider })
         break
       case 'recent': navigations.pushRecentPlayScreen(componentId); break
-      case 'love': navigations.pushListDetailScreen(componentId, { kind: 'virtual', id: 'love' }); break
+      case 'love': navigations.pushListDetailScreen(componentId, likedTarget(provider, likedCover)); break
     }
   }
   const current = (item: QuickItem) => {
@@ -178,7 +188,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const refresh = () => {
     setRefreshing(true)
     const daily = wy && loggedIn ? loadDailyRecommendSongs(true).then(songs => { setDailyCover(songs[0]?.meta.picUrl ?? undefined) }) : undefined
-    void Promise.allSettled([wy ? loadRecommendHome(true) : platform.refresh(), daily, loadLove(), refreshRecent()]).then(results => {
+    void Promise.allSettled([wy ? loadRecommendHome(true) : platform.refresh(), daily, loadLove(), loadLikedCover(), refreshRecent()]).then(results => {
       setRefreshing(false)
       for (const result of results) if (result.status == 'rejected') report(result.reason)
     })

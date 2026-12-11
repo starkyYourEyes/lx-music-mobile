@@ -4,6 +4,7 @@ import { getListDetail as getBoard } from '@/core/leaderboard'
 import { getListDetail } from '@/core/songlist'
 import { getPlatformStatus } from '@/core/platform'
 import { cachedPlatformSongs, refreshPlatformSongs } from '@/core/platform/catalog'
+import { loadLikedSongs } from '@/core/platform/liked'
 import { loadDailyRecommendSongs } from '@/store/dailyRecommend/action'
 import { initRecentPlayList } from '@/store/recentPlay/action'
 import type { ListDetailInfo } from '@/store/songlist/state'
@@ -37,6 +38,8 @@ export async function loadDetailPage(params: ListDetailParams, page: number, ref
       if (onCached) onCached(await cachedPlatformSongs(provider, playlist.id))
       return complete(await refreshPlatformSongs(provider, playlist.id))
     }
+    // 不调 onCached：每次都从平台完整拉取，避免先闪出旧数据
+    case 'liked': return complete(await loadLikedSongs(params.provider))
     case 'virtual':
       if (params.id == 'recent') return complete(await initRecentPlayList())
       if (params.id == 'love') return complete(await getListMusics(LIST_IDS.LOVE))

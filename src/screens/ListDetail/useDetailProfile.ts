@@ -28,12 +28,12 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
   const account = params.kind == 'platform' ? getPlatformStatus(params.provider).profile?.id : undefined
   const userList = listState.userList.find(item => item.id == listId)
   const profile = listId ? profiles[listId] : undefined
-  const info = params.kind == 'platform' ? params.playlist : params.kind == 'my' ? undefined : params.info
-  const source = params.kind == 'platform' ? ({ netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const)[params.provider]
+  const info = params.kind == 'platform' ? params.playlist : params.kind == 'my' || params.kind == 'liked' ? undefined : params.info
+  const source = params.kind == 'platform' || params.kind == 'liked' ? ({ netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const)[params.provider]
     : params.kind == 'my' ? userList?.source : params.source
-  const byline = firstText(data.info?.author, info?.author) ?? (params.kind == 'platform' || (params.kind == 'virtual' && params.id == 'daily')
+  const byline = firstText(data.info?.author, info?.author) ?? (params.kind == 'platform' || params.kind == 'liked' || (params.kind == 'virtual' && params.id == 'daily')
     ? t(platformNames[params.provider ?? 'netease']) : source ? firstText(names[source]) ?? source.toUpperCase() : t('nav_library'))
-  const cover = firstText(profile?.coverUrl, info?.img, data.info?.img, data.list[0]?.meta?.picUrl)
+  const cover = firstText(profile?.coverUrl, params.kind == 'liked' ? params.cover : undefined, info?.img, data.info?.img, data.list[0]?.meta?.picUrl)
   const description = firstText(profile?.description, data.info?.desc, info?.desc)
   let title = firstText(info?.name, data.info?.name) ?? ''
   switch (params.kind) {
@@ -43,6 +43,7 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
       else if (params.id == 'love') title = t('library_liked')
       else if (params.id == 'daily') title = t(params.provider == 'qq_music' ? 'home_qq_daily' : 'home_daily')
       break
+    case 'liked': title = t('library_liked'); break
     case 'leaderboard': title ||= boardState.boards[params.source]?.list.find(item => item.id == params.boardId)?.name ?? params.boardId; break
     case 'online': title ||= params.id; break
   }

@@ -40,6 +40,7 @@ test('list detail params load the matching collection, provider and page', async
     '@/store/dailyRecommend/action': { loadDailyRecommendSongs: async refresh => songs('daily/' + refresh) },
     '@/store/recentPlay/action': { initRecentPlayList: async() => songs('history') },
     '@/core/platform': { getPlatformStatus: () => ({ profile: { id: 'owner' } }) },
+    '@/core/platform/liked': { loadLikedSongs: async provider => songs(provider + '/liked') },
     '../Home/Views/Recommend/platformHome': {
       platformHomeCache: provider => ({
         load: async() => {}, snapshot: () => ({ daily: { songs: songs(provider + '/daily') } }),
@@ -54,6 +55,7 @@ test('list detail params load the matching collection, provider and page', async
     [{ kind: 'virtual', id: 'daily', provider: 'qq_music' }, 'qq_music/daily', false],
     [{ kind: 'virtual', id: 'category', source: 'wy' }, 'wy/category/2/false', true],
     [{ kind: 'platform', provider: 'kugou', playlist: { id: '42', name: 'Mix' } }, 'kugou/42', false],
+    [{ kind: 'liked', provider: 'qq_music' }, 'qq_music/liked', false],
     [{ kind: 'online', source: 'tx', id: '42' }, 'tx/42/2/false', true],
     [{ kind: 'leaderboard', source: 'kw', boardId: 'kw__42' }, 'kw__42/2/false', true],
   ]) {
@@ -147,7 +149,7 @@ test('platform daily detail shares the home cache after negative feedback', asyn
   home.removeSong('daily', 'skip')
   const { loadDetailPage } = load('src/screens/ListDetail/data.ts', {
     '@/config/constant': {}, '@/core/list': {}, '@/core/leaderboard': {}, '@/core/songlist': {},
-    '@/core/platform': platform, '@/core/platform/catalog': {}, '@/store/dailyRecommend/action': {},
+    '@/core/platform': platform, '@/core/platform/catalog': {}, '@/core/platform/liked': {}, '@/store/dailyRecommend/action': {},
     '@/store/recentPlay/action': {}, '../Home/Views/Recommend/platformHome': cache,
   })
   const result = await loadDetailPage({ kind: 'virtual', id: 'daily', provider: 'qq_music' }, 1, false)

@@ -7,7 +7,8 @@ export interface PlaylistPlay { list: RecentPlaylist, scope: string, lastPlayedA
 export interface PlaylistDisplay { title: string, cover?: string, byline: string }
 
 export function playlistFromDetail(params: ListDetailParams, display?: PlaylistDisplay): RecentPlaylist | null {
-  if (params.kind == 'my') return null
+  // 平台"我喜欢"每次都现拉，不进最近播放的歌单
+  if (params.kind == 'my' || params.kind == 'liked') return null
   if (params.kind == 'platform') {
     const source = ({ netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const)[params.provider]
     return { ...params.playlist, source, author: params.playlist.author ?? '', platformDetail: true }
