@@ -350,7 +350,11 @@ export const getUserPlaylists = async(kinds: readonly LX.PlatformPlaylistKind[] 
       if (!id) throw new Error('网易云歌单缺少标识')
       seen.add(id)
       const kind = String(row.creator?.userId) == accountKey ? 'created' : 'collected'
-      if (kinds.includes(kind)) result.set(`${kind}:${id}`, { provider: 'netease', accountKey, kind, id, sourceListId: id, name: String(row.name ?? ''), coverUrl: String(row.coverImgUrl ?? '') })
+      if (!kinds.includes(kind)) continue
+      const summary: LX.PlatformPlaylistSummary = { provider: 'netease', accountKey, kind, id, sourceListId: id, name: String(row.name ?? ''), coverUrl: String(row.coverImgUrl ?? '') }
+      // 我喜欢的音乐：自己创建且 specialType == 5
+      if (kind == 'created' && Number(row.specialType) == 5) summary.liked = true
+      result.set(`${kind}:${id}`, summary)
     }
     if (!body.more) return [...result.values()]
     if (before == seen.size) throw new Error('网易云歌单分页未完整返回，已保留上次内容')
@@ -1078,6 +1082,16 @@ export const likeMusic = async(musicInfo: LX.Music.MusicInfo, like = true) => {
   const body = await requestWeapi<AnyObject>(`/weapi/radio/like?alg=itembased&trackId=${id}&like=${like}&time=${Date.now()}`, {}, cookie)
   assertOk(body, 'Failed to sync like')
   return body
+}
+
+// 从歌单移除歌曲（我喜欢的音乐也用这个；radio/like 传 like=false 实测不会移除）
+export const removeFromPlaylist = async(pid: string, songIds: string[]): Promise<void> => {
+  const cookie = await getCookie(true)
+  const request = async(ids: string[]) => requestWeapi<AnyObject>('/weapi/playlist/manipulate/tracks', { op: 'del', pid, trackIds: JSON.stringify(ids), imme: 'true' }, cookie)
+  let body = await request(songIds)
+  // 与上游 NeteaseCloudMusicApi 一致：512 时把 id 列表重复一遍再请求一次
+  if (Number(body.code) == 512) body = await request([...songIds, ...songIds])
+  if (Number(body.code) != successCode) throw new Error(getResponseMessage(body, 'Failed to remove songs from playlist'))
 }
 
 export const trashPrivateFmMusic = async(params: LX.Netease.PrivateFmTrashParams | LX.Music.MusicInfo) => {
