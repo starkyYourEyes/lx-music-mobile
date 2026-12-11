@@ -14,14 +14,13 @@ export interface NeteaseLikedDeps {
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
-// keys.ts 的网易云键是 `id:<数字>`，没有键说明拿不到数字 ID
-const songIdOf = (song: LX.Music.MusicInfo) => likedKeys(song).find(key => key.startsWith('id:'))?.slice(3) ?? null
+// keys.ts 的网易云键是 `id:<数字>`，没有键说明拿不到数字 ID；别的平台的 id 键不算
+const songIdOf = (song: LX.Music.MusicInfo) => likedProvider(song) == 'netease' ? likedKeys(song).find(key => key.startsWith('id:'))?.slice(3) ?? null : null
 
 // 网易云的键只有 `id:<数字>`，匹配只需平台上的数字 ID 集合；返回平台上的 ID（删除用），没有就返回 null
 const indexIds = (ids: string[]) => {
   const platformIds = new Set(ids)
   return (song: LX.Music.MusicInfo) => {
-    if (likedProvider(song) != 'netease') return null
     const id = songIdOf(song)
     return id && platformIds.has(id) ? id : null
   }
