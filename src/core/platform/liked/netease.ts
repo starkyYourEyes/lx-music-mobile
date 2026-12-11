@@ -5,7 +5,8 @@ const PAGE_LIMIT = 200
 
 export interface NeteaseLikedDeps {
   getUserPlaylists: () => Promise<LX.PlatformPlaylistSummary[]>
-  getPlaylistDetail: (id: string, page: number, limit: number) => Promise<{ list: LX.Music.MusicInfo[], total: number }>
+  getPlaylistDetail: (id: string, page: number, limit: number) => Promise<{ list: LX.Music.MusicInfo[], total: number }> // 页面展示用，带完整歌曲信息
+  getTrackIds: (id: string) => Promise<string[]> // 同步和删除用，只取数字 ID，一次请求
   like: (song: LX.Music.MusicInfo) => Promise<void> // 加入
   removeFromPlaylist: (pid: string, songIds: string[]) => Promise<void> // 移除，一次批量
   concurrency?: number // 加入的并发数，默认 3
@@ -16,24 +17,17 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 // keys.ts 的网易云键是 `id:<数字>`，没有键说明拿不到数字 ID
 const songIdOf = (song: LX.Music.MusicInfo) => likedKeys(song).find(key => key.startsWith('id:'))?.slice(3) ?? null
 
-// 与 sameLikedSong 同一规则（同平台且有相同的键），先建索引，避免大列表逐对比较
-const indexEntries = (entries: LikedEntry[]) => {
-  const byKey = new Map<string, LikedEntry>()
-  for (const entry of entries) {
-    if (likedProvider(entry.song) != 'netease') continue
-    for (const key of likedKeys(entry.song)) if (!byKey.has(key)) byKey.set(key, entry)
-  }
+// 网易云的键只有 `id:<数字>`，匹配只需平台上的数字 ID 集合；返回平台上的 ID（删除用），没有就返回 null
+const indexIds = (ids: string[]) => {
+  const platformIds = new Set(ids)
   return (song: LX.Music.MusicInfo) => {
     if (likedProvider(song) != 'netease') return null
-    for (const key of likedKeys(song)) {
-      const entry = byKey.get(key)
-      if (entry) return entry
-    }
-    return null
+    const id = songIdOf(song)
+    return id && platformIds.has(id) ? id : null
   }
 }
 
-export const createNeteaseLiked = ({ getUserPlaylists, getPlaylistDetail, like, removeFromPlaylist, concurrency = 3 }: NeteaseLikedDeps): LikedService => {
+export const createNeteaseLiked = ({ getUserPlaylists, getPlaylistDetail, getTrackIds, like, removeFromPlaylist, concurrency = 3 }: NeteaseLikedDeps): LikedService => {
   const locate = async() => {
     const playlist = (await getUserPlaylists()).find(item => item.liked)
     if (!playlist) throw new Error('找不到网易云"我喜欢的音乐"歌单')
@@ -58,7 +52,7 @@ export const createNeteaseLiked = ({ getUserPlaylists, getPlaylistDetail, like, 
   const add = async(songs: LX.Music.MusicInfo[]): Promise<LikedResult> => {
     const result: LikedResult = { done: [], skipped: [], failed: [] }
     if (!songs.length) return result
-    const find = indexEntries(await list())
+    const find = indexIds(await getTrackIds((await locate()).id))
     const pending: LX.Music.MusicInfo[] = []
     for (const song of songs) {
       if (find(song)) result.skipped.push(song)
@@ -85,16 +79,16 @@ export const createNeteaseLiked = ({ getUserPlaylists, getPlaylistDetail, like, 
     const result: LikedResult = { done: [], skipped: [], failed: [] }
     if (!songs.length) return result
     const pid = (await locate()).id
-    const find = indexEntries(await listOf(pid))
+    const find = indexIds(await getTrackIds(pid))
     const ids = new Set<string>()
     const batch: LX.Music.MusicInfo[] = []
     for (const song of songs) {
-      const entry = find(song)
-      if (!entry) {
+      const handle = find(song)
+      if (!handle) {
         result.skipped.push(song)
         continue
       }
-      ids.add(entry.handle)
+      ids.add(handle)
       batch.push(song)
     }
     if (!batch.length) return result

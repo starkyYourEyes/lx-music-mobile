@@ -992,21 +992,28 @@ const getSongDetailList = async(ids: string[], cookie: string): Promise<{ songs:
   return { songs, privileges }
 }
 
-export const getPlaylistDetail = async(id: string, page = 1, pageLimit = playlistDetailPageLimit): Promise<LX.Netease.PlaylistDetailInfo> => {
-  page = Math.max(1, Math.floor(Number(page) || 1))
-  pageLimit = Math.max(1, Math.min(playlistDetailLimit, Math.floor(Number(pageLimit) || playlistDetailPageLimit)))
-  const cookie = await getCookie()
+const requestPlaylistDetail = async(id: string, cookie: string) => {
   const body = await requestWeapi<AnyObject>('/weapi/v3/playlist/detail', {
     id,
     n: playlistDetailLimit,
     s: 8,
   }, cookie)
   assertOk(body, 'Failed to load playlist detail')
-
   const playlist = asObject(body.playlist)
   const trackIds: string[] = asObjectArray(playlist.trackIds)
     .map(track => String(track.id))
     .filter(id => /^\d+$/.test(id))
+  return { body, playlist, trackIds }
+}
+
+// 只要歌单里全部歌曲的数字 ID：playlist.trackIds 一次给全（实测 1759 首一次返回），不再请求歌曲详情
+export const getPlaylistTrackIds = async(id: string): Promise<string[]> => (await requestPlaylistDetail(id, await getCookie())).trackIds
+
+export const getPlaylistDetail = async(id: string, page = 1, pageLimit = playlistDetailPageLimit): Promise<LX.Netease.PlaylistDetailInfo> => {
+  page = Math.max(1, Math.floor(Number(page) || 1))
+  pageLimit = Math.max(1, Math.min(playlistDetailLimit, Math.floor(Number(pageLimit) || playlistDetailPageLimit)))
+  const cookie = await getCookie()
+  const { body, playlist, trackIds } = await requestPlaylistDetail(id, cookie)
   const pageIds = trackIds.slice((page - 1) * pageLimit, page * pageLimit)
   const detail: { songs: AnyObject[], privileges: AnyObject[] } = pageIds.length
     ? await getSongDetailList(pageIds, cookie)

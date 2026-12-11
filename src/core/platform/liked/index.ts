@@ -1,7 +1,7 @@
 import { LIST_IDS } from '@/config/constant'
 import { getListMusics, removeListMusics } from '@/core/list'
 import { accountCall, getPlatformStatus, initPlatformAccount, qqLikedDeps, type Provider } from '@/core/platform'
-import { getPlaylistDetail, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
+import { getPlaylistDetail, getPlaylistTrackIds, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
 import type { Message } from '@/lang'
 import { tipDialog } from '@/utils/tools'
 import { createNeteaseLiked } from './netease'
@@ -16,6 +16,7 @@ const services: Partial<Record<Provider, LikedService>> = {
     // liked 标记只在自建歌单上
     getUserPlaylists: async() => getUserPlaylists(['created']),
     getPlaylistDetail: async(id, page, limit) => getPlaylistDetail(id, page, limit),
+    getTrackIds: async id => getPlaylistTrackIds(id),
     like: async song => { await likeMusic(song) },
     removeFromPlaylist: async(pid, ids) => removeFromPlaylist(pid, ids),
   }),

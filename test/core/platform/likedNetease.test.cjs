@@ -11,7 +11,7 @@ const summary = (id, extra = {}) => ({ provider: 'netease', accountKey: '1', kin
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const createService = (platformSongs = [], overrides = {}) => {
-  const calls = { detail: [], like: [], remove: [], playlists: 0 }
+  const calls = { detail: [], trackIds: [], like: [], remove: [], playlists: 0 }
   const service = createNeteaseLiked({
     getUserPlaylists: async() => {
       calls.playlists++
@@ -20,6 +20,10 @@ const createService = (platformSongs = [], overrides = {}) => {
     getPlaylistDetail: async(id, page, limit) => {
       calls.detail.push({ id, page, limit })
       return { list: platformSongs.slice((page - 1) * limit, page * limit), total: platformSongs.length }
+    },
+    getTrackIds: async id => {
+      calls.trackIds.push(id)
+      return platformSongs.map(item => item.meta.songId)
     },
     like: async item => { calls.like.push(item.meta.songId) },
     removeFromPlaylist: async(pid, ids) => { calls.remove.push({ pid, ids }) },
@@ -96,7 +100,34 @@ test('add likes each song with at most 3 in flight; one failure only fails that 
   assert.deepEqual(result.done.map(item => item.meta.songId).sort(), ['3', '4', '6', '7', '8'])
   assert.deepEqual(result.failed, [{ song: songs[3], error: 'rate limited' }])
   assert.equal(calls.playlists, 1)
-  assert.equal(calls.detail.length, 1)
+  assert.deepEqual(calls.trackIds, ['20'])
+  assert.deepEqual(calls.detail, [])
+})
+
+test('add and remove read only the platform track ids, never the full song detail pages', async() => {
+  const platformSongs = Array.from({ length: 1759 }, (_, i) => song(1000 + i))
+  const { service, calls } = createService(platformSongs)
+  const add = await service.add([song(1000), song(5)])
+  assert.deepEqual(add.skipped.map(item => item.meta.songId), ['1000'])
+  assert.deepEqual(add.done.map(item => item.meta.songId), ['5'])
+  const remove = await service.remove([song(2758), song(6)])
+  assert.deepEqual(calls.remove, [{ pid: '20', ids: ['2758'] }])
+  assert.deepEqual(remove.done.map(item => item.meta.songId), ['2758'])
+  assert.deepEqual(remove.skipped.map(item => item.meta.songId), ['6'])
+  assert.deepEqual(calls.trackIds, ['20', '20'])
+  assert.deepEqual(calls.detail, [])
+})
+
+test('add and remove match the wy_ prefixed id and ignore non-NetEase songs', async() => {
+  const { service, calls } = createService([song(1)])
+  const prefixed = { ...song(1), meta: { albumName: '' } }
+  const other = { ...song(1), source: 'tx', id: 'tx_1' }
+  const add = await service.add([prefixed, other])
+  assert.deepEqual(add.skipped, [prefixed])
+  assert.deepEqual(add.failed.map(item => item.song), [other])
+  const remove = await service.remove([prefixed, other])
+  assert.deepEqual(calls.remove, [{ pid: '20', ids: ['1'] }])
+  assert.deepEqual(remove, { done: [prefixed], skipped: [other], failed: [] })
 })
 
 test('add respects a custom concurrency', async() => {
@@ -123,6 +154,8 @@ test('remove sends the songs on platform as one removeFromPlaylist batch', async
   assert.deepEqual(calls.remove, [{ pid: '20', ids: ['3', '1'] }])
   assert.deepEqual(result, { done: songs, skipped: [], failed: [] })
   assert.equal(calls.playlists, 1)
+  assert.deepEqual(calls.trackIds, ['20'])
+  assert.deepEqual(calls.detail, [])
 })
 
 test('remove puts the whole batch in failed when removeFromPlaylist throws', async() => {
@@ -193,6 +226,23 @@ test('removeFromPlaylist rejects without a request when not logged in', async() 
   const { service, requests } = manipulateService([200], { value: null })
   await assert.rejects(service.removeFromPlaylist('20', ['3']))
   assert.equal(requests.length, 0)
+})
+
+test('getPlaylistTrackIds reads every numeric track id with one playlist detail request and no song details', async() => {
+  const requests = []
+  const service = neteaseModule(async(url, options) => {
+    requests.push({ path: new URL(url).pathname, form: options.form, cookie: options.headers.Cookie })
+    return { statusCode: 200, body: { code: 200, playlist: { id: 20, trackIds: [{ id: 3 }, { id: 1 }, { id: 'bad' }, { id: 2 }], tracks: [] } } }
+  }, { value: account })
+  assert.deepEqual(await service.getPlaylistTrackIds('20'), ['3', '1', '2'])
+  assert.deepEqual(requests.map(request => request.path), ['/weapi/v3/playlist/detail'])
+  assert.equal(requests[0].form.id, '20')
+  assert.match(requests[0].cookie, /MUSIC_U=private/)
+})
+
+test('getPlaylistTrackIds rejects when the playlist request fails', async() => {
+  const service = neteaseModule(async() => ({ statusCode: 200, body: { code: 500 } }), { value: account })
+  await assert.rejects(service.getPlaylistTrackIds('20'))
 })
 
 test('getUserPlaylists marks only the own specialType 5 playlist as liked', async() => {
