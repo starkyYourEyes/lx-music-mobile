@@ -237,7 +237,21 @@ test('getPlaylistTrackIds reads every numeric track id with one playlist detail 
   assert.deepEqual(await service.getPlaylistTrackIds('20'), ['3', '1', '2'])
   assert.deepEqual(requests.map(request => request.path), ['/weapi/v3/playlist/detail'])
   assert.equal(requests[0].form.id, '20')
+  // n: 0 只返回 trackIds，不带完整歌曲（实测 284 KB 对 2.5 MB）
+  assert.equal(requests[0].form.n, 0)
+  assert.equal(requests[0].form.s, 8)
   assert.match(requests[0].cookie, /MUSIC_U=private/)
+})
+
+test('getPlaylistDetail still asks for full tracks for page display', async() => {
+  const requests = []
+  const service = neteaseModule(async(url, options) => {
+    requests.push({ path: new URL(url).pathname, form: options.form })
+    return { statusCode: 200, body: { code: 200, playlist: { id: 20, trackIds: [], tracks: [] } } }
+  }, { value: account })
+  await service.getPlaylistDetail('20', 1, 200)
+  assert.equal(requests[0].path, '/weapi/v3/playlist/detail')
+  assert.equal(requests[0].form.n, 1000)
 })
 
 test('getPlaylistTrackIds rejects when the playlist request fails', async() => {

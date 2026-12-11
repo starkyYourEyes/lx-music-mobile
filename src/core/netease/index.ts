@@ -992,10 +992,11 @@ const getSongDetailList = async(ids: string[], cookie: string): Promise<{ songs:
   return { songs, privileges }
 }
 
-const requestPlaylistDetail = async(id: string, cookie: string) => {
+// trackCount 是要带回的完整歌曲数；trackIds 不受它影响，总是完整的
+const requestPlaylistDetail = async(id: string, cookie: string, trackCount = playlistDetailLimit) => {
   const body = await requestWeapi<AnyObject>('/weapi/v3/playlist/detail', {
     id,
-    n: playlistDetailLimit,
+    n: trackCount,
     s: 8,
   }, cookie)
   assertOk(body, 'Failed to load playlist detail')
@@ -1006,8 +1007,8 @@ const requestPlaylistDetail = async(id: string, cookie: string) => {
   return { body, playlist, trackIds }
 }
 
-// 只要歌单里全部歌曲的数字 ID：playlist.trackIds 一次给全（实测 1759 首一次返回），不再请求歌曲详情
-export const getPlaylistTrackIds = async(id: string): Promise<string[]> => (await requestPlaylistDetail(id, await getCookie())).trackIds
+// 只要歌单里全部歌曲的数字 ID：n: 0 时 playlist.trackIds 仍一次给全、不带完整歌曲（实测 1760 首 284 KB，n=1000 为 2.5 MB），不再请求歌曲详情
+export const getPlaylistTrackIds = async(id: string): Promise<string[]> => (await requestPlaylistDetail(id, await getCookie(), 0)).trackIds
 
 export const getPlaylistDetail = async(id: string, page = 1, pageLimit = playlistDetailPageLimit): Promise<LX.Netease.PlaylistDetailInfo> => {
   page = Math.max(1, Math.floor(Number(page) || 1))
