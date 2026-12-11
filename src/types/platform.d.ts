@@ -9,5 +9,6 @@ declare namespace LX {
     name: string
     coverUrl: string
     accountKey: string
+    liked?: boolean
   }
 }
