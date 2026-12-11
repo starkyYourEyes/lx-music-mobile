@@ -1,6 +1,6 @@
 import { LIST_IDS } from '@/config/constant'
 import { getListMusics, removeListMusics } from '@/core/list'
-import { accountCall, getPlatformStatus, initPlatformAccount, qqLikedDeps, type Provider } from '@/core/platform'
+import { accountCall, generation, getPlatformStatus, initPlatformAccount, qqLikedDeps, type Provider } from '@/core/platform'
 import { getPlaylistDetail, getPlaylistTrackIds, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
 import type { Message } from '@/lang'
 import { tipDialog } from '@/utils/tools'
@@ -42,6 +42,7 @@ const reportLiked = createLikedReporter(async(title, message) => tipDialog({ tit
 
 export const likedSync = createLikedSync({
   isLoggedIn,
+  generation,
   service: likedService,
   run: async(provider, task) => accountCall(provider, task),
   // 同一批报告同步交给 reporter，落在同一个合并窗口里，只弹一个框

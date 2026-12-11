@@ -4,6 +4,7 @@ import type { LikedAction, LikedReport, LikedResult, LikedService } from './type
 
 export interface LikedSyncDeps {
   isLoggedIn: (p: Provider) => boolean | Promise<boolean> // 手机端要先确保账号已从存储读出，所以允许异步
+  generation: (p: Provider) => number // 账号代数；登录、退出、切换账号都会改变
   service: (p: Provider) => LikedService
   run: <T>(p: Provider, task: () => Promise<T>) => Promise<T> // 线上传 accountCall
   report: (reports: LikedReport[]) => void // 一次本地操作最多调用一次，带上所有失败平台的报告
@@ -40,7 +41,7 @@ const indexSongs = (songs: LX.Music.MusicInfo[]) => {
   }
 }
 
-export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: LikedSyncDeps) => {
+export const createLikedSync = ({ isLoggedIn, generation, service, run, report, onSynced }: LikedSyncDeps) => {
   // 每个平台一条链，按到达顺序执行；不同平台互不阻塞
   const tails = new Map<Provider, Promise<void>>()
 
@@ -62,10 +63,12 @@ export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: 
     }
   }
 
-  // 返回这个平台要报的失败，没有就返回 null
-  const execute = async(provider: Provider, action: LikedAction, songs: LX.Music.MusicInfo[]): Promise<LikedReport | null> => {
+  // 返回这个平台要报的失败，没有就返回 null。expected 是排队时的账号代数
+  const execute = async(provider: Provider, action: LikedAction, songs: LX.Music.MusicInfo[], expected: number): Promise<LikedReport | null> => {
     // 没登录就跳过，不报错，不排队补发
     if (!await loggedIn(provider)) return null
+    // 排队期间换了账号：这是上一个账号的操作，不能落到新账号上，静默丢弃
+    if (generation(provider) != expected) return null
     let result: LikedResult
     try {
       result = await run(provider, async() => {
@@ -84,7 +87,10 @@ export const createLikedSync = ({ isLoggedIn, service, run, report, onSynced }: 
 
   // 等这次操作涉及的平台都结束后再一起报，一次操作只弹一个框
   const dispatch = async(action: LikedAction, songs: LX.Music.MusicInfo[]) => {
-    const results = await Promise.all([...groupByProvider(songs)].map(async([provider, group]) => enqueue(provider, async() => execute(provider, action, group))))
+    const results = await Promise.all([...groupByProvider(songs)].map(async([provider, group]) => {
+      const expected = generation(provider)
+      return enqueue(provider, async() => execute(provider, action, group, expected))
+    }))
     const failed = results.filter((item): item is LikedReport => !!item)
     if (failed.length) report(failed)
   }

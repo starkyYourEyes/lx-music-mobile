@@ -31,6 +31,7 @@ const createHarness = (overrides = {}) => {
   const services = new Map()
   const deps = {
     isLoggedIn: () => true,
+    generation: () => 0,
     service: provider => {
       if (!services.has(provider)) services.set(provider, serviceFor(provider))
       calls.push([provider, 'service'])
@@ -153,6 +154,46 @@ test('a failed operation does not block the next one for the same provider', asy
   assert.equal(harness.reports.length, 1)
   assert.equal(harness.reports[0].action, 'add')
   assert.deepEqual(harness.synced, ['netease'])
+})
+
+test('jobs queued before an account switch are dropped silently instead of running on the new account', async() => {
+  const gate = deferred()
+  const accounts = { netease: 1, qq_music: 1 }
+  const harness = createHarness({ generation: provider => accounts[provider] })
+  const order = []
+  harness.services.set('netease', {
+    add: async songs => { order.push(['add', songs.map(item => item.id)]); await gate.promise; return ok(songs) },
+    remove: async songs => { order.push(['remove', songs.map(item => item.id)]); return ok(songs) },
+  })
+  harness.services.set('qq_music', {
+    add: async songs => { order.push(['tx-add', songs.map(item => item.id)]); return ok(songs) },
+  })
+  const first = harness.sync.added([song('wy', 1)])
+  await tick()
+  // 账号 A 的删除排在加入后面；这时用户退出 A 登录 B
+  const queued = harness.sync.removed([song('wy', 2)], [])
+  await tick()
+  accounts.netease = 2
+  gate.resolve()
+  await Promise.all([first, queued])
+  assert.deepEqual(order, [['add', ['wy_1']]])
+  assert.deepEqual(harness.reports, [])
+
+  // 切换之后新排的任务照常在新账号上执行；别的平台不受影响
+  await harness.sync.removed([song('wy', 3)], [])
+  await harness.sync.added([song('tx', 'a')])
+  assert.deepEqual(order, [['add', ['wy_1']], ['remove', ['wy_3']], ['tx-add', ['tx_a']]])
+})
+
+test('a job whose account changes while it waits for the login check is dropped silently', async() => {
+  const accounts = { netease: 1 }
+  const harness = createHarness({
+    generation: provider => accounts[provider],
+    isLoggedIn: async() => { accounts.netease = 2; return true },
+  })
+  await harness.sync.added([song('wy', 1)])
+  assert.deepEqual(operations(harness.calls), [])
+  assert.deepEqual(harness.reports, [])
 })
 
 test('auth expiry reports but stale account is silent', async() => {
