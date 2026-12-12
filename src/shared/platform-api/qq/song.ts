@@ -1,4 +1,5 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import { PlatformRuntimeNotConfiguredError } from '../runtime'
 import type { Quality, MusicQualityType, MusicQualityTypeMap, MusicInfoTx, QQRadioMode, QQGuessLikeRequest } from '../types'
 import { formatPlayTime, sizeFormate } from '../utils'
 import { getCookieValue } from './auth'
@@ -220,7 +221,7 @@ export const createQQMusicSongService = ({
         ? await getLegacyGuessLikeSongs(cookie, continuation, radioMode)
         : await getNewGuessLikeSongs(cookie, radioMode)
     } catch (error) {
-      if (error instanceof QQMusicAuthError) throw error
+      if (error instanceof QQMusicAuthError || error instanceof PlatformRuntimeNotConfiguredError) throw error
       throw new Error(GUESS_LIKE_ERROR)
     }
   }

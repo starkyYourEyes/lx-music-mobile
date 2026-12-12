@@ -113,8 +113,10 @@ test('account-managed playlist identity separates providers, owners and categori
 const hashes = { md5: value => createHash('md5').update(value).digest('hex'), sha256Hex: value => createHash('sha256').update(value).digest('hex'), randomInt: () => 2 }
 const qqAuth = load('src/shared/platform-api/qq/auth.ts')
 const qqHeaders = load('src/shared/platform-api/qq/headers.ts')
-const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': { getPlatformRuntime: () => hashes } })
-const qqSong = load('src/shared/platform-api/qq/song.ts', { './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
+const qqRuntime = load('src/shared/platform-api/runtime.ts')
+qqRuntime.configurePlatformRuntime(hashes)
+const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': qqRuntime })
+const qqSong = load('src/shared/platform-api/qq/song.ts', { '../runtime': qqRuntime, './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
 const cookie = 'uin=123; qqmusic_key=fixture'
 
 test('Kugou Android and Web signatures keep sorted query/body inputs and stable device identity', async() => {
@@ -390,6 +392,7 @@ test('platform fetch forwards only explicit headers and omits native credentials
 test('QQ daily recommendations send the shared headers through platform fetch', async t => {
   const { platformFetch } = load('src/core/platform/http.ts')
   const { createQQMusicDailyRecommendService } = load('src/shared/platform-api/qq/dailyRecommend.ts', {
+    '../runtime': qqRuntime,
     './auth': qqAuth,
     './headers': qqHeaders,
     './request': qqSign,

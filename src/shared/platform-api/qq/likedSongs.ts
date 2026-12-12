@@ -1,4 +1,5 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import { PlatformRuntimeNotConfiguredError } from '../runtime'
 import type { MusicInfoTx } from '../types'
 import { getCookieValue } from './auth'
 import { createMusicuComm } from './feedback'
@@ -62,6 +63,7 @@ export const createQQMusicLikedSongService = ({
       if (payload?.code !== 0 || result?.code !== 0 || !result?.data) throw new Error(LIKED_SONGS_ERROR)
       return result.data
     } catch (error) {
+      if (error instanceof PlatformRuntimeNotConfiguredError) throw error
       if ((error as Error | null)?.name == 'QQMusicAuthError') throw error
       throw new Error(LIKED_SONGS_ERROR)
     } finally {

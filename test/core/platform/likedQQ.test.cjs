@@ -9,8 +9,10 @@ const { createQQLiked, qqSongType } = load('src/core/platform/liked/qq.ts', { '.
 const hashes = { md5: value => createHash('md5').update(value).digest('hex'), sha256Hex: value => createHash('sha256').update(value).digest('hex'), randomInt: () => 2 }
 const qqAuth = load('src/shared/platform-api/qq/auth.ts')
 const qqHeaders = load('src/shared/platform-api/qq/headers.ts')
-const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': { getPlatformRuntime: () => hashes } })
-const qqSong = load('src/shared/platform-api/qq/song.ts', { './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
+const qqRuntime = load('src/shared/platform-api/runtime.ts')
+qqRuntime.configurePlatformRuntime(hashes)
+const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': qqRuntime })
+const qqSong = load('src/shared/platform-api/qq/song.ts', { '../runtime': qqRuntime, './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
 
 const song = (mid, meta = {}) => ({ id: `tx_${mid}`, name: `song-${mid}`, singer: 's', source: 'tx', interval: null, meta: { songId: mid, albumName: '', ...meta } })
 const summary = (id, extra = {}) => ({ provider: 'qq_music', accountKey: '123', kind: 'created', id, sourceListId: id, name: `list-${id}`, coverUrl: '', ...extra })

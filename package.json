@@ -9,6 +9,7 @@
     "start": "react-native start",
     "sc": "react-native start --reset-cache",
     "test:logic": "node --test \"test/**/*.test.cjs\"",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
     "rd": "react-devtools",

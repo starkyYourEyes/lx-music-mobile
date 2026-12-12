@@ -5,13 +5,23 @@ export interface PlatformRuntime {
   randomInt: (max: number) => number   // [0, max) 的整数
 }
 
+export class PlatformRuntimeNotConfiguredError extends Error {
+  constructor() {
+    super('lx-platform-api: 运行环境未注入，请先调用 configurePlatformRuntime()')
+    this.name = 'PlatformRuntimeNotConfiguredError'
+  }
+}
+
 let platformRuntime: PlatformRuntime | undefined
 
 export const configurePlatformRuntime = (runtime: PlatformRuntime): void => {
+  for (const name of ['md5', 'sha256Hex', 'randomInt'] as const) {
+    if (typeof runtime?.[name] !== 'function') throw new TypeError(`lx-platform-api: runtime.${name} 必须是函数`)
+  }
   platformRuntime = runtime
 }
 
 export const getPlatformRuntime = (): PlatformRuntime => {
-  if (!platformRuntime) throw new Error('lx-platform-api: 运行环境未注入，请先调用 configurePlatformRuntime()')
+  if (!platformRuntime) throw new PlatformRuntimeNotConfiguredError()
   return platformRuntime
 }

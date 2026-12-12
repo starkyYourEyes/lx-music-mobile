@@ -1,4 +1,5 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import { PlatformRuntimeNotConfiguredError } from '../runtime'
 import { getCookieValue, mergeCookieUpdates } from './auth'
 import { withQQHeaders } from './headers'
 import { createQQMusicFallbackGuid } from './request'
@@ -217,7 +218,8 @@ export const createQQMusicCredentialService = ({
       })
       if (!response.ok) throw new Error()
       payload = await response.json()
-    } catch {
+    } catch (error) {
+      if (error instanceof PlatformRuntimeNotConfiguredError) throw error
       throw new QQMusicCredentialRefreshError('transient')
     } finally {
       clearTimeout(timeout)

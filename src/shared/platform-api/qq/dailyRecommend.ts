@@ -1,4 +1,5 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import { PlatformRuntimeNotConfiguredError } from '../runtime'
 import type { MusicInfoTx } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import { withQQHeaders } from './headers'
@@ -84,7 +85,7 @@ export const createQQMusicDailyRecommendService = ({
       if (payload?.code != 0 || payload?.req_1?.code != 0) throw new Error('QQ Music daily recommendation request failed')
       return normalizeQQMusicTracks(payload?.req_1?.data?.songlist)
     } catch (error) {
-      if (error instanceof QQMusicAuthError) throw error
+      if (error instanceof QQMusicAuthError || error instanceof PlatformRuntimeNotConfiguredError) throw error
       throw new Error('QQ Music daily recommendation request failed')
     } finally {
       clearTimeoutImpl(timer)
