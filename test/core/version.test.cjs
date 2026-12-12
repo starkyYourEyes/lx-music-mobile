@@ -115,3 +115,13 @@ test('starting a download stops one that is still running', async() => {
 test('getTargetAbi uses the device abi list', async() => {
   assert.equal(await loadVersion({ supportedAbis: ['x86_64', 'x86'] }).getTargetAbi(), 'x86_64')
 })
+
+test('the installer uses the FileProvider authority this build declares', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const root = path.resolve(__dirname, '../..')
+  const applicationId = fs.readFileSync(path.join(root, 'android/app/build.gradle'), 'utf8').match(/applicationId\s+"([^"]+)"/)[1]
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
+  assert.match(manifest, /android:authorities="\$\{applicationId\}\.provider"/)
+  assert.equal(load('src/config/constant.ts').APP_PROVIDER_NAME, `${applicationId}.provider`)
+})

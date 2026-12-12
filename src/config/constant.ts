@@ -106,7 +106,8 @@ export const storageDataPrefixOld = {
   notificationTipEnable: '@notification_tip_enable',
 } as const
 
-export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
+// Must match android:authorities="${applicationId}.provider" in AndroidManifest.xml.
+export const APP_PROVIDER_NAME = 'cn.kuwo.player.provider'
 
 // GitHub repository whose Releases carry the app's update info and APKs.
 export const UPDATE_REPO = 'starkyYourEyes/lx-music-mobile'
