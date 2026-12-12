@@ -1,17 +1,27 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 export const utf8Encode = (text: string): number[] => {
-  const bytes: number[] = []
-  for (const char of text) {
-    let code = char.codePointAt(0)!
-    if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd
+  // ASCII 文本一次分配即可，遇到多字节字符时按需增长。
+  const bytes = new Array<number>(text.length)
+  let pos = 0
+  for (let i = 0; i < text.length; i++) {
+    let code = text.codePointAt(i)!
     if (code < 0x80) {
-      bytes.push(code)
+      bytes[pos++] = code
       continue
     }
-    if (code < 0x800) bytes.push(0xc0 | (code >> 6))
-    else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63))
-    else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63))
-    bytes.push(0x80 | (code & 63))
+    if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd
+    if (code < 0x800) {
+      bytes[pos++] = 0xc0 | (code >> 6)
+    } else if (code < 0x10000) {
+      bytes[pos++] = 0xe0 | (code >> 12)
+      bytes[pos++] = 0x80 | ((code >> 6) & 63)
+    } else {
+      i++ // codePointAt 已读完整个代理对。
+      bytes[pos++] = 0xf0 | (code >> 18)
+      bytes[pos++] = 0x80 | ((code >> 12) & 63)
+      bytes[pos++] = 0x80 | ((code >> 6) & 63)
+    }
+    bytes[pos++] = 0x80 | (code & 63)
   }
   return bytes
 }
@@ -53,14 +63,15 @@ export const utf8Decode = (bytes: readonly number[]): string => {
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 export const base64Encode = (bytes: readonly number[]): string => {
-  let text = ''
+  const chunks = new Array<string>(Math.ceil(bytes.length / 3))
+  let pos = 0
   for (let i = 0; i < bytes.length; i += 3) {
     const group = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0)
-    text += alphabet[group >> 18] + alphabet[(group >> 12) & 63]
-    text += i + 1 < bytes.length ? alphabet[(group >> 6) & 63] : '='
-    text += i + 2 < bytes.length ? alphabet[group & 63] : '='
+    chunks[pos++] = alphabet[group >> 18] + alphabet[(group >> 12) & 63] +
+      (i + 1 < bytes.length ? alphabet[(group >> 6) & 63] : '=') +
+      (i + 2 < bytes.length ? alphabet[group & 63] : '=')
   }
-  return text
+  return chunks.join('')
 }
 
 export const base64Decode = (text: string): number[] => {
@@ -83,8 +94,17 @@ export const base64Decode = (text: string): number[] => {
   return bytes
 }
 
-export const hexEncode = (bytes: readonly number[]): string =>
-  bytes.map(byte => byte.toString(16).padStart(2, '0')).join('')
+const hexPair = (byte: number) => byte.toString(16).padStart(2, '0')
+const hexPairs = Array.from({ length: 256 }, (_, byte) => hexPair(byte))
+
+export const hexEncode = (bytes: readonly number[]): string => {
+  const pairs = new Array<string>(bytes.length)
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i]
+    pairs[i] = hexPairs[byte] ?? hexPair(byte)
+  }
+  return pairs.join('')
+}
 
 export const hexDecode = (hex: string): number[] => {
   if (hex.length % 2 || /[^0-9a-f]/i.test(hex)) throw new Error('Invalid hex')

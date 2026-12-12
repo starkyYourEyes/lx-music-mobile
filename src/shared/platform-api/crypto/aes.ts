@@ -19,68 +19,96 @@ const sBox = [
 ]
 const roundConstants = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36]
 
-const expandKey = (key: readonly number[]): number[] => {
-  const keys = key.slice()
-  for (const constant of roundConstants) {
-    const start = keys.length
+// 每列按大端序存成一个 32 位字。T 表合并 SubBytes 和 MixColumns，
+// 第一行的贡献是 [2s, s, s, 3s]，其余三行依次循环右移一个字节。
+const roundTables = Array.from({ length: 4 }, () => new Int32Array(256))
+for (let i = 0; i < 256; i++) {
+  const s = sBox[i]
+  const twice = (s << 1) ^ (s & 0x80 ? 0x11b : 0)
+  const word = (twice << 24) | (s << 16) | (s << 8) | (twice ^ s)
+  roundTables[0][i] = word
+  roundTables[1][i] = (word >>> 8) | (word << 24)
+  roundTables[2][i] = (word >>> 16) | (word << 16)
+  roundTables[3][i] = (word >>> 24) | (word << 8)
+}
+
+const readWord = (bytes: readonly number[], offset: number): number =>
+  (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]
+
+const writeWord = (bytes: number[], offset: number, word: number) => {
+  bytes[offset] = word >>> 24
+  bytes[offset + 1] = (word >>> 16) & 255
+  bytes[offset + 2] = (word >>> 8) & 255
+  bytes[offset + 3] = word & 255
+}
+
+const expandKey = (key: readonly number[]): Int32Array => {
+  const keys = new Int32Array(44)
+  for (let i = 0; i < 4; i++) keys[i] = readWord(key, i * 4)
+  for (let round = 0; round < 10; round++) {
+    const i = (round + 1) * 4
     // 上一轮的末字循环左移一个字节，查 S 盒，再与轮常量和上一轮首字异或。
-    keys.push(
-      keys[start - 16] ^ sBox[keys[start - 3]] ^ constant,
-      keys[start - 15] ^ sBox[keys[start - 2]],
-      keys[start - 14] ^ sBox[keys[start - 1]],
-      keys[start - 13] ^ sBox[keys[start - 4]],
-    )
-    for (let i = start + 4; i < start + 16; i++) keys.push(keys[i - 16] ^ keys[i - 4])
+    const last = keys[i - 1]
+    const sub = (sBox[(last >>> 16) & 255] << 24) | (sBox[(last >>> 8) & 255] << 16) |
+      (sBox[last & 255] << 8) | sBox[last >>> 24]
+    keys[i] = keys[i - 4] ^ sub ^ (roundConstants[round] << 24)
+    keys[i + 1] = keys[i - 3] ^ keys[i]
+    keys[i + 2] = keys[i - 2] ^ keys[i + 1]
+    keys[i + 3] = keys[i - 1] ^ keys[i + 2]
   }
   return keys
 }
 
-// 在 AES 的有限域中乘 2，溢出时按多项式 0x11b 约减。
-const xtime = (x: number): number => (x << 1) ^ (x & 0x80 ? 0x11b : 0)
-
-const mixColumns = (state: number[]) => {
-  for (let i = 0; i < 16; i += 4) {
-    const a = state[i]
-    const b = state[i + 1]
-    const c = state[i + 2]
-    const d = state[i + 3]
-    const sum = a ^ b ^ c ^ d
-    state[i] = a ^ sum ^ xtime(a ^ b)
-    state[i + 1] = b ^ sum ^ xtime(b ^ c)
-    state[i + 2] = c ^ sum ^ xtime(c ^ d)
-    state[i + 3] = d ^ sum ^ xtime(d ^ a)
-  }
-}
-
-// 状态按列存放。第 r 行左移 r 个字节后，各位置对应的原下标。
-const shiftRows = [0, 5, 10, 15, 4, 9, 14, 3, 8, 13, 2, 7, 12, 1, 6, 11]
-
-const encryptBlock = (block: number[], keys: readonly number[]): number[] => {
-  let state = block
-  for (let i = 0; i < 16; i++) state[i] ^= keys[i]
-  for (let round = 1; round <= 10; round++) {
-    state = shiftRows.map(i => sBox[state[i]])
-    if (round < 10) mixColumns(state)
-    for (let i = 0; i < 16; i++) state[i] ^= keys[round * 16 + i]
-  }
-  return state
-}
+// 末轮不做 MixColumns，只按 ShiftRows 的顺序从四列分别取一个字节查 S 盒。
+const finalColumn = (a: number, b: number, c: number, d: number): number =>
+  (sBox[a >>> 24] << 24) | (sBox[(b >>> 16) & 255] << 16) | (sBox[(c >>> 8) & 255] << 8) | sBox[d & 255]
 
 const encrypt = (data: readonly number[], key: readonly number[], iv?: readonly number[]): number[] => {
   if (key?.length != 16) throw new Error('AES key must be 16 bytes')
   const keys = expandKey(key)
+  const [t0, t1, t2, t3] = roundTables
   const padding = 16 - data.length % 16
-  const result: number[] = []
-  let previous = iv
-  for (let offset = 0; offset < data.length + padding; offset += 16) {
-    const block = data.slice(offset, offset + 16)
-    while (block.length < 16) block.push(padding)
-    if (previous) {
-      for (let i = 0; i < 16; i++) block[i] ^= previous[i]
+  const result = new Array<number>(data.length + padding)
+  // 借用输出的最后一组存放 PKCS7 补位后的尾块，完整分组直接读入参。
+  const last = result.length - 16
+  for (let i = last; i < data.length; i++) result[i] = data[i]
+  result.fill(padding, data.length)
+
+  // CBC 首组异或 IV，后续组异或上一组密文。ECB 的四个值始终为零。
+  let prev0 = iv ? readWord(iv, 0) : 0
+  let prev1 = iv ? readWord(iv, 4) : 0
+  let prev2 = iv ? readWord(iv, 8) : 0
+  let prev3 = iv ? readWord(iv, 12) : 0
+  for (let offset = 0; offset < result.length; offset += 16) {
+    const input = offset == last ? result : data
+    let a = readWord(input, offset) ^ prev0 ^ keys[0]
+    let b = readWord(input, offset + 4) ^ prev1 ^ keys[1]
+    let c = readWord(input, offset + 8) ^ prev2 ^ keys[2]
+    let d = readWord(input, offset + 12) ^ prev3 ^ keys[3]
+    for (let i = 4; i < 40; i += 4) {
+      // 第 r 行左移 r 列，四张表按移位后的列号取值。
+      const x = t0[a >>> 24] ^ t1[(b >>> 16) & 255] ^ t2[(c >>> 8) & 255] ^ t3[d & 255] ^ keys[i]
+      const y = t0[b >>> 24] ^ t1[(c >>> 16) & 255] ^ t2[(d >>> 8) & 255] ^ t3[a & 255] ^ keys[i + 1]
+      const z = t0[c >>> 24] ^ t1[(d >>> 16) & 255] ^ t2[(a >>> 8) & 255] ^ t3[b & 255] ^ keys[i + 2]
+      d = t0[d >>> 24] ^ t1[(a >>> 16) & 255] ^ t2[(b >>> 8) & 255] ^ t3[c & 255] ^ keys[i + 3]
+      a = x
+      b = y
+      c = z
     }
-    const encrypted = encryptBlock(block, keys)
-    result.push(...encrypted)
-    if (iv) previous = encrypted
+    const out0 = finalColumn(a, b, c, d) ^ keys[40]
+    const out1 = finalColumn(b, c, d, a) ^ keys[41]
+    const out2 = finalColumn(c, d, a, b) ^ keys[42]
+    const out3 = finalColumn(d, a, b, c) ^ keys[43]
+    writeWord(result, offset, out0)
+    writeWord(result, offset + 4, out1)
+    writeWord(result, offset + 8, out2)
+    writeWord(result, offset + 12, out3)
+    if (iv) {
+      prev0 = out0
+      prev1 = out1
+      prev2 = out2
+      prev3 = out3
+    }
   }
   return result
 }

@@ -17,9 +17,9 @@ const modulusHex =
 
 export const createWeapiKey = (): string => {
   const runtime = getPlatformRuntime()
-  let key = ''
-  for (let i = 0; i < 16; i++) key += base62[runtime.randomInt(base62.length)]
-  return key
+  const key = new Array<string>(16)
+  for (let i = 0; i < key.length; i++) key[i] = base62[runtime.randomInt(base62.length)]
+  return key.join('')
 }
 
 export const weapi = (data: unknown, secretKey = createWeapiKey()): { params: string, encSecKey: string } => {
