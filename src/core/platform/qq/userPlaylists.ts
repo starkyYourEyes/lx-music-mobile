@@ -15,6 +15,11 @@ const getId = (value: unknown): string => {
 }
 
 const getText = (value: unknown): string => typeof value == 'string' ? value.trim() : ''
+// 只认 http(s) 地址："我喜欢"的 diss_cover 是 "?n=1"，加载不出来，当作没有封面
+const getCover = (value: unknown): string => {
+  const url = getText(value)
+  return /^https?:\/\//i.test(url) ? url : ''
+}
 
 const normalizePlaylist = (
   playlist: any,
@@ -30,7 +35,7 @@ const normalizePlaylist = (
     id,
     sourceListId: id,
     name: getText(kind == 'created' ? playlist?.diss_name : playlist?.dissname),
-    coverUrl: getText(kind == 'created' ? playlist?.diss_cover : playlist?.logo),
+    coverUrl: getCover(kind == 'created' ? playlist?.diss_cover : playlist?.logo),
     accountKey,
   }
   // 账号自建列表里 dirid 201 就是"我喜欢"

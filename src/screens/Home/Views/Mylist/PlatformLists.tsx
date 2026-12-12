@@ -3,7 +3,8 @@ import { ChipBar, font, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
 import { getAccountRevision, getPlatformStatus, initPlatformAccount, providers, subscribeAccounts, type Provider } from '@/core/platform'
-import { cachedPlatformPlaylists, refreshPlatformPlaylists } from '@/core/platform/catalog'
+import { cachedLikedSongs, cachedPlatformPlaylists, refreshPlatformPlaylists, subscribeLikedSongs } from '@/core/platform/catalog'
+import { firstImageUri, imageUri } from '@/utils/imageUri'
 import { playlistIdentity } from '@/core/platform/session'
 import { platformNames } from '../../Vertical/DrawerAccount'
 import { navigations } from '@/navigation'
@@ -17,7 +18,7 @@ import { toast } from '@/utils/tools'
 
 // 平台"我喜欢"打开和首页卡片同一个页面（每次现拉、可删除）；其他歌单仍是普通平台歌单
 export const platformListTarget = (provider: Provider, item: LX.PlatformPlaylistSummary): ListDetailParams => item.liked
-  ? { kind: 'liked', provider, cover: item.coverUrl }
+  ? imageUri(item.coverUrl) ? { kind: 'liked', provider, cover: imageUri(item.coverUrl) } : { kind: 'liked', provider }
   : { kind: 'platform', provider, playlist: { id: item.sourceListId, name: item.name, img: item.coverUrl } }
 
 function useCatalog(provider: Provider, kind: LX.PlatformPlaylistKind, loggedIn: boolean) {
@@ -43,6 +44,22 @@ function useCatalog(provider: Provider, kind: LX.PlatformPlaylistKind, loggedIn:
   return { items, busy, error, refresh: () => { setRevision(value => value + 1) } }
 }
 
+// QQ 的"我喜欢"没有封面：和首页卡片一样用最近加入的那首歌的封面（来自已存的"我喜欢"，不请求平台）
+function useLatestLikedCover(provider: Provider, loggedIn: boolean) {
+  const [cover, setCover] = useState<string>()
+  useEffect(() => {
+    if (!loggedIn) return
+    let active = true
+    const load = () => {
+      void cachedLikedSongs(provider).then(songs => { if (active) setCover(imageUri(songs?.[0]?.meta.picUrl)) }).catch(() => {})
+    }
+    load()
+    const unsubscribe = subscribeLikedSongs(changed => { if (changed == provider) load() })
+    return () => { active = false; unsubscribe() }
+  }, [provider, loggedIn])
+  return cover
+}
+
 interface Props {
   controls: ReactElement
   grid: boolean
@@ -58,6 +75,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
 }) {
   const created = useCatalog(provider, 'created', loggedIn)
   const collected = useCatalog(provider, 'collected', loggedIn)
+  const likedCover = useLatestLikedCover(provider, loggedIn)
   const sections: Section[] = []
   if (loggedIn) {
     for (const [kind, catalog] of [['created', created], ['collected', collected]] as const) {
@@ -65,7 +83,7 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
         id: playlistIdentity(item),
         name: item.name,
         kind: 'platform' as const,
-        cover: item.coverUrl,
+        cover: item.liked ? firstImageUri(item.coverUrl, likedCover) : item.coverUrl,
         onPress: () => {
           navigations.pushListDetailScreen(commonState.componentIds.home!, platformListTarget(provider, item))
         },

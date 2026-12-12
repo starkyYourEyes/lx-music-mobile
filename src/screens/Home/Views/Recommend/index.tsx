@@ -8,7 +8,7 @@ import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { normalizeRecommendHomeSectionOrder, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
 import { generation, initPlatformAccount, type Provider } from '@/core/platform'
-import { cachedPlatformPlaylists, refreshPlatformPlaylists } from '@/core/platform/catalog'
+import { cachedLikedSongs, cachedPlatformPlaylists, refreshPlatformPlaylists, subscribeLikedSongs } from '@/core/platform/catalog'
 import { pause, play } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
@@ -26,6 +26,7 @@ import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 import { useRecentPlaylists } from '@/store/recommend/recentLists'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
+import { firstImageUri } from '@/utils/imageUri'
 import { toast } from '@/utils/tools'
 import { useDrawerAccounts } from '../../Vertical/DrawerAccount'
 import AccountHeader from './components/AccountHeader'
@@ -114,9 +115,14 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
     if (!platformLiked) return
     const cached = refresh ? [] : await cachedPlatformPlaylists(provider, 'created').catch(() => [])
     const items = cached.length ? cached : await refreshPlatformPlaylists(provider, 'created').catch(() => null)
-    if (items) setLikedCover(items.find(item => item.liked)?.coverUrl)
+    if (!items) return
+    // QQ 的"我喜欢"没有封面：用最近加入的那首歌的封面（网易云的默认封面也是这样）；还没打开过"我喜欢"就显示图标
+    const songs = await cachedLikedSongs(provider).catch(() => null)
+    setLikedCover(firstImageUri(items.find(item => item.liked)?.coverUrl, songs?.[0]?.meta.picUrl))
   }, [platformLiked, provider])
   useEffect(() => { void loadLikedCover() }, [loadLikedCover])
+  // 第一次打开"我喜欢"或在应用里加减喜欢后，卡片封面跟着更新
+  useEffect(() => subscribeLikedSongs(changed => { if (changed == provider) void loadLikedCover() }), [provider, loadLikedCover])
   useEffect(() => {
     let current = true
     if (wy && loggedIn) {

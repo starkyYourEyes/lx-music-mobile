@@ -129,7 +129,7 @@ test('平台歌单登录按钮外沿与页面左边距对齐', () => {
     '@/lang': lang, '@/core/platform': platform, '@/core/platform/catalog': {}, '@/core/platform/session': {},
     '../../Vertical/DrawerAccount': { platformNames: { netease: 'home_netease' } }, '@/navigation': {}, '@/store/common/state': {},
     '../Recommend/components/PlatformHub': { PlatformLogin }, './LibraryHeader': {}, './MyList/List': 'LibraryList',
-    './librarySort': {}, '@/utils/tools': {},
+    './librarySort': {}, '@/utils/tools': {}, '@/utils/imageUri': load('src/utils/imageUri.ts'),
   }).default
   const renderer = new Renderer()
   renderer.render(React.createElement(PlatformLists))

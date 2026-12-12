@@ -85,6 +85,7 @@ export const refreshLikedSongs = async(provider: Provider, fetch: () => Promise<
     const list = await fetch()
     assertGeneration(provider, expected)
     await write(key, provider, expected, previous => ({ ...previous, liked: list }))
+    likedChanged(provider)
     return list
   })
 }

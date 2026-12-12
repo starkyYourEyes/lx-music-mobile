@@ -137,6 +137,21 @@ test('QQ created and collected directories follow actual offsets and do not use 
   assert.equal(list[102].kind, 'collected')
 })
 
+test('QQ liked playlist cover "?n=1" is dropped, real covers are kept', async() => {
+  const service = qqList.createQQMusicUserPlaylistService({
+    getCookie: () => cookie,
+    getProfile: () => ({ uin: '123', nickname: 'Fixture' }),
+    fetchImpl: async() => ({ ok: true, status: 200, json: async() => ({ code: 0, data: { total: 2, disslist: [
+      { tid: '2705650415', dirid: 201, diss_name: '我喜欢', diss_cover: '?n=1' },
+      { tid: '9328068099', dirid: 2, diss_name: '不犯困', diss_cover: 'http://y.gtimg.cn/music/photo_new/T002R300x300M000003hV40T0sEuC6.jpg?n=1' },
+    ] } }) }),
+  })
+  const [liked, other] = await service.getUserPlaylists(['created'])
+  assert.equal(liked.liked, true)
+  assert.equal(liked.coverUrl, '')
+  assert.equal(other.coverUrl, 'http://y.gtimg.cn/music/photo_new/T002R300x300M000003hV40T0sEuC6.jpg?n=1')
+})
+
 test('QQ account switch mid-directory cannot return old account content', async() => {
   let currentCookie = cookie
   const service = qqList.createQQMusicUserPlaylistService({
@@ -298,11 +313,12 @@ test('liked cache: null until fetched, patched in place, kept per account', asyn
   const fetch = async() => { fetches++; return [{ id: user + '1' }] }
   await Promise.all([catalog.refreshLikedSongs('qq_music', fetch), catalog.refreshLikedSongs('qq_music', fetch)])
   assert.equal(fetches, 1)
+  assert.deepEqual(changes, ['qq_music'])
   await catalog.patchLikedSongs('qq_music', list => [{ id: 'new' }, ...list])
   assert.deepEqual(await catalog.cachedLikedSongs('qq_music'), [{ id: 'new' }, { id: 'A1' }])
-  assert.deepEqual(changes, ['qq_music'])
+  assert.deepEqual(changes, ['qq_music', 'qq_music'])
   await catalog.patchLikedSongs('qq_music', list => list)
-  assert.deepEqual(changes, ['qq_music'])
+  assert.deepEqual(changes, ['qq_music', 'qq_music'])
   user = 'B'
   epoch++
   assert.equal(await catalog.cachedLikedSongs('qq_music'), null)

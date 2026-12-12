@@ -50,9 +50,12 @@ export function useDetailData(params: ListDetailParams) {
     if (listId) global.app_event.on('myListMusicUpdate', localChanged)
     const recent = params.kind == 'virtual' && params.id == 'recent'
     if (recent) global.state_event.on('recentPlayListUpdated', recentChanged)
-    // 平台"我喜欢"缓存被本地操作改过（♥ 同步、页面删除）：重新读缓存，不请求平台
+    // 平台"我喜欢"缓存被改过（♥ 同步、页面删除、别处刷新）：重新读缓存，不请求平台。
+    // 这一页自己正在加载时跳过，它拿到的就是最新的
     const likedProvider = params.kind == 'liked' ? params.provider : null
-    const unsubscribeLiked = likedProvider ? subscribeLikedSongs(provider => { if (provider == likedProvider) void load(false, true) }) : null
+    const unsubscribeLiked = likedProvider
+      ? subscribeLikedSongs(provider => { if (provider == likedProvider && request.current == null) void load(false, true) })
+      : null
     return () => {
       unsubscribeLiked?.()
       request.current = undefined

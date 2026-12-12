@@ -167,13 +167,16 @@ test('library platform lists open the liked playlist on the liked page and other
     'react-native': {}, '@/components/ui': {}, '@/components/ui/Text': 'Text', '@/lang': {}, '@/core/platform': {},
     '@/core/platform/catalog': {}, '@/core/platform/session': {}, '../../Vertical/DrawerAccount': {}, '@/navigation': {},
     '@/store/common/state': {}, '../Recommend/components/PlatformHub': {}, './LibraryHeader': {}, './MyList/List': 'LibraryList',
-    './librarySort': {}, '@/utils/tools': {},
+    './librarySort': {}, '@/utils/tools': {}, '@/utils/imageUri': load('src/utils/imageUri.ts'),
   })
-  const item = { provider: 'netease', kind: 'created', id: 'netease:1:created:9', sourceListId: '9', name: '我喜欢的音乐', coverUrl: 'liked.jpg', accountKey: '1' }
-  assert.deepEqual(platformListTarget('netease', { ...item, liked: true }), { kind: 'liked', provider: 'netease', cover: 'liked.jpg' })
+  const cover = 'https://p1.music.126.net/liked.jpg'
+  const item = { provider: 'netease', kind: 'created', id: 'netease:1:created:9', sourceListId: '9', name: '我喜欢的音乐', coverUrl: cover, accountKey: '1' }
+  assert.deepEqual(platformListTarget('netease', { ...item, liked: true }), { kind: 'liked', provider: 'netease', cover })
   assert.deepEqual(platformListTarget('netease', item), {
-    kind: 'platform', provider: 'netease', playlist: { id: '9', name: '我喜欢的音乐', img: 'liked.jpg' },
+    kind: 'platform', provider: 'netease', playlist: { id: '9', name: '我喜欢的音乐', img: cover },
   })
+  // QQ 的"我喜欢"封面是 "?n=1"：不传封面，页面顶部改用第一首歌的封面
+  assert.deepEqual(platformListTarget('qq_music', { ...item, liked: true, coverUrl: '?n=1' }), { kind: 'liked', provider: 'qq_music' })
 })
 
 test('liked page song menu removes one song directly and asks before removing a selection', async() => {

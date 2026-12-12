@@ -26,6 +26,7 @@ function setup(provider, loggedIn = true) {
   const fm = { isPrivateFmActive: false, radioId: null, privateFmList: [], privateFmMode: 'DEFAULT' }
   const radios = []
   const cached = []
+  const likedSongs = []
   const player = { playing: false, playerListId: 'temp' }
   const list = { tempListMeta: {} }
   let previewError = false
@@ -67,6 +68,8 @@ function setup(provider, loggedIn = true) {
     '@/core/netease/helpers': { normalizeRecommendHomeSectionOrder }, '@/core/platform': service, '@/lang': lang,
     '@/core/platform/catalog': {
       cachedPlatformPlaylists: async() => cached,
+      cachedLikedSongs: async() => likedSongs,
+      subscribeLikedSongs: () => () => {},
       refreshPlatformPlaylists: async(...args) => { catalogs.push(args); return [{ liked: true, coverUrl: 'liked.jpg' }] },
     },
     '@/core/player/player': { pause: () => events.push('pause'), play: () => events.push('resume') },
@@ -78,7 +81,7 @@ function setup(provider, loggedIn = true) {
     '@/store/recentPlay/action': {}, '@/store/recentPlay/hook': { useRecentPlayList: () => [] },
     '@/store/recommend/action': {}, '@/store/recommend/recentLists': { useRecentPlaylists: () => [] },
     '@/store/setting/hook': { useSettingValue: () => order }, '@/store/theme/hook': { useTheme: () => ({}) },
-    '@/utils/tools': tools, '../../Vertical/DrawerAccount': { useDrawerAccounts: () => ({ [provider]: { loggedIn } }) },
+    '@/utils/tools': tools, '@/utils/imageUri': load('src/utils/imageUri.ts'), '../../Vertical/DrawerAccount': { useDrawerAccounts: () => ({ [provider]: { loggedIn } }) },
     './components/AccountHeader': 'Header', './components/PlatformHub': { PlatformLogin: 'Login' },
     './components/SpecialCards': 'Cards', './quickGrid': load(dir + 'quickGrid.ts'),
     './homeShelf': { HomeFeed: 'Feed', playSection: async(section, index) => events.push([section.queueId, section.songs[index].id]) },
@@ -91,7 +94,7 @@ function setup(provider, loggedIn = true) {
     return { feed, cards: feed.header.props.children[0].props }
   }
   const home = (sort = order, selected) => usePlatformHome(provider, 'public', loggedIn, sort, selected)
-  return { render, home, results, fm, list, player, calls, events, catalogs, radios, cached, failPreview: () => { previewError = true } }
+  return { render, home, results, fm, list, player, calls, events, catalogs, radios, cached, likedSongs, failPreview: () => { previewError = true } }
 }
 
 test('平台首页按排序去重，隐藏模块仍加载和刷新', async() => {
@@ -279,3 +282,4 @@ test('我喜欢卡片封面先用存下来的自建歌单，存过就不再请�
     assert.deepEqual(catalogs, [])
   }
 })
+
