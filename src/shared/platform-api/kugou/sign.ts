@@ -1,7 +1,7 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import { getPlatformRuntime } from '../runtime'
 
-// MakcRe/KuGouMusicApi 2934a32，标准版签名和公钥，见 LICENSE-kugou.md。
+// MakcRe/KuGouMusicApi 2934a32，标准版签名和公钥，许可见仓库或副本根目录的 LICENSE-kugou.md。
 const androidSalt = 'OIlwieks28dk2k092lksi2UIkp'
 const webSalt = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt'
 

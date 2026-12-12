@@ -22,21 +22,23 @@ interface Endpoint {
   tid?: string
 }
 interface RequestContext {
-  cookie: Params
+  cookie: Record<string, string>
   device: KugouDevice
   now: number
   clienttime: number
 }
 
-// 接口及签名参数来自 MakcRe/KuGouMusicApi 2934a32，见 LICENSE-kugou.md。
+// 接口及签名参数来自 MakcRe/KuGouMusicApi 2934a32，许可见仓库或副本根目录的 LICENSE-kugou.md。
 const appid = 1005
 const clientver = 20489
 const loginPage = 'https://h5.kugou.com/apps/loginQRCode/html/index.html'
 export const kugouLoginQrUrl = (key: string): string => `${loginPage}?qrcode=${encodeURIComponent(key)}`
 
-const parseCookie = (value?: Cookie): Params => {
-  if (value && typeof value == 'object') return value
-  const result: Params = {}
+const parseCookie = (value?: Cookie): Record<string, string> => {
+  if (value && typeof value == 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key.trim(), String(item)]))
+  }
+  const result: Record<string, string> = {}
   for (const part of (value ?? '').split(';')) {
     const split = part.indexOf('=')
     if (split > 0) result[part.slice(0, split).trim()] = part.slice(split + 1).trim()
@@ -129,25 +131,27 @@ export const createKugouApiClient = ({
       path: '/v3/get_my_info', router: 'usercenter.kugou.com', query: { plat: 1 },
       data: {
         visit_time: clienttime, usertype: 1,
-        p: kugouRsaEncrypt(JSON.stringify({ token: cookie.token ?? '', clienttime })).toUpperCase(),
-        userid: Number(cookie.userid || 0),
+        p: kugouRsaEncrypt(JSON.stringify({ token: params.token || cookie.token || '', clienttime })).toUpperCase(),
+        userid: Number(params.userid || cookie.userid || 0),
       },
     })),
-    userPlaylist: (params: Params = {}) => call(params.cookie, ({ cookie }) => ({
-      path: '/v7/get_all_list', router: 'cloudlist.service.kugou.com',
-      query: { plat: 1, userid: Number(cookie.userid || 0), token: cookie.token || '' },
-      data: {
-        userid: cookie.userid || 0, token: cookie.token || '', total_ver: 979, type: 2,
-        page: params.page || 1, pagesize: params.pagesize || 100,
-      },
-    })),
+    userPlaylist: (params: Params = {}) => call(params.cookie, ({ cookie }) => {
+      const userid = cookie.userid || params.userid || 0
+      const token = cookie.token || params.token || ''
+      return {
+        path: '/v7/get_all_list', router: 'cloudlist.service.kugou.com',
+        query: { plat: 1, userid: Number(userid), token },
+        data: { userid, token, total_ver: 979, type: 2, page: params.page || 1, pagesize: params.pagesize || 100 },
+      }
+    }),
     topPlaylist: (params: Params = {}) => call(params.cookie, ({ cookie, device, now }) => {
       // 这里按上游四舍五入，查询参数的 clienttime 仍向下取整。
       const time = (now / 1000).toFixed(0)
       return {
         path: '/v2/special_recommend', router: 'specialrec.service.kugou.com',
         data: {
-          appid, mid: device.mid, clientver, platform: 'android', clienttime: time, userid: cookie.userid || 0,
+          appid, mid: device.mid, clientver, platform: 'android', clienttime: time,
+          userid: params.userid || cookie.userid || 0,
           module_id: 1, page: params.page || 1, pagesize: params.pagesize || 30, key: signKugouParamsKey(time),
           special_recommend: { withtag: 1, withsong: 1, sort: 1, ugc: 1, is_selected: 0, withrecommend: 1, area_code: 1, categoryid: 0 },
           req_multi: 1, retrun_min: 5, return_special_falg: 1,
@@ -173,7 +177,7 @@ export const createKugouApiClient = ({
     })),
     recommendSongs: (params: Params = {}) => call(params.cookie, ({ cookie }) => ({
       path: '/everyday_song_recommend', router: 'everydayrec.service.kugou.com',
-      data: { platform: 'android', userid: cookie.userid || '0' },
+      data: { platform: 'android', userid: params.userid || cookie.userid || '0' },
     })),
     everydayStyleRecommend: (params: Params = {}) => call(params.cookie, () => ({
       path: '/everydayrec.service/everyday_style_recommend', query: { tagids: params.tagids ?? '' }, data: {},
@@ -192,7 +196,7 @@ export const createKugouApiClient = ({
         data: String(params.fmid || '').split(',').map(fmid => ({
           fmid, fmtype: params.type || 2, offset: params.offset ?? -1, size: params.size || 20, singername: '',
         })),
-        get_tracker: 1, key: signKugouParamsKey(now), mid: device.mid, uid: cookie.userid,
+        get_tracker: 1, key: signKugouParamsKey(now), mid: device.mid, uid: cookie.userid || params.userid,
       },
     })),
   }
