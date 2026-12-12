@@ -117,7 +117,8 @@ export const createLikedSync = <S extends LikedSong>({ isLoggedIn, service, run,
     if (failed.length) report(failed)
   }
 
-  // 两个入口都不会 reject，也不输出可能携带凭据的异常对象。
+  // 两个入口都不会 reject。execute 已把平台接口的错误转成文字，
+  // 只有宿主回调和内部逻辑抛出的异常才会原样交给 onError。
   const added = async(songs: S[]) => {
     try {
       await dispatch('add', songs)

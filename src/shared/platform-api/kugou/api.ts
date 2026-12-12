@@ -2,6 +2,8 @@
 import type { KugouDevice } from './device'
 import { kugouRsaEncrypt, signKugouAndroid, signKugouParamsKey, signKugouWeb } from './sign'
 
+export const KUGOU_REQUEST_FAILED_MESSAGE = 'KuGou HTTPS request failed'
+
 export interface KugouResponse { status: number, body: any, cookie: string[] }
 export interface KugouApiOptions {
   fetchImpl?: typeof fetch
@@ -74,13 +76,13 @@ export const createKugouApiClient = ({
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeoutImpl(() => {
         controller.abort()
-        reject(new Error('KuGou HTTPS request failed'))
+        reject(new Error(KUGOU_REQUEST_FAILED_MESSAGE))
       }, timeoutMs)
     })
     try {
       return await Promise.race([request(), timeout])
     } catch {
-      throw new Error('KuGou HTTPS request failed')
+      throw new Error(KUGOU_REQUEST_FAILED_MESSAGE)
     } finally {
       if (timer != null) clearTimeoutImpl(timer)
     }

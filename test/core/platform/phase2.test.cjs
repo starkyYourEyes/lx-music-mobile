@@ -469,6 +469,23 @@ test('响应正文里的登录失效码仍然触发退出登录', async t => {
   assert.equal(request.mock.callCount(), 2)
 })
 
+test('一次调用里先有请求失败、之后出现登录失效：以登录失效为准', async t => {
+  const request = t.mock.method(global, 'fetch', async() => Response.json({ error_code: 1001 }))
+  request.mock.mockImplementationOnce(async() => new Response('unavailable', { status: 503 }))
+  const createService = kgRecommend.createKugouRecommendationService
+  t.mock.method(kgRecommend, 'createKugouRecommendationService', options => ({
+    getDailyRecommendSongs: async() => {
+      await assert.rejects(options.api.rankList(), { message: '酷狗请求失败（HTTP 503）' })
+      return createService(options).getDailyRecommendSongs()
+    },
+  }))
+  const { platform, storage } = await loadLoggedInKugou()
+  await assert.rejects(platform.getPlatformRecommendation('kugou', 'daily'), { message: '平台登录已失效，请重新登录' })
+  assert.equal(request.mock.callCount(), 2)
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, false)
+  assert.equal(storage.values.has('kugou'), false)
+})
+
 test('酷狗歌单分页去重时保留不同的屏蔽歌曲', async t => {
   const platform = loadPlatform(makeStorage())
   t.mock.method(global, 'fetch', async() => Response.json({ status: 1, data: { songs: [{ fileid: 11, shield: 1 }, { fileid: 12, shield: 1 }] } }))

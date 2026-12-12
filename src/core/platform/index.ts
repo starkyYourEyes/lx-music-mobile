@@ -14,7 +14,7 @@ import { createQQMusicCredentialService } from '@/shared/platform-api/qq/credent
 import { createQQMusicLikedSongService } from '@/shared/platform-api/qq/likedSongs'
 import type { QQLikedDeps } from '@/shared/platform-api/liked/qq'
 import { kugouProfileDataOf, kugouProfileUserId, kugouQrCredentials, kugouQrStateForCode } from '@/shared/platform-api/kugou/account'
-import { createKugouApiClient, kugouLoginQrUrl, type KugouApi } from '@/shared/platform-api/kugou/api'
+import { createKugouApiClient, KUGOU_REQUEST_FAILED_MESSAGE, kugouLoginQrUrl, type KugouApi } from '@/shared/platform-api/kugou/api'
 import type { KugouDevice } from '@/shared/platform-api/kugou/device'
 import { createKugouRecommendationService, isKugouAuthError, normalizeKugouSong } from '@/shared/platform-api/kugou/recommend'
 import { createKugouUserPlaylistService } from '@/shared/platform-api/kugou/userPlaylists'
@@ -98,7 +98,7 @@ const withKugouApi = async<T>(run: (api: KugouApi) => Promise<T>): Promise<T> =>
   for (const name of Object.keys(kgClient) as Array<keyof KugouApi>) {
     api[name] = async(params = {}) => {
       const response = await kgClient[name](params).catch((error: unknown) => {
-        if (error instanceof Error && error.message === 'KuGou HTTPS request failed') return fail('平台网络请求失败，请重试')
+        if (error instanceof Error && error.message === KUGOU_REQUEST_FAILED_MESSAGE) return fail('平台网络请求失败，请重试')
         throw error
       })
       const { status } = response
@@ -106,7 +106,12 @@ const withKugouApi = async<T>(run: (api: KugouApi) => Promise<T>): Promise<T> =>
       return response
     }
   }
-  try { return await run(api) } catch (error) { throw requestError ?? error }
+  try {
+    return await run(api)
+  } catch (error) {
+    if (isKugouAuthError(error) || !requestError) throw error
+    throw requestError
+  }
 }
 const kgOptions = {
   getCookie: () => sessions.kugou.account()?.cookie ?? '',
