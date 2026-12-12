@@ -71,3 +71,9 @@ test('notes must be new and non-empty', () => {
   assert.equal(lib.notesProblem('## 修复\n- a\n', '修复\n- a'), 'unchanged')
   assert.equal(lib.notesProblem('- b', '修复\n- a'), null)
 })
+
+test('a --dry-run swallowed by npm (no --) still makes a dry run', () => {
+  assert.deepEqual(lib.parseReleaseArgs(['2.0.1'], { npm_config_dry_run: 'true' }), { version: '2.0.1', resume: false, dryRun: true })
+  assert.deepEqual(lib.parseReleaseArgs(['2.0.1'], {}), { version: '2.0.1', resume: false, dryRun: false })
+  assert.throws(() => lib.parseReleaseArgs(['2.0.1', '--resume'], { npm_config_dry_run: 'true' }))
+})

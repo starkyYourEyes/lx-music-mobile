@@ -188,7 +188,7 @@ const publish = (version, existingDraft) => {
 const main = () => {
   let args
   try {
-    args = lib.parseReleaseArgs(process.argv.slice(2))
+    args = lib.parseReleaseArgs(process.argv.slice(2), process.env)
   } catch (error) {
     fail(error.message)
   }

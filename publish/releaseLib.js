@@ -12,8 +12,10 @@ const UPSTREAM_WORKFLOW_PATHS = [
 const ALLOWED_DIRTY = ['publish/changeLog.md']
 const VERSION_RXP = /^\d+\.\d+\.\d+$/
 
-const parseReleaseArgs = argv => {
-  const result = { version: null, resume: false, dryRun: false }
+// `npm run release 2.0.1 --dry-run` (without `--`) hands --dry-run to npm itself, which
+// drops it from argv and sets npm_config_dry_run; honour it so that slip never publishes.
+const parseReleaseArgs = (argv, env = {}) => {
+  const result = { version: null, resume: false, dryRun: env.npm_config_dry_run == 'true' }
   for (const arg of argv) {
     if (arg == '--resume') result.resume = true
     else if (arg == '--dry-run') result.dryRun = true
