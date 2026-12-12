@@ -225,13 +225,13 @@ export const getNeteaseHomeBlockTitle: (block: any, options?: { fallbacks?: 'sub
 //   默认 'subTitle'（M-idx 第 406–408 行）；'all' 是桌面端的四层回退（D-ne 第 695–702 行）；都没有时返回空串，库里不放默认文字
 export const getNeteaseHomeBlockResources: (block: any, options?: { inheritCreative?: boolean }) => any[]
 //   默认 M-idx 第 410–416 行；inheritCreative 时照 D-ne 第 704–721 行：把创意的 creativeId、uiElement 带进每个资源，resources 为空数组的创意忽略
-export const parseNeteaseHomePlaylistBlock: (block: any, formatPlayCount, options?: { inheritCreative?: boolean, requireImage?: boolean }) => NeteasePlaylist[]
-//   M-idx 第 418–424、698–702 行
+export const parseNeteaseHomePlaylistBlock: (block: any, formatPlayCount, options: { requireImage: boolean, inheritCreative?: boolean }) => NeteasePlaylist[]
+//   M-idx 第 418–424、698–702 行；requireImage 必填：两端在普通首页版块都要求有封面，在 PC 定制版块都不要求
 export const collectNeteaseHomeSongs: (block: any, format: NeteaseFormat) => MusicInfoWy[]   // M-idx 第 730–812 行里纯解析的部分（含 songRcmdTag → recommendTag）
 
 // src/netease/dailyRecommend.ts
 export const parseNeteaseDailySongs: (body: unknown, format: NeteaseFormat, options?: { withRecommendTag?: boolean }) => MusicInfoWy[]
-//   M-idx 第 525–530 行；withRecommendTag 默认 false：meta 里没有 recommendTag 这个键；为 true 时是 song.reason ?? song.recommendReason ?? null
+//   M-idx 第 525–530 行；withRecommendTag 默认 true：recommendTag 是 song.reason ?? song.recommendReason ?? null；为 false 时 meta 里没有这个键
 
 // src/netease/privateFm.ts
 export const parseNeteasePrivateFm: (body: unknown, format: NeteaseFormat) => MusicInfoWy[]      // M-idx 第 539–540 行
@@ -246,7 +246,7 @@ export const parseNeteaseDailySongCategories: (body: unknown) => NeteaseDailySon
 export const collectNeteaseDailySongSeeds: (data: unknown, seeds?: Map<string, string>) => Map<string, string>   // M-hlp 第 143–207 行
 export const isNeteaseDailyCategoryDemoted: (body: unknown) => boolean                           // body.data?.demote
 export const parseNeteaseDailyCategorySongs: (body: unknown, format: NeteaseFormat, options?: { withRecommendTag?: boolean }) => MusicInfoWy[]
-//   M-idx 第 594–602 行；withRecommendTag 为 true 时每首歌的 recommendTag 是 body.data?.title ?? null
+//   M-idx 第 594–602 行；withRecommendTag 默认 true：每首歌的 recommendTag 是 body.data?.title ?? null；为 false 时没有这个键
 export const createNeteaseDailyCategoryPlaylist: (category: { categoryId: string, categoryName: string }, tag: { tagId: string, tagName: string }, songs: readonly MusicInfoWy[]) => NeteasePlaylist | null
 //   M-idx 第 659–668 行；没有歌时返回 null
 ```
@@ -255,10 +255,10 @@ export const createNeteaseDailyCategoryPlaylist: (category: { categoryId: string
 
 - [ ] **Step 1: 固定数据。** 照 `live-structure.md` 手写最小的版块响应：一个首页歌单版块（创意有 `creativeId`、`uiElement`，资源有自己的 `uiElement`、`resourceId`）；一个 PC 定制版块（**没有 `blockCode`**，`showType` 是 `PC_CUSTOMIZE_PLAYLIST_SLIDE_PAPE`，资源没有 `uiElement`）；一个歌曲版块（`HOMEPAGE_BLOCK_STYLE_RCMD`，主副标题都有，资源里带歌曲和 `songRcmdTag`）；批量接口的响应（两个子响应都有 `code`）。`collectNeteaseDailySongSeeds`、四个编码函数的期望值用 `helpers.js` 原函数离线生成。
 - [ ] **Step 2: 写测试**（名字照用）
-  - `homeBlocks`：`默认只按 blockCode 找：PC 定制版块找不到`；`matchShowType 时能找到 PC 定制版块`；`标题默认只取副标题`；`标题四层回退的顺序`（每一层各一条）；`都没有时标题是空串`；`资源默认不继承创意`；`inheritCreative：PC 定制的资源得到创意的 uiElement 和 creativeId`；`inheritCreative：resources 为空数组的创意被忽略`；`歌单版块解析出的歌单与 normalizeNeteasePlaylist 一致`；`requireImage 去掉没有封面的`；`歌曲版块：歌曲和推荐标签`；`批量：子响应的 code 不是 200 时抛错，文字是网易云的或调用方给的`；`批量：子响应没有 code 算成功`；`批量：没有这个子响应时的行为与手机端相同`（读 `M-idx` 第 426–430 行确定并钉住）。
-  - `dailyRecommend`：`data.dailySongs 优先，其次 recommend`；`默认没有 recommendTag 这个键`；`withRecommendTag：reason 优先，其次 recommendReason，都没有是 null`。
+  - `homeBlocks`：`默认只按 blockCode 找：PC 定制版块找不到`；`matchShowType 时能找到 PC 定制版块`；`标题默认只取副标题`；`标题四层回退的顺序`（每一层各一条）；`都没有时标题是空串`；`资源默认不继承创意`；`inheritCreative：PC 定制的资源得到创意的 uiElement 和 creativeId`；`inheritCreative：resources 为空数组的创意被忽略`；`歌单版块解析出的歌单与 normalizeNeteasePlaylist 一致`；`requireImage 为 true 时去掉没有封面的`；`requireImage 为 false 时保留没有封面的`；`歌曲版块：歌曲和推荐标签`；`批量：子响应的 code 不是 200 时抛错，文字是网易云的或调用方给的`；`批量：子响应没有 code 算成功`；`批量：没有这个子响应时的行为与手机端相同`（读 `M-idx` 第 426–430 行确定并钉住）。
+  - `dailyRecommend`：`data.dailySongs 优先，其次 recommend`；`默认带推荐理由：reason 优先，其次 recommendReason，都没有是 null`；`withRecommendTag 为 false 时没有 recommendTag 这个键`。
   - `privateFm`：`data 优先，其次 songs`；`场景模式映射成 SCENE_RCMD 加 subMode，其余模式原样`。
-  - `dailyCategory`：手机端 `helpers.test.cjs` 的两条搬过来，期望不变：`daily song category tag and playlist IDs round trip`、`daily song seed cards are collected from desktop homepage blocks`；`分类：真实形状（data.categorys[].tagVOList[]）`；`分类：别名字段`；`分类：没有 id 的标签和没有标签的分类被去掉`；`分类歌曲：默认没有 recommendTag，withRecommendTag 时取 data.title`；`demote 的判断`；`分类歌单卡片的每个字段`；`没有歌时卡片是 null`。
+  - `dailyCategory`：手机端 `helpers.test.cjs` 的两条搬过来，期望不变：`daily song category tag and playlist IDs round trip`、`daily song seed cards are collected from desktop homepage blocks`；`分类：真实形状（data.categorys[].tagVOList[]）`；`分类：别名字段`；`分类：没有 id 的标签和没有标签的分类被去掉`；`分类歌曲：默认带，取 data.title；为 false 时没有这个键`；`demote 的判断`；`分类歌单卡片的每个字段`；`没有歌时卡片是 null`。
 - [ ] **Step 3: 跑 `npm test`，确认失败** → **Step 4: 实现** → **Step 5: 跑 `npm test`，全部通过**
 
 ---
@@ -331,7 +331,7 @@ README：
 | 批量接口 | `parseNeteaseBatchBlocks` | 不抛错 |
 | 歌单详情 v6 | `parseNeteasePlaylistTrackIds`（严格） | 条数等于 `trackIds` 的长度 |
 
-另加三项只读检查：`每日歌单`（`getNeteaseRecommendResource` + `parseNeteaseRecommendResource`）、`新歌`（`getNeteasePersonalizedNewSongs` + `parseNeteaseNewSongs`）、`PC 定制版块`（`getNeteaseBatch` + `createNeteasePcCustomizeBlockPageBatchEntry(false, NETEASE_HOME_BLOCK_CODES.radarPlaylists)` + `findNeteaseHomeBlock(…, { matchShowType: true })` + `parseNeteaseHomePlaylistBlock(…, { inheritCreative: true })`，预期能找到版块且解析出至少一个歌单）。格式用 `neteaseFormatCompact`，播放次数用 `String`。
+另加三项只读检查：`每日歌单`（`getNeteaseRecommendResource` + `parseNeteaseRecommendResource`）、`新歌`（`getNeteasePersonalizedNewSongs` + `parseNeteaseNewSongs`）、`PC 定制版块`（`getNeteaseBatch` + `createNeteasePcCustomizeBlockPageBatchEntry(false, NETEASE_HOME_BLOCK_CODES.radarPlaylists)` + `findNeteaseHomeBlock(…, { matchShowType: true })` + `parseNeteaseHomePlaylistBlock(…, { inheritCreative: true, requireImage: false })`，预期能找到版块且解析出至少一个歌单）。格式用 `neteaseFormatCompact`，播放次数用 `String`。
 
 说明里只写条数和固定的文字，不写歌名、歌单名、id。跳过的项不变。
 
