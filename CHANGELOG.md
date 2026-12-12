@@ -6,6 +6,29 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 3.0.0 - 2026-12-11
+
+### 新增
+
+- 自动检查更新：启动时检查一次，回到前台且离上次检查超过 6 小时再查一次；有新版本时可以忽略此版本，或一键下载并安装
+- 平台「我喜欢」：可以在应用里查看和删除网易云、QQ 音乐的「我喜欢」，本地「我喜欢」的加入和移除会同步到对应平台
+- 首页新增「最近播放」歌单（近七天）
+- 音频缓存分级管理，完整缓存的歌曲可以归档到指定文件夹
+
+### 优化
+
+- 全新界面：首页、搜索、音乐库、歌单详情、播放页、评论和设置统一为新风格，支持横屏，支持深色、浅色主题和强调色
+- 音源：按 GitHub 仓库管理和更新自定义音源；播放和下载优先走平台音源，失败时自动换源
+- 网易云登录在重启后保持
+
+### 修复
+
+- 修复播放、换源和界面显示的若干问题
+
+### 其他
+
+- 自定义音源不再通过同步服务器同步
+
 ## [1.8.0](https://github.com/lyswhut/lx-music-mobile/compare/v1.7.1...v1.8.0) - 2025-11-29
 
 我们很高兴地宣布新项目 Any Listen 的桌面版已发布，目前已支持列表跟随本地文件自动更新、加载并播放WebDAV上的歌曲等功能，更多功能仍在积极开发中，桌面版与Web版将同步更新。
