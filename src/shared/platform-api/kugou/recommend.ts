@@ -1,11 +1,16 @@
-import { formatPlayTime, sizeFormate } from '@/utils'
-import { createKugouApiClient, type KugouApi } from './api'
-const KUGOU_AUTH_REQUIRED = '酷狗登录已失效，请重新登录'
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { MusicQualityType, Quality } from '../types'
+import { formatPlayTime, sizeFormate } from '../utils'
+import type { KugouApi } from './api'
 
 export class KugouAuthError extends Error {
-  name = 'KugouAuthError'
-  constructor() { super(KUGOU_AUTH_REQUIRED) }
+  constructor(message = 'KUGOU_AUTH_REQUIRED') {
+    super(message)
+    this.name = 'KugouAuthError'
+  }
 }
+
+export const isKugouAuthError = (error: unknown): boolean => (error as Error | null)?.name === 'KugouAuthError'
 
 const asRecord = (value: unknown): Record<string, any> => value != null && typeof value == 'object' ? value as Record<string, any> : {}
 const responseBody = (response: any): Record<string, any> => asRecord(response?.body)
@@ -26,8 +31,8 @@ const isAuthResponse = (response: any): boolean => {
   const codes = [response?.status, body.error_code, body.errcode, body.code, response?.code]
   return codes.some(code => authCodes.has(Number(code))) || isAuthMessage(responseMessage(response))
 }
-const assertResponse = (response: any) => {
-  if (isAuthResponse(response)) throw new KugouAuthError()
+const assertResponse = (response: any, authErrorMessage?: string) => {
+  if (isAuthResponse(response)) throw new KugouAuthError(authErrorMessage)
   const body = responseBody(response)
   const codes = [body.error_code, body.errcode, body.code, response?.code]
   for (const value of codes) {
@@ -41,12 +46,8 @@ const assertResponse = (response: any) => {
   }
   if (response?.status != null && Number(response.status) >= 400) throw new Error('KuGou recommendation request failed')
 }
-const normalizeFailure = (error: unknown): Error => {
-  if (error instanceof KugouAuthError) return error
-  const envelope = (error as any)?.response ?? error
-  try { assertResponse(envelope) } catch (classified) {
-    if (classified instanceof KugouAuthError) return classified
-  }
+const normalizeFailure = (error: unknown, authErrorMessage?: string): Error => {
+  if (isKugouAuthError(error) || isAuthResponse((error as any)?.response ?? error)) return new KugouAuthError(authErrorMessage)
   return new Error('KuGou recommendation request failed')
 }
 const arrayAt = (value: any, keys: string[]): any[] => {
@@ -67,7 +68,10 @@ const formatSize = (value: any): string | null => {
   return Number.isFinite(number) && number > 0 ? sizeFormate(number) : (text(value) || null)
 }
 
-export const normalizeKugouSong = (song: any): LX.Music.MusicInfo_kg => {
+type QualityInfo = { size: string | null, hash: string }
+type KugouSong = ReturnType<typeof normalizeKugouSong>
+
+export const normalizeKugouSong = (song: any) => {
   const audio = asRecord(song?.audio_info)
   const album = asRecord(song?.album_info)
   const variants = Array.isArray(song?.relate_goods) ? song.relate_goods as Array<Record<string, any>> : []
@@ -105,9 +109,9 @@ export const normalizeKugouSong = (song: any): LX.Music.MusicInfo_kg => {
   }
   if (!Number.isFinite(duration) || duration < 0) duration = 0
 
-  const qualitys: LX.Music.MusicQualityTypeKg[] = []
-  const _qualitys: LX.Music._MusicQualityTypeKg = {}
-  const addQuality = (type: LX.Quality, size: any, qualityHash: string) => {
+  const qualitys: Array<MusicQualityType & { hash: string }> = []
+  const _qualitys: Partial<Record<Quality, QualityInfo>> = {}
+  const addQuality = (type: Quality, size: any, qualityHash: string) => {
     if (!hasSize(size)) return
     const normalized = { type, size: formatSize(size), hash: qualityHash || hash }
     qualitys.push(normalized)
@@ -132,7 +136,7 @@ export const normalizeKugouSong = (song: any): LX.Music.MusicInfo_kg => {
     id: `kg_${id}`,
     name,
     singer,
-    source: 'kg',
+    source: 'kg' as const,
     interval: duration > 0 ? formatPlayTime(duration) : null,
     meta: {
       songId: id,
@@ -146,9 +150,9 @@ export const normalizeKugouSong = (song: any): LX.Music.MusicInfo_kg => {
   }
 }
 
-const normalizeSongs = (items: any[]): LX.Music.MusicInfo_kg[] => {
+const normalizeSongs = (items: any[]): KugouSong[] => {
   const seen = new Set<string>()
-  const songs: LX.Music.MusicInfo_kg[] = []
+  const songs: KugouSong[] = []
   for (const item of items) {
     const song = normalizeKugouSong(item)
     const key = song.meta.hash || song.id
@@ -159,20 +163,20 @@ const normalizeSongs = (items: any[]): LX.Music.MusicInfo_kg[] => {
   return songs
 }
 
-const normalizePlaylist = (item: any): LX.KuGouMusic.RecommendPlaylist => ({
+const normalizePlaylist = (item: any) => ({
   id: item?.global_collection_id
     ? `https://www.kugou.com/songlist/?global_collection_id=${encodeURIComponent(String(item.global_collection_id))}`
     : `id_${text(first(item?.specialid, item?.listid, item?.id))}`,
-  source: 'kg',
+  source: 'kg' as const,
   name: text(first(item?.name, item?.specialname, item?.title)),
   img: artwork(first(item?.imgurl, item?.cover, item?.pic, '')),
   description: text(first(item?.intro, item?.description, item?.desc, '')),
   author: text(first(item?.username, item?.nickname, item?.author, '')),
   playCount: text(first(item?.play_count, item?.playcount, item?.count, '')),
 })
-const normalizeRank = (item: any, songs: LX.Music.MusicInfo_kg[] = []): LX.KuGouMusic.Rank => ({
+const normalizeRank = (item: any, songs: KugouSong[] = []) => ({
   id: text(first(item?.rankid, item?.rank_id, item?.id)),
-  source: 'kg',
+  source: 'kg' as const,
   name: text(first(item?.rankname, item?.name, item?.title)),
   img: artwork(first(item?.imgurl, item?.img, item?.cover, '')),
   description: text(first(item?.intro, item?.description, item?.desc, '')),
@@ -184,13 +188,15 @@ const rankItems = (response: any): any[] => arrayAt(responseData(response), ['in
 const songItems = (response: any): any[] => arrayAt(responseData(response), ['songlist', 'song_list', 'songs', 'data', 'list'])
 
 export const createKugouRecommendationService = ({
-  api = createKugouApiClient(),
+  api,
   getCookie,
   onAuthFailure,
+  authErrorMessage,
 }: {
-  api?: KugouApi
+  api: KugouApi
   getCookie: () => string
   onAuthFailure?: () => Promise<void>
+  authErrorMessage?: string
 }) => {
   const invalidateAuthentication = async(error: KugouAuthError): Promise<never> => {
     if (onAuthFailure) await onAuthFailure().catch(() => {})
@@ -198,13 +204,13 @@ export const createKugouRecommendationService = ({
   }
   const privateCall = async<T>(fn: (params: Record<string, any>) => Promise<any>, params: Record<string, any> = {}): Promise<T> => {
     const cookie = getCookie()
-    if (!cookie) return invalidateAuthentication(new KugouAuthError())
+    if (!cookie) return invalidateAuthentication(new KugouAuthError(authErrorMessage))
     try {
       const response = await fn({ ...params, cookie })
-      assertResponse(response)
+      assertResponse(response, authErrorMessage)
       return response as T
     } catch (error) {
-      const failure = normalizeFailure(error)
+      const failure = normalizeFailure(error, authErrorMessage)
       if (failure instanceof KugouAuthError) return invalidateAuthentication(failure)
       throw failure
     }
@@ -212,13 +218,13 @@ export const createKugouRecommendationService = ({
   const publicCall = async<T>(fn: (params: Record<string, any>) => Promise<any>, params: Record<string, any> = {}): Promise<T> => {
     try {
       const response = await fn(params)
-      assertResponse(response)
+      assertResponse(response, authErrorMessage)
       return response as T
     } catch (error) {
-      throw normalizeFailure(error)
+      throw normalizeFailure(error, authErrorMessage)
     }
   }
-  const getPublicRecommendation = async(): Promise<LX.KuGouMusic.PublicRecommendation> => {
+  const getPublicRecommendation = async() => {
     const [playlistsResult, ranksResult] = await Promise.allSettled([publicCall(api.topPlaylist), publicCall(api.rankList)])
     if (playlistsResult.status == 'rejected' && ranksResult.status == 'rejected') throw playlistsResult.reason
     return {
@@ -239,7 +245,7 @@ export const createKugouRecommendationService = ({
     const items = groups.flatMap(group => Array.isArray(group?.songs) ? group.songs : [group])
     return normalizeSongs(items)
   }
-  const getRankRecommendation = async(): Promise<LX.KuGouMusic.RankRecommendation> => {
+  const getRankRecommendation = async() => {
     const response = await publicCall(api.rankList)
     const item = rankItems(response)[0]
     if (!item) return { rank: null, songs: [] }

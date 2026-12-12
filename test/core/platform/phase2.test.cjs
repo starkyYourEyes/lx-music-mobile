@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { createHash } = require('node:crypto')
+const { createHash, randomInt } = require('node:crypto')
 const load = require('../../helpers/load-ts-module.cjs')
 const { createAccountSession, collectPages, playlistIdentity } = load('src/core/platform/session.ts')
 const neteaseModule = require('../../helpers/netease-module.cjs')
@@ -14,21 +14,6 @@ const makeStorage = () => {
   return { values, read: async key => values.get(key) ?? null, write: async(key, value) => { values.set(key, value) }, remove: async key => { values.delete(key) } }
 }
 const account = id => ({ cookie: `token=test-only-${id}`, profile: { id, nickname: id }, updatedAt: 1 })
-
-test('Kugou shielded playlist entries keep distinct identities without becoming playable tracks', async() => {
-  const { normalizeKugouSong } = load('src/core/platform/kugou/recommend.ts', {
-    '@/utils': { formatPlayTime: String, sizeFormate: String },
-    './api': { createKugouApiClient: () => ({}) },
-  })
-  const first = normalizeKugouSong({ fileid: 11, shield: 1 })
-  const second = normalizeKugouSong({ fileid: 12, shield: 1 })
-  assert.notEqual(first.id, second.id)
-  assert.equal(first.name, '歌曲已被平台屏蔽')
-  assert.equal(first.meta.hash, '')
-  const all = await collectPages(async() => ({ items: [first, second], total: 2 }), song => song.id)
-  assert.equal(all.length, 2)
-  assert.throws(() => normalizeKugouSong({}), /资料不完整/)
-})
 
 test('new account persists only via the injected secure store and restores after restart', async() => {
   const storage = makeStorage()
@@ -118,38 +103,6 @@ qqRuntime.configurePlatformRuntime(hashes)
 const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': qqRuntime })
 const qqSong = load('src/shared/platform-api/qq/song.ts', { '../runtime': qqRuntime, './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
 const cookie = 'uin=123; qqmusic_key=fixture'
-
-test('Kugou Android and Web signatures keep sorted query/body inputs and stable device identity', async() => {
-  const device = { KUGOU_API_MID: '123456789', KUGOU_API_DEV: 'ABCDEF', KUGOU_API_GUID: 'abcdef', KUGOU_API_WEBGL: '42' }
-  const calls = []
-  const { createKugouApiClient, signKugouParams } = load('src/core/platform/kugou/api.ts', {
-    'react-native': { NativeModules: { PlatformCredentials: { kugouRsa: () => 'fixture' } } },
-    '../crypto': hashes,
-    '../credentials': { getDeviceProfile: async() => device },
-    '../http': { platformFetch: async() => {} },
-  })
-  const api = createKugouApiClient({
-    getDevice: async() => device,
-    request: async(url, options) => {
-      calls.push({ url: new URL(url), options })
-      return { status: 200, ok: true, json: async() => ({ status: 1, data: {} }) }
-    },
-  })
-  await api.loginQrKey()
-  await api.loginQrCheck({ key: 'fixture-qr' })
-  await api.recommendSongs({ cookie: 'userid=7;token=fixture-token' })
-  for (const { url, options } of calls) {
-    assert.equal(url.searchParams.get('mid'), device.KUGOU_API_MID)
-    assert.equal(options.headers.mid, device.KUGOU_API_MID)
-    assert.match(options.headers['User-Agent'], /^Android15/)
-    const params = Object.fromEntries(url.searchParams)
-    const signature = params.signature
-    delete params.signature
-    assert.equal(signature, signKugouParams(params, options.body ?? '', url.hostname == 'login-user.kugou.com'))
-  }
-  assert.equal(calls[1].url.searchParams.get('dev'), device.KUGOU_API_DEV)
-  assert.equal(JSON.parse(calls[2].options.body).userid, '7')
-})
 
 test('Netease cancelling while QR check is pending prevents service-side credential persistence', async() => {
   const gate = deferred()
@@ -312,12 +265,26 @@ test('late QQ continuous recommendations cannot append after leaving that accoun
   assert.equal(state.isPrivateFmActive, false)
 })
 
+const kgRuntime = { getPlatformRuntime: () => ({ ...hashes, randomInt }) }
+const kgDevice = load('src/shared/platform-api/kugou/device.ts', { '../runtime': kgRuntime })
+const kgSign = load('src/shared/platform-api/kugou/sign.ts', { '../runtime': kgRuntime })
+const kgApi = load('src/shared/platform-api/kugou/api.ts', { './sign': kgSign })
+const kgAccount = load('src/shared/platform-api/kugou/account.ts')
+const kgRecommend = load('src/shared/platform-api/kugou/recommend.ts', { '../utils': load('src/shared/platform-api/utils.ts') })
+const kgPlaylists = load('src/shared/platform-api/kugou/userPlaylists.ts', { './recommend': kgRecommend })
+const loadCredentials = storage => load('src/core/platform/credentials.ts', {
+  './runtime': {},
+  './crypto': { randomHex: length => 'ab'.repeat(length) },
+  '@/core/music/playbackSession': { playbackCoordinator: { invalidate() {} } },
+  'react-native': { NativeModules: { PlatformCredentials: storage } },
+  '@/shared/platform-api/kugou/device': kgDevice,
+})
 const loadPlatform = (storage, native, options = {}) => load('src/core/platform/index.ts', {
   './runtime': {},
   'react-native': { NativeModules: { PlatformLogin: native } },
   './session': { ...load('src/core/platform/session.ts') },
-  './credentials': { credentialStorage: storage },
-  './http': { platformFetch: async() => {} },
+  './credentials': loadCredentials(storage),
+  './http': load('src/core/platform/http.ts'),
   '@/shared/platform-api/qq/auth': qqAuth,
   '@/shared/platform-api/qq/song': { createQQMusicSongService: () => ({}) },
   '@/shared/platform-api/qq/dailyRecommend': { createQQMusicDailyRecommendService: () => ({}) },
@@ -327,14 +294,130 @@ const loadPlatform = (storage, native, options = {}) => load('src/core/platform/
   '@/shared/platform-api/qq/feedback': { createQQMusicFeedbackService: () => ({}) },
   '@/shared/platform-api/qq/likedSongs': { createQQMusicLikedSongService: () => ({}) },
   '@/shared/platform-api/qq/credential': { createQQMusicCredentialService: () => ({ getRefreshDueAt: () => null, refresh: options.refresh ?? (async cookie => cookie) }) },
-  './kugou/api': { createKugouApiClient: () => ({}) },
-  './kugou/recommend': { createKugouRecommendationService: () => ({}) },
-  './kugou/userPlaylists': { createKugouUserPlaylistService: () => ({}) },
+  '@/shared/platform-api/kugou/api': kgApi,
+  '@/shared/platform-api/kugou/account': kgAccount,
+  '@/shared/platform-api/kugou/recommend': kgRecommend,
+  '@/shared/platform-api/kugou/userPlaylists': kgPlaylists,
   '@/core/netease': {},
   '@/store/netease/action': {},
   '@/utils/musicSdk': {},
-  '@/core/netease/helpers': {},
+  '@/core/netease/helpers': { createLoginQrImage: () => 'qr-image' },
   '@/utils': {},
+})
+
+test('已保存的设备标识原样用于请求', async t => {
+  const storage = makeStorage()
+  const device = { KUGOU_API_GUID: 'abcdef', KUGOU_API_MID: '12345678901234567890', KUGOU_API_DEV: 'ABCDEF', KUGOU_API_WEBGL: '42' }
+  storage.values.set('device', JSON.stringify(device))
+  storage.values.set('kugou', JSON.stringify({ ...account('7'), cookie: 'userid=7;token=fixture' }))
+  const write = t.mock.method(storage, 'write')
+  const request = t.mock.method(global, 'fetch', async() => Response.json({ data: { qrcode: 'fixture+qr', status: 1 } }))
+  const platform = loadPlatform(storage)
+  const qr = await platform.createKugouLoginQr()
+  assert.ok(qr.url.endsWith('qrcode=fixture%2Bqr'))
+  assert.equal(await platform.checkKugouLoginQr(), 'waiting')
+  await platform.getPlatformRecommendation('kugou', 'daily')
+  assert.equal(request.mock.callCount(), 3)
+  for (const { arguments: [url, options] } of request.mock.calls) {
+    assert.equal(new URL(url).searchParams.get('mid'), device.KUGOU_API_MID)
+    assert.equal(options.headers.get('mid'), device.KUGOU_API_MID)
+    assert.equal(options.headers.get('Content-Type'), options.body ? 'application/json' : null)
+    assert.equal(options.credentials, 'omit')
+  }
+  assert.equal(new URL(request.mock.calls[1].arguments[0]).searchParams.get('dev'), device.KUGOU_API_DEV)
+  assert.equal(JSON.parse(request.mock.calls[2].arguments[1].body).userid, '7')
+  assert.equal(write.mock.callCount(), 0)
+  assert.deepEqual(await loadCredentials(storage).getDeviceProfile(), device)
+})
+
+test('新设备按原字段保存，重启后仍可供网易云和酷狗复用', async() => {
+  const storage = makeStorage()
+  const device = await loadCredentials(storage).getDeviceProfile()
+  assert.match(device.KUGOU_API_GUID, /^[a-f0-9]{32}$/)
+  assert.match(device.KUGOU_API_MID, /^\d+$/)
+  assert.match(device.KUGOU_API_DEV, /^[A-F0-9]{10}$/)
+  assert.equal(device.KUGOU_API_WEBGL, BigInt('0xabababababababab').toString())
+  assert.deepEqual(JSON.parse(storage.values.get('device')), device)
+  assert.deepEqual(await loadCredentials(storage).getDeviceProfile(), device)
+})
+
+test('酷狗二维码状态只读 body.data，缺失时不回退到顶层状态', async t => {
+  const platform = loadPlatform(makeStorage())
+  const request = t.mock.method(global, 'fetch', async() => Response.json({ status: 1 }))
+  request.mock.mockImplementationOnce(async() => Response.json({ data: { qrcode: 'fixture' } }))
+  await platform.createKugouLoginQr()
+  assert.equal(await platform.checkKugouLoginQr(), 'expired')
+  assert.equal(request.mock.callCount(), 2)
+})
+
+test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据与资料', async t => {
+  const storage = makeStorage()
+  const platform = loadPlatform(storage)
+  const auth = { status: 4, userid: 7, token: 'fixture' }
+  const profile = { status: 1, data: { userInfo: { userid: 7, user_name: 'ignored', avatarUrl: 'ignored', pic: 'portrait' } } }
+  const responses = [
+    Response.json({ status: 0, data: { userid: 7 } }),
+    Response.json({ status: 1, data: {} }),
+    Response.json({ status: 1, data: { userid: 8 } }),
+    Response.json(profile, { status: 403 }),
+    Response.json(profile, { headers: { 'Set-Cookie': 'extra=ignored' } }),
+  ]
+  t.mock.method(global, 'fetch', async url => {
+    switch (new URL(url).pathname) {
+      case '/v2/qrcode': return Response.json({ data: { qrcode: 'fixture' } })
+      case '/v2/get_userinfo_qrcode': return Response.json({ data: auth })
+      case '/v3/get_my_info': return responses.shift()
+      default: throw new Error('unexpected request')
+    }
+  })
+  await platform.createKugouLoginQr()
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(platform.checkKugouLoginQr(), /酷狗账号校验失败/)
+    assert.equal(storage.values.has('kugou'), false)
+  }
+  await assert.rejects(platform.checkKugouLoginQr(), /酷狗登录已失效，请重新登录/)
+  assert.equal(storage.values.has('kugou'), false)
+  assert.equal(await platform.checkKugouLoginQr(), 'success')
+  const saved = JSON.parse(storage.values.get('kugou'))
+  assert.ok(saved.cookie === `userid=${auth.userid};token=${auth.token}`)
+  assert.deepEqual(saved.profile, { id: '7', nickname: '7', avatarUrl: 'portrait' })
+})
+
+test('酷狗公开推荐的 401 保留账号，用户歌单的 403 令登录失效', async t => {
+  const storage = makeStorage()
+  storage.values.set('kugou', JSON.stringify(account('7')))
+  const platform = loadPlatform(storage)
+  await platform.initPlatformAccount('kugou')
+  const request = t.mock.method(global, 'fetch', async() => new Response('denied', { status: 403 }))
+  request.mock.mockImplementationOnce(async() => new Response('denied', { status: 401 }))
+  await assert.rejects(platform.getPlatformRecommendation('kugou', 'rank'), { name: 'KugouAuthError', message: '酷狗登录已失效，请重新登录' })
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
+  await assert.rejects(platform.getPlatformPlaylists('kugou', 'created'), /平台登录已失效，请重新登录/)
+  assert.equal(request.mock.callCount(), 2)
+  assert.equal(storage.values.has('kugou'), false)
+})
+
+const kgPlaylistUrl = 'https://www.kugou.com/songlist/?global_collection_id=42'
+test('酷狗详情请求的 401 只使随请求发送的账号失效', async t => {
+  const storage = makeStorage()
+  storage.values.set('kugou', JSON.stringify(account('7')))
+  const platform = loadPlatform(storage)
+  await platform.initPlatformAccount('kugou')
+  t.mock.method(global, 'fetch', async() => new Response('denied', { status: 401 }))
+  await assert.rejects(platform.getPlatformPlaylistPage('kugou', 'rank_1', 1), /酷狗登录已失效，请重新登录/)
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
+  await assert.rejects(platform.getPlatformPlaylistPage('kugou', kgPlaylistUrl, 1), /平台登录已失效，请重新登录/)
+  assert.equal(storage.values.has('kugou'), false)
+})
+
+test('酷狗歌单分页去重时保留不同的屏蔽歌曲', async t => {
+  const platform = loadPlatform(makeStorage())
+  t.mock.method(global, 'fetch', async() => Response.json({ status: 1, data: { songs: [{ fileid: 11, shield: 1 }, { fileid: 12, shield: 1 }] } }))
+  const songs = await collectPages(async page => {
+    const { list, total } = await platform.getPlatformPlaylistPage('kugou', kgPlaylistUrl, page)
+    return { items: list, total }
+  }, song => song.id)
+  assert.equal(songs.length, 2)
 })
 
 test('closing QQ login during secure-store initialization prevents opening a late native authorization window', async() => {

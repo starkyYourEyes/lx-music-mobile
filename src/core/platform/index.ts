@@ -1,7 +1,7 @@
 import './runtime'
 import { NativeModules } from 'react-native'
 import { createAccountSession, StaleAccountError, type PlatformProfile } from './session'
-import { credentialStorage } from './credentials'
+import { credentialStorage, getDeviceProfile } from './credentials'
 import { platformFetch } from './http'
 import { getQQMusicAccountUin, getCookieValue } from '@/shared/platform-api/qq/auth'
 import { createQQMusicSongService } from '@/shared/platform-api/qq/song'
@@ -13,9 +13,11 @@ import { createQQMusicFeedbackService } from '@/shared/platform-api/qq/feedback'
 import { createQQMusicCredentialService } from '@/shared/platform-api/qq/credential'
 import { createQQMusicLikedSongService } from '@/shared/platform-api/qq/likedSongs'
 import type { QQLikedDeps } from '@/shared/platform-api/liked/qq'
-import { createKugouApiClient } from './kugou/api'
-import { createKugouRecommendationService, normalizeKugouSong } from './kugou/recommend'
-import { createKugouUserPlaylistService } from './kugou/userPlaylists'
+import { kugouProfileDataOf, kugouProfileUserId, kugouQrCredentials, kugouQrStateForCode } from '@/shared/platform-api/kugou/account'
+import { createKugouApiClient, kugouLoginQrUrl } from '@/shared/platform-api/kugou/api'
+import type { KugouDevice } from '@/shared/platform-api/kugou/device'
+import { createKugouRecommendationService, isKugouAuthError, KugouAuthError, normalizeKugouSong } from '@/shared/platform-api/kugou/recommend'
+import { createKugouUserPlaylistService } from '@/shared/platform-api/kugou/userPlaylists'
 import * as netease from '@/core/netease'
 import { setNeteaseAccountStatus } from '@/store/netease/action'
 import musicSdk from '@/utils/musicSdk'
@@ -80,8 +82,24 @@ export const qqLikedDeps: QQLikedDeps<LX.Music.MusicInfo> = {
   addLiked: qqFeedback.addLiked,
   removeLiked: qqFeedback.removeLiked,
 }
-const kgApi = createKugouApiClient()
-const kgOptions = { api: kgApi, getCookie: () => sessions.kugou.account()?.cookie ?? '' }
+const getDevice = async(): Promise<KugouDevice> => {
+  const device = await getDeviceProfile()
+  return { guid: device.KUGOU_API_GUID, mid: device.KUGOU_API_MID, dev: device.KUGOU_API_DEV }
+}
+const kgApi = createKugouApiClient({ fetchImpl: platformFetch, getDevice })
+const kgOptions = {
+  api: kgApi,
+  getCookie: () => sessions.kugou.account()?.cookie ?? '',
+  authErrorMessage: '酷狗登录已失效，请重新登录',
+}
+// 登录和详情直接用客户端。只有携带已存凭据的请求才能触发 accountCall 退出当前账号。
+const assertKugouHttpStatus = (status: number, usesSavedAccount = false) => {
+  if (status == 401 || status == 403) {
+    if (usesSavedAccount) throw new KugouAuthError(kgOptions.authErrorMessage)
+    throw new Error(kgOptions.authErrorMessage)
+  }
+  if (status < 200 || status >= 300) throw new Error(`酷狗请求失败（HTTP ${status}）`)
+}
 // Authentication errors are handled by the outer generation guard, so a late error cannot log out a new account.
 const kgRecommend = createKugouRecommendationService(kgOptions)
 const kgPlaylists = createKugouUserPlaylistService({
@@ -106,7 +124,7 @@ const refreshQQCredentials = async(force = false) => {
   refreshQQ = { generation: expected, promise }
   try { await promise } finally { if (refreshQQ?.promise == promise) refreshQQ = null }
 }
-const isAuthError = (error: unknown) => ['QQMusicAuthError', 'KugouAuthError'].includes((error as Error)?.name) || (error as { kind?: string })?.kind == 'invalid'
+const isAuthError = (error: unknown) => (error as Error)?.name === 'QQMusicAuthError' || isKugouAuthError(error) || (error as { kind?: string })?.kind == 'invalid'
 export const accountCall = async<T>(provider: Provider, task: () => Promise<T>, allowRefresh = true, privateRequest = true): Promise<T> => {
   const expected = generation(provider)
   try {
@@ -159,10 +177,11 @@ export const createKugouLoginQr = async() => {
   sessions.kugou.assertCurrent(expected)
   const response = await kgApi.loginQrKey()
   sessions.kugou.assertCurrent(expected)
+  assertKugouHttpStatus(response.status)
   const key = response.body?.data?.qrcode
   if (typeof key != 'string' || !key) throw new Error('酷狗二维码获取失败，请刷新')
   kgQr = { key, generation: expected, expires: Date.now() + 5 * 60000 }
-  const url = `https://h5.kugou.com/apps/loginQRCode/html/index.html?qrcode=${encodeURIComponent(key)}`
+  const url = kugouLoginQrUrl(key)
   return { url, image: createLoginQrImage(url) }
 }
 export const checkKugouLoginQr = async(): Promise<'waiting' | 'scanned' | 'expired' | 'success'> => {
@@ -171,18 +190,17 @@ export const checkKugouLoginQr = async(): Promise<'waiting' | 'scanned' | 'expir
   sessions.kugou.assertCurrent(session.generation)
   const response = await kgApi.loginQrCheck({ key: session.key })
   sessions.kugou.assertCurrent(session.generation)
-  const data = response.body?.data
-  if (Number(data?.status) == 1) return 'waiting'
-  if (Number(data?.status) == 2) return 'scanned'
-  if (Number(data?.status) != 4) return 'expired'
-  const id = String(data.userid ?? '')
-  const token = String(data.token ?? '')
+  assertKugouHttpStatus(response.status)
+  const state = kugouQrStateForCode(Number(response.body?.data?.status))
+  if (state != 'success') return state
+  const { userid: id, token } = kugouQrCredentials(response)
   if (!/^[1-9]\d*$/.test(id) || !token) throw new Error('酷狗授权未返回有效账号')
   const cookie = `userid=${id};token=${token}`
   const info = await kgApi.userInfo({ cookie })
   sessions.kugou.assertCurrent(session.generation)
-  const profileData = info.body?.data?.userInfo ?? info.body?.data?.userinfo ?? info.body?.data?.info ?? info.body?.data
-  const resultId = String(profileData?.userId ?? profileData?.userid ?? profileData?.user_id ?? profileData?.uid ?? '')
+  assertKugouHttpStatus(info.status)
+  const profileData = kugouProfileDataOf(info.body?.data)
+  const resultId = kugouProfileUserId(profileData)
   if (Number(info.body?.status) != 1 || !resultId || resultId != id) throw new Error('酷狗账号校验失败，请重新扫码')
   await sessions.kugou.save({ cookie, profile: { id, nickname: String(profileData?.nickname ?? profileData?.username ?? id), avatarUrl: String(profileData?.pic ?? '') }, updatedAt: Date.now() }, session.generation)
   // The save validates the generation before committing; a replacement QR cannot reach here.
@@ -226,6 +244,7 @@ export const getPlatformPlaylistPage = async(provider: Provider, id: string, pag
   if (provider == 'qq_music') return qqDetail.getPlaylistDetail(id, page)
   if (id.startsWith('rank_')) {
     const response = await kgApi.rankAudio({ rankid: id.slice(5), page, pagesize: 100 })
+    assertKugouHttpStatus(response.status)
     const data = response.body?.data
     const rows = data?.songs ?? data?.songlist ?? data?.info ?? data?.list
     if (Number(response.body?.status) != 1 || !Array.isArray(rows)) throw new Error('酷狗榜单读取失败')
@@ -233,7 +252,9 @@ export const getPlatformPlaylistPage = async(provider: Provider, id: string, pag
   }
   const globalId = /^https:\/\//i.test(id) ? new URL(id).searchParams.get('global_collection_id') : null
   if (globalId) {
-    const response = await kgApi.playlistTracks({ id: globalId, page, cookie: kgOptions.getCookie() })
+    const cookie = kgOptions.getCookie()
+    const response = await kgApi.playlistTracks({ id: globalId, page, cookie })
+    assertKugouHttpStatus(response.status, !!cookie)
     const data = response.body?.data
     const rows = data?.songs ?? data?.info ?? data?.list
     if (Number(response.body?.status) != 1 || !Array.isArray(rows)) throw new Error('酷狗歌单详情读取失败')

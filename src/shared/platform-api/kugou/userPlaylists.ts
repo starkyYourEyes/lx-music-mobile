@@ -1,5 +1,7 @@
-import { createKugouApiClient, type KugouApi } from './api'
-import { KugouAuthError } from './recommend'
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { PlatformPlaylistKind, PlatformPlaylistSummary } from '../types'
+import type { KugouApi } from './api'
+import { isKugouAuthError, KugouAuthError } from './recommend'
 
 const PAGE_SIZE = 100
 const MAX_PAGES = 1000
@@ -10,7 +12,7 @@ const bodyOf = (response: any): Record<string, any> => record(response?.body ?? 
 const authCodes = new Set([401, 403, 1001, 2001])
 
 const isAuthFailure = (error: any): boolean => {
-  if (error instanceof KugouAuthError) return true
+  if (isKugouAuthError(error)) return true
   const response = error?.response ?? error
   const body = bodyOf(response)
   const data = record(body.data)
@@ -21,7 +23,6 @@ const isAuthFailure = (error: any): boolean => {
 }
 
 const dataOf = (response: any): Record<string, any> => {
-  if (isAuthFailure(response)) throw new KugouAuthError()
   const body = bodyOf(response)
   if (Number(response?.status) >= 400) throw requestFailure()
   for (const code of [body.error_code, body.errcode, body.err_code, body.code]) {
@@ -42,7 +43,7 @@ const globalId = (...values: unknown[]): string => {
   return ''
 }
 
-const playlistKind = (item: Record<string, any>, accountKey: string): LX.PlatformPlaylistKind => {
+const playlistKind = (item: Record<string, any>, accountKey: string): PlatformPlaylistKind => {
   const creator = text(item.list_create_userid)
   if (creator && creator != '0') return creator == accountKey ? 'created' : 'collected'
   if (item.type != null && Number(item.type) == 0) return 'created'
@@ -53,8 +54,8 @@ const playlistKind = (item: Record<string, any>, accountKey: string): LX.Platfor
 const normalizePlaylist = (
   item: Record<string, any>,
   accountKey: string,
-  kinds: readonly LX.PlatformPlaylistKind[],
-): LX.PlatformPlaylistSummary | null => {
+  kinds: readonly PlatformPlaylistKind[],
+): PlatformPlaylistSummary | null => {
   // Cloud lists also contain collected albums, identified by their authors field.
   if (item.authors && text(item.list_create_userid) != accountKey) return null
   const kind = playlistKind(item, accountKey)
@@ -95,28 +96,31 @@ const totalOf = (data: Record<string, any>): number | undefined => {
 }
 
 export const createKugouUserPlaylistService = ({
-  api = createKugouApiClient(),
+  api,
   getCookie,
   getProfile,
   onAuthFailure,
+  authErrorMessage,
 }: {
-  api?: Pick<KugouApi, 'userPlaylist'>
+  api: Pick<KugouApi, 'userPlaylist'>
   getCookie: () => string
-  getProfile: () => LX.KuGouMusic.Profile | null
+  getProfile: () => { userId: string } | null
   onAuthFailure?: () => Promise<void>
+  authErrorMessage?: string
 }) => {
-  const getUserPlaylists = async(kinds: readonly LX.PlatformPlaylistKind[] = ['created', 'collected']): Promise<LX.PlatformPlaylistSummary[]> => {
+  const getUserPlaylists = async(kinds: readonly PlatformPlaylistKind[] = ['created', 'collected']): Promise<PlatformPlaylistSummary[]> => {
     if (!kinds.length) return []
     const cookie = getCookie()
     const accountKey = text(getProfile()?.userId)
-    if (!cookie || !accountKey) throw new KugouAuthError()
+    if (!cookie || !accountKey) throw new KugouAuthError(authErrorMessage)
     const isCurrentAccount = () => getCookie() == cookie && text(getProfile()?.userId) == accountKey
-    const playlists = new Map<string, LX.PlatformPlaylistSummary>()
+    const playlists = new Map<string, PlatformPlaylistSummary>()
     const seenRows = new Set<string>()
     try {
       for (let page = 1; page <= MAX_PAGES; page++) {
         const response = await api.userPlaylist({ cookie, userid: accountKey, page, pagesize: PAGE_SIZE })
         if (!isCurrentAccount()) throw requestFailure()
+        if (isAuthFailure(response)) throw new KugouAuthError(authErrorMessage)
         const data = dataOf(response)
         const rows: any[] = data.info
         const before = seenRows.size
@@ -149,7 +153,7 @@ export const createKugouUserPlaylistService = ({
       if (!isCurrentAccount()) throw new Error('KuGou account changed while loading playlists')
       if (isAuthFailure(error)) {
         if (onAuthFailure) await onAuthFailure().catch(() => {})
-        throw new KugouAuthError()
+        throw new KugouAuthError(authErrorMessage)
       }
       throw requestFailure()
     }
