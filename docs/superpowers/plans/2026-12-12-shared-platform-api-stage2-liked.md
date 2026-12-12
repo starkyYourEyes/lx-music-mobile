@@ -77,7 +77,7 @@ export interface LikedSyncDeps<S extends LikedSong = LikedSong> {
   isLoggedIn: (p: Provider) => boolean | Promise<boolean>
   service: (p: Provider) => LikedService<S>
   run: <T>(p: Provider, task: () => Promise<T>) => Promise<T>
-  report: (report: LikedReport<S>) => void          // 签名同现有
+  report: (reports: Array<LikedReport<S>>) => void  // 一次传入一批报告，同两端现有的签名
   accountToken?: (p: Provider) => string | number   // 分歧表第 6 条
   onSynced?: (p: Provider) => void
   onApplied?: (p: Provider, action: LikedAction, songs: S[]) => void
@@ -99,6 +99,7 @@ export type LikedSync<S extends LikedSong = LikedSong> = ReturnType<typeof creat
 - 第 7 条：`onSynced`、`onApplied` 都支持，调用时机同各自原来的实现。
 - 第 8 条：`sync.ts` 里不要 `createAccountRun`、`StaleAccountError`、`AccountRunDeps`；保留并导出 `isStaleAccount`。
 - 第 9 条：导出 `indexSongs`。
+- 第 10 条（执行中补入）：`netease.ts` 的 `songIdOf` 用手机端写法（只有网易云的歌才算有网易云 id），`list()` 跳过别的平台的行。
 - 所有 `LX.*` 换成类型参数或 `../types` 里的类型。
 
 - [ ] **Step 1: 先写测试**（`test/liked/*.test.ts`，直接 import 真实模块，依赖用假实现注入）
