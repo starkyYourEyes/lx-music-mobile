@@ -976,25 +976,3 @@ export const trashPrivateFmMusic = async(params: LX.Netease.PrivateFmTrashParams
   assertOk(body, 'Failed to trash private FM song')
   return body
 }
-
-const qualityLevelMap: Partial<Record<LX.Quality, string>> = {
-  '128k': 'standard',
-  '192k': 'higher',
-  '320k': 'exhigh',
-  flac: 'lossless',
-  flac24bit: 'hires',
-}
-
-export const getMusicUrl = async({ musicInfo, quality }: LX.Netease.MusicUrlParams): Promise<string> => {
-  const cookie = await getCookie()
-  const id = getSongId(musicInfo)
-  const level = qualityLevelMap[quality] ?? 'standard'
-  const response = await callNetease(async() => neteaseClient.weapi('/weapi/song/enhance/player/url/v1', {
-    ids: [Number(id)],
-    level,
-    encodeType: 'flac',
-  }, cookie))
-  const body = asObject(response.body)
-  assertOk(body, 'Failed to load WY music URL')
-  return body.data?.[0]?.url ?? ''
-}

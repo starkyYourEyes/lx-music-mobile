@@ -115,7 +115,7 @@ test('Netease cancelling while QR check is pending prevents service-side credent
   await service.createLoginQr()
   const check = service.checkLoginQr('fixture')
   service.cancelLoginQr()
-  gate.resolve({ body: { code: 803, cookie: 'MUSIC_U=fixture' } })
+  gate.resolve({ body: { code: 803 }, headers: { 'set-cookie': 'MUSIC_U=fixture' } })
   await assert.rejects(check, /取消/)
   assert.equal(persisted.value, null)
 })

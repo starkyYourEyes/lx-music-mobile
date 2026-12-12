@@ -33,11 +33,6 @@ declare namespace LX {
       cookie?: string
     }
 
-    interface MusicUrlParams {
-      musicInfo: LX.Music.MusicInfo
-      quality: LX.Quality
-    }
-
     interface PrivateFmTrashParams {
       musicInfo: LX.Music.MusicInfo
       time?: number

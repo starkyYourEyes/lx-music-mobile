@@ -11,9 +11,7 @@ const { callNetease } = loadWithPlatformApi('src/core/netease/client.ts', {
 const createClient = respond => {
   const request = async(url, form, cookie = '') => {
     const { statusCode, body, headers } = await respond(url, { form, headers: { Cookie: cookie } })
-    // errorTexts 中的扫码成功夹具用 body.cookie 简写响应头。显式传 headers（含 {}）可模拟原始响应。
-    const legacyQr = headers == null && url.endsWith('/qrcode/client/login') && body?.code === 803
-    const setCookie = legacyQr ? body.cookie : headers?.['set-cookie'] ?? headers?.['Set-Cookie']
+    const setCookie = headers?.['set-cookie'] ?? headers?.['Set-Cookie']
     return { status: statusCode, body, setCookie: splitSetCookie(setCookie ?? []) }
   }
   const web = (path, form, cookie) => request(`https://music.163.com${path}`, form, cookie)
