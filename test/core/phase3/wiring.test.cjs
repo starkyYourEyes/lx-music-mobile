@@ -11,7 +11,7 @@ test('player startup restores statistics before allowing a saved track to start 
     './theme': async() => {}, './i18n': async() => {}, './userApi': async() => {},
     './player': async() => { assert.deepEqual(order, ['statistics', 'history']); order.push('player') },
     './dataInit': async() => {}, './sync': async() => {}, './common': async() => {},
-    './deeplink': { initDeeplink() {} }, '@/core/apiSource': { setApiSource() {} },
+    './deeplink': { initDeeplink() {} }, '@/core/version': { initAutoUpdateCheck() {} }, '@/core/apiSource': { setApiSource() {} },
     '@/store/common/action': { setFontSize() {} }, '@/store/setting/state': { setting: {} },
     '@/utils/bootLog': { bootLog() {} }, '@/utils/tools': { cheatTip() {} },
     '@/store/listeningTime/action': { initListeningTimeStats: async() => { order.push('statistics') } },
