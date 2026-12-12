@@ -22,12 +22,14 @@ test('update urls point at the fork releases', () => {
   assert.equal(v.getApkUrl('2.1.0', 'arm64-v8a'), 'https://github.com/starkyYourEyes/lx-music-mobile/releases/download/v2.1.0/lx-music-mobile-v2.1.0-arm64-v8a.apk')
 })
 
-test('pickAbi prefers specific abis and falls back to universal', () => {
+test('pickAbi follows the device preference order and falls back to universal', () => {
   const v = loadVersion()
-  assert.equal(v.pickAbi(['x86_64', 'arm64-v8a', 'armeabi-v7a']), 'arm64-v8a')
-  assert.equal(v.pickAbi(['armeabi-v7a', 'armeabi']), 'armeabi-v7a')
-  assert.equal(v.pickAbi(['x86_64', 'x86']), 'x86_64')
+  assert.equal(v.pickAbi(['arm64-v8a', 'armeabi-v7a', 'armeabi']), 'arm64-v8a')
+  // x86_64 emulators also list arm64-v8a for binary translation; the native ABI comes first.
+  assert.equal(v.pickAbi(['x86_64', 'arm64-v8a']), 'x86_64')
+  assert.equal(v.pickAbi(['armeabi', 'armeabi-v7a']), 'armeabi-v7a')
   assert.equal(v.pickAbi(['riscv64']), 'universal')
+  assert.equal(v.pickAbi([]), 'universal')
 })
 
 test('parseVersionInfo rejects html, empty and malformed versions', () => {

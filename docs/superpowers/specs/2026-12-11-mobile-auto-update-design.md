@@ -124,7 +124,7 @@ App 怎么知道有新版本，可选的来源：
 ### 6.3 App 检查更新
 
 - 版本信息地址：`https://github.com/starkyYourEyes/lx-music-mobile/releases/latest/download/version.json`（GitHub 会跳转到实际文件，`fetch` 会自动跟随跳转）。
-- APK 地址：`https://github.com/starkyYourEyes/lx-music-mobile/releases/download/v<版本号>/lx-music-mobile-v<版本号>-<abi>.apk`，`abi` 用现有的选择逻辑（按 arm64-v8a、armeabi-v7a、x86_64、x86 的顺序挑本机支持的第一个，都不支持才用 universal）。`react-native-fs` 的下载会跟随 301/302/307/308 跳转。
+- APK 地址：`https://github.com/starkyYourEyes/lx-music-mobile/releases/download/v<版本号>/lx-music-mobile-v<版本号>-<abi>.apk`，`abi` 取本机 `Build.SUPPORTED_ABIS`（按系统偏好排序）里第一个我们有拆分包的（arm64-v8a、armeabi-v7a、x86_64、x86），都没有才用 universal。（实现时修正：原写法按我们固定的顺序挑，x86_64 模拟器同时列出 arm64-v8a 用于转译，会被错挑成 ARM 包）。`react-native-fs` 的下载会跟随 301/302/307/308 跳转。
 - 仓库所有者和仓库名放进一个常量（如 `src/config/constant.ts`），不再从 `package.json` 的 `author` 取。去掉所有上游镜像地址。
 - 版本比较用现有的 `compareVer`。
 

@@ -12,9 +12,9 @@ export interface RemoteVersionInfo {
   sizes?: Partial<Record<Abi, number>>
 }
 
-// Specific ABIs first: their per-ABI versionCode is higher than the universal
-// APK's, so installing universal over a per-ABI build would be a downgrade.
-const ABI_PRIORITY: Abi[] = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']
+// ABIs that ship a split APK. Prefer them over universal: their per-ABI versionCode
+// is higher, so installing universal over a per-ABI build would be a downgrade.
+const SPLIT_ABIS: Abi[] = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']
 const VERSION_RXP = /^\d+\.\d+\.\d+$/
 const REQUEST_ATTEMPTS = 2
 
@@ -25,7 +25,9 @@ export const getApkFileName = (version: string, abi: Abi) => `lx-music-mobile-v$
 
 export const getApkUrl = (version: string, abi: Abi) => `${RELEASES_BASE}/download/v${version}/${getApkFileName(version, abi)}`
 
-export const pickAbi = (supported: string[]): Abi => ABI_PRIORITY.find(abi => supported.includes(abi)) ?? 'universal'
+// Build.SUPPORTED_ABIS lists the device's ABIs in order of preference, so the first
+// one we ship is the native one (x86_64 emulators also list arm64-v8a for translation).
+export const pickAbi = (supported: string[]): Abi => (supported.find(abi => SPLIT_ABIS.includes(abi as Abi)) as Abi | undefined) ?? 'universal'
 
 type VersionEntry = RemoteVersionInfo['history'][number]
 
