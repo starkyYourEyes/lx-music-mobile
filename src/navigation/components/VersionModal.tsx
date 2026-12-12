@@ -13,6 +13,7 @@ import { useI18n } from '@/lang'
 import { useVersionDownloadProgressUpdated, useVersionInfo, useVersionInfoIgnoreVersionUpdated } from '@/store/version/hook'
 import ModalContent from './ModalContent'
 import { checkUpdate, downloadUpdate, hideModal, setIgnoreVersion } from '@/core/version'
+import { Navigation } from 'react-native-navigation'
 
 const VersionItem = ({ version, desc }: VersionInfo) => {
   return (
@@ -156,7 +157,8 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
   }, [t, versionInfo, ignoreVersion, progress])
 
   const handleCancel = () => {
-    hideModal(componentId)
+    hideModal()
+    void Navigation.dismissOverlay(componentId)
   }
   const handleIgnore = () => {
     setIgnoreVersion(ignoreVersion != versionInfo.newVersion!.version ? versionInfo.newVersion!.version : null)
@@ -169,7 +171,7 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
     } else if (versionInfo.status == 'downloaded') {
       void updateApp()
     } else if (versionInfo.status == 'idle' || versionInfo.status == 'error') {
-      downloadUpdate()
+      void downloadUpdate()
     }
   }
 

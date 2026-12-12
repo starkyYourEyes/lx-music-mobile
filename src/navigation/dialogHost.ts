@@ -1,7 +1,7 @@
 import type { SheetOptions } from '@/components/ui/ActionSheet'
 import type { AlertProps } from './showAlert'
 
-type DialogRequest = { type: 'sheet', options: SheetOptions } | { type: 'alert', options: AlertProps }
+type DialogRequest = { type: 'sheet', options: SheetOptions } | { type: 'alert', options: AlertProps } | { type: 'version' }
 
 export interface HostedDialog {
   key: number

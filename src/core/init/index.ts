@@ -13,6 +13,7 @@ import settingState from '@/store/setting/state'
 import { bootLog } from '@/utils/bootLog'
 import { cheatTip } from '@/utils/tools'
 import { initListeningTimeStats } from '@/store/listeningTime/action'
+import { initAutoUpdateCheck } from '@/core/version'
 import { initRecentPlayList } from '@/store/recentPlay/action'
 
 let isFirstPush = true
@@ -21,6 +22,7 @@ const handlePushedHomeScreen = async() => {
   if (settingState.setting['common.isAgreePact']) {
     if (isFirstPush) {
       isFirstPush = false
+      initAutoUpdateCheck()
       void initDeeplink()
     }
   } else {
