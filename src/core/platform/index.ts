@@ -14,9 +14,9 @@ import { createQQMusicCredentialService } from '@/shared/platform-api/qq/credent
 import { createQQMusicLikedSongService } from '@/shared/platform-api/qq/likedSongs'
 import type { QQLikedDeps } from '@/shared/platform-api/liked/qq'
 import { kugouProfileDataOf, kugouProfileUserId, kugouQrCredentials, kugouQrStateForCode } from '@/shared/platform-api/kugou/account'
-import { createKugouApiClient, kugouLoginQrUrl } from '@/shared/platform-api/kugou/api'
+import { createKugouApiClient, kugouLoginQrUrl, type KugouApi } from '@/shared/platform-api/kugou/api'
 import type { KugouDevice } from '@/shared/platform-api/kugou/device'
-import { createKugouRecommendationService, isKugouAuthError, KugouAuthError, normalizeKugouSong } from '@/shared/platform-api/kugou/recommend'
+import { createKugouRecommendationService, isKugouAuthError, normalizeKugouSong } from '@/shared/platform-api/kugou/recommend'
 import { createKugouUserPlaylistService } from '@/shared/platform-api/kugou/userPlaylists'
 import * as netease from '@/core/netease'
 import { setNeteaseAccountStatus } from '@/store/netease/action'
@@ -86,29 +86,36 @@ const getDevice = async(): Promise<KugouDevice> => {
   const device = await getDeviceProfile()
   return { guid: device.KUGOU_API_GUID, mid: device.KUGOU_API_MID, dev: device.KUGOU_API_DEV }
 }
-const kgApi = createKugouApiClient({ fetchImpl: platformFetch, getDevice })
+const kgClient = createKugouApiClient({ fetchImpl: platformFetch, getDevice })
+const withKugouApi = async<T>(run: (api: KugouApi) => Promise<T>): Promise<T> => {
+  // 共享服务会改写普通请求错误。每次调用单独保留手机端提示，避免并发请求互相覆盖。
+  let requestError: Error | undefined
+  const fail = (message: string): never => {
+    requestError = new Error(message)
+    throw requestError
+  }
+  const api = { ...kgClient }
+  for (const name of Object.keys(kgClient) as Array<keyof KugouApi>) {
+    api[name] = async(params = {}) => {
+      const response = await kgClient[name](params).catch((error: unknown) => {
+        if (error instanceof Error && error.message === 'KuGou HTTPS request failed') return fail('平台网络请求失败，请重试')
+        throw error
+      })
+      const { status } = response
+      if (status < 200 || status >= 300) fail(`酷狗请求失败（HTTP ${status}）`)
+      return response
+    }
+  }
+  try { return await run(api) } catch (error) { throw requestError ?? error }
+}
 const kgOptions = {
-  api: kgApi,
   getCookie: () => sessions.kugou.account()?.cookie ?? '',
   authErrorMessage: '酷狗登录已失效，请重新登录',
-}
-// 登录和详情直接用客户端。只有携带已存凭据的请求才能触发 accountCall 退出当前账号。
-const assertKugouHttpStatus = (status: number, usesSavedAccount = false) => {
-  if (status == 401 || status == 403) {
-    if (usesSavedAccount) throw new KugouAuthError(kgOptions.authErrorMessage)
-    throw new Error(kgOptions.authErrorMessage)
-  }
-  if (status < 200 || status >= 300) throw new Error(`酷狗请求失败（HTTP ${status}）`)
-}
-// Authentication errors are handled by the outer generation guard, so a late error cannot log out a new account.
-const kgRecommend = createKugouRecommendationService(kgOptions)
-const kgPlaylists = createKugouUserPlaylistService({
-  ...kgOptions,
   getProfile: () => {
     const profile = sessions.kugou.account()?.profile
     return profile ? { userId: profile.id, nickname: profile.nickname } : null
   },
-})
+}
 let refreshQQ: { generation: number, promise: Promise<void> } | null = null
 const refreshQQCredentials = async(force = false) => {
   const expected = sessions.qq_music.generation()
@@ -175,9 +182,8 @@ export const createKugouLoginQr = async() => {
   kgQr = null
   await sessions.kugou.initialize()
   sessions.kugou.assertCurrent(expected)
-  const response = await kgApi.loginQrKey()
+  const response = await withKugouApi(async api => api.loginQrKey())
   sessions.kugou.assertCurrent(expected)
-  assertKugouHttpStatus(response.status)
   const key = response.body?.data?.qrcode
   if (typeof key != 'string' || !key) throw new Error('酷狗二维码获取失败，请刷新')
   kgQr = { key, generation: expected, expires: Date.now() + 5 * 60000 }
@@ -188,17 +194,15 @@ export const checkKugouLoginQr = async(): Promise<'waiting' | 'scanned' | 'expir
   const session = kgQr
   if (!session || session.expires <= Date.now()) return 'expired'
   sessions.kugou.assertCurrent(session.generation)
-  const response = await kgApi.loginQrCheck({ key: session.key })
+  const response = await withKugouApi(async api => api.loginQrCheck({ key: session.key }))
   sessions.kugou.assertCurrent(session.generation)
-  assertKugouHttpStatus(response.status)
   const state = kugouQrStateForCode(Number(response.body?.data?.status))
   if (state != 'success') return state
   const { userid: id, token } = kugouQrCredentials(response)
   if (!/^[1-9]\d*$/.test(id) || !token) throw new Error('酷狗授权未返回有效账号')
   const cookie = `userid=${id};token=${token}`
-  const info = await kgApi.userInfo({ cookie })
+  const info = await withKugouApi(async api => api.userInfo({ cookie }))
   sessions.kugou.assertCurrent(session.generation)
-  assertKugouHttpStatus(info.status)
   const profileData = kugouProfileDataOf(info.body?.data)
   const resultId = kugouProfileUserId(profileData)
   if (Number(info.body?.status) != 1 || !resultId || resultId != id) throw new Error('酷狗账号校验失败，请重新扫码')
@@ -236,15 +240,15 @@ export const logoutPlatform = async(provider: Provider) => {
 }
 export const getPlatformPlaylists = async(provider: Provider, kind: LX.PlatformPlaylistKind) => accountCall(provider, async() => {
   if (provider == 'netease') return netease.getUserPlaylists([kind])
-  return provider == 'qq_music' ? qqPlaylists.getUserPlaylists([kind]) : kgPlaylists.getUserPlaylists([kind])
+  if (provider == 'qq_music') return qqPlaylists.getUserPlaylists([kind])
+  return withKugouApi(async api => createKugouUserPlaylistService({ ...kgOptions, api }).getUserPlaylists([kind]))
 })
 export interface PlaylistPage { list: LX.Music.MusicInfo[], total: number, page: number, limit: number }
 export const getPlatformPlaylistPage = async(provider: Provider, id: string, page: number): Promise<PlaylistPage> => accountCall(provider, async() => {
   if (provider == 'netease') return netease.getPlaylistDetail(id, page, 200)
   if (provider == 'qq_music') return qqDetail.getPlaylistDetail(id, page)
   if (id.startsWith('rank_')) {
-    const response = await kgApi.rankAudio({ rankid: id.slice(5), page, pagesize: 100 })
-    assertKugouHttpStatus(response.status)
+    const response = await withKugouApi(async api => api.rankAudio({ rankid: id.slice(5), page, pagesize: 100 }))
     const data = response.body?.data
     const rows = data?.songs ?? data?.songlist ?? data?.info ?? data?.list
     if (Number(response.body?.status) != 1 || !Array.isArray(rows)) throw new Error('酷狗榜单读取失败')
@@ -252,9 +256,7 @@ export const getPlatformPlaylistPage = async(provider: Provider, id: string, pag
   }
   const globalId = /^https:\/\//i.test(id) ? new URL(id).searchParams.get('global_collection_id') : null
   if (globalId) {
-    const cookie = kgOptions.getCookie()
-    const response = await kgApi.playlistTracks({ id: globalId, page, cookie })
-    assertKugouHttpStatus(response.status, !!cookie)
+    const response = await withKugouApi(async api => api.playlistTracks({ id: globalId, page, cookie: kgOptions.getCookie() }))
     const data = response.body?.data
     const rows = data?.songs ?? data?.info ?? data?.list
     if (Number(response.body?.status) != 1 || !Array.isArray(rows)) throw new Error('酷狗歌单详情读取失败')
@@ -277,11 +279,14 @@ export const getPlatformRecommendation = async(provider: Provider, module: strin
     const home = await qqHome.getHomeRecommendation()
     return { songs: home.relatedSongGroups.flat(), playlists: [...home.featuredPlaylists, ...home.privatePlaylists, ...home.guidePlaylists] }
   }
-  if (module == 'public') return { songs: [], playlists: await kgRecommend.getPublicPlaylists() }
-  if (module == 'rank') return { songs: [], playlists: (await kgRecommend.getRanks()).map(rank => ({ id: `rank_${rank.id}`, name: rank.name, img: rank.img })) }
-  if (module == 'daily') return { songs: await kgRecommend.getDailyRecommendSongs(), playlists: [] }
-  if (module == 'style') return { songs: await kgRecommend.getStyleRecommendation(), playlists: [] }
-  return { songs: await kgRecommend.getPrivateFmSongs(), playlists: [] }
+  return withKugouApi(async api => {
+    const kgRecommend = createKugouRecommendationService({ ...kgOptions, api })
+    if (module == 'public') return { songs: [], playlists: await kgRecommend.getPublicPlaylists() }
+    if (module == 'rank') return { songs: [], playlists: (await kgRecommend.getRanks()).map(rank => ({ id: `rank_${rank.id}`, name: rank.name, img: rank.img })) }
+    if (module == 'daily') return { songs: await kgRecommend.getDailyRecommendSongs(), playlists: [] }
+    if (module == 'style') return { songs: await kgRecommend.getStyleRecommendation(), playlists: [] }
+    return { songs: await kgRecommend.getPrivateFmSongs(), playlists: [] }
+  })
 }, true, !(provider == 'kugou' && ['public', 'rank'].includes(module)))
 export const platformFeedback = async(provider: Provider, song: LX.Music.MusicInfo, dislike = false) => accountCall(provider, async() => {
   if (provider == 'netease') { await netease.likeMusic(song); return }

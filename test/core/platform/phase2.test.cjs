@@ -375,7 +375,7 @@ test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据�
     await assert.rejects(platform.checkKugouLoginQr(), /酷狗账号校验失败/)
     assert.equal(storage.values.has('kugou'), false)
   }
-  await assert.rejects(platform.checkKugouLoginQr(), /酷狗登录已失效，请重新登录/)
+  await assert.rejects(platform.checkKugouLoginQr(), { message: '酷狗请求失败（HTTP 403）' })
   assert.equal(storage.values.has('kugou'), false)
   assert.equal(await platform.checkKugouLoginQr(), 'success')
   const saved = JSON.parse(storage.values.get('kugou'))
@@ -383,31 +383,90 @@ test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据�
   assert.deepEqual(saved.profile, { id: '7', nickname: '7', avatarUrl: 'portrait' })
 })
 
-test('酷狗公开推荐的 401 保留账号，用户歌单的 403 令登录失效', async t => {
+const loadLoggedInKugou = async() => {
   const storage = makeStorage()
-  storage.values.set('kugou', JSON.stringify(account('7')))
+  storage.values.set('kugou', JSON.stringify({ ...account('7'), cookie: 'userid=7;token=fixture' }))
   const platform = loadPlatform(storage)
   await platform.initPlatformAccount('kugou')
-  const request = t.mock.method(global, 'fetch', async() => new Response('denied', { status: 403 }))
-  request.mock.mockImplementationOnce(async() => new Response('denied', { status: 401 }))
-  await assert.rejects(platform.getPlatformRecommendation('kugou', 'rank'), { name: 'KugouAuthError', message: '酷狗登录已失效，请重新登录' })
+  return { platform, storage }
+}
+
+test('酷狗私有推荐返回 HTTP 401：报"酷狗请求失败（HTTP 401）"，不退出登录', async t => {
+  const { platform, storage } = await loadLoggedInKugou()
+  t.mock.method(global, 'fetch', async() => Response.json({ error_code: 1001 }, { status: 401 }))
+  await assert.rejects(platform.getPlatformRecommendation('kugou', 'daily'), { name: 'Error', message: '酷狗请求失败（HTTP 401）' })
   assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
-  await assert.rejects(platform.getPlatformPlaylists('kugou', 'created'), /平台登录已失效，请重新登录/)
+  assert.equal(storage.values.has('kugou'), true)
+})
+
+test('酷狗公开推荐与用户歌单并发失败时分别报告 401、403 并保留账号', async t => {
+  const { platform, storage } = await loadLoggedInKugou()
+  const request = t.mock.method(global, 'fetch', async url => new Response('denied', {
+    status: new URL(url).pathname == '/ocean/v6/rank/list' ? 401 : 403,
+  }))
+  await Promise.all([
+    assert.rejects(platform.getPlatformRecommendation('kugou', 'rank'), { message: '酷狗请求失败（HTTP 401）' }),
+    assert.rejects(platform.getPlatformPlaylists('kugou', 'created'), { message: '酷狗请求失败（HTTP 403）' }),
+  ])
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
   assert.equal(request.mock.callCount(), 2)
-  assert.equal(storage.values.has('kugou'), false)
+  assert.equal(storage.values.has('kugou'), true)
 })
 
 const kgPlaylistUrl = 'https://www.kugou.com/songlist/?global_collection_id=42'
-test('酷狗详情请求的 401 只使随请求发送的账号失效', async t => {
-  const storage = makeStorage()
-  storage.values.set('kugou', JSON.stringify(account('7')))
-  const platform = loadPlatform(storage)
-  await platform.initPlatformAccount('kugou')
-  t.mock.method(global, 'fetch', async() => new Response('denied', { status: 401 }))
-  await assert.rejects(platform.getPlatformPlaylistPage('kugou', 'rank_1', 1), /酷狗登录已失效，请重新登录/)
+test('登录状态下打开公共歌单返回 HTTP 403：报"酷狗请求失败（HTTP 403）"，不退出登录', async t => {
+  const { platform, storage } = await loadLoggedInKugou()
+  t.mock.method(global, 'fetch', async() => new Response('denied', { status: 403 }))
+  await assert.rejects(platform.getPlatformPlaylistPage('kugou', kgPlaylistUrl, 1), { name: 'Error', message: '酷狗请求失败（HTTP 403）' })
   assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
-  await assert.rejects(platform.getPlatformPlaylistPage('kugou', kgPlaylistUrl, 1), /平台登录已失效，请重新登录/)
-  assert.equal(storage.values.has('kugou'), false)
+  assert.equal(storage.values.has('kugou'), true)
+})
+
+test('酷狗榜单和歌单详情的 401 都保留账号', async t => {
+  const { platform, storage } = await loadLoggedInKugou()
+  t.mock.method(global, 'fetch', async() => new Response('denied', { status: 401 }))
+  for (const id of ['rank_1', kgPlaylistUrl]) {
+    await assert.rejects(platform.getPlatformPlaylistPage('kugou', id, 1), { message: '酷狗请求失败（HTTP 401）' })
+  }
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
+  assert.equal(storage.values.has('kugou'), true)
+})
+
+test('酷狗请求网络失败：报"平台网络请求失败，请重试"', async t => {
+  const { platform, storage } = await loadLoggedInKugou()
+  t.mock.method(global, 'fetch', async() => { throw new Error('offline') })
+  const expected = { message: '平台网络请求失败，请重试' }
+  await assert.rejects(platform.createKugouLoginQr(), expected)
+  await assert.rejects(platform.getPlatformRecommendation('kugou', 'daily'), expected)
+  await assert.rejects(platform.getPlatformPlaylists('kugou', 'created'), expected)
+  assert.equal(platform.getPlatformStatus('kugou').loggedIn, true)
+  assert.equal(storage.values.has('kugou'), true)
+})
+
+test('酷狗客户端读取设备标识时抛出的错误原样返回', async t => {
+  const storage = makeStorage()
+  const failure = new Error('device unavailable')
+  storage.read = async key => {
+    if (key == 'device') throw failure
+    return null
+  }
+  const request = t.mock.method(global, 'fetch', async() => Response.json({}))
+  await assert.rejects(loadPlatform(storage).createKugouLoginQr(), error => error === failure)
+  assert.equal(request.mock.callCount(), 0)
+})
+
+test('响应正文里的登录失效码仍然触发退出登录', async t => {
+  const request = t.mock.method(global, 'fetch', async() => Response.json({ error_code: 1001 }))
+  for (const loadPrivate of [
+    platform => platform.getPlatformRecommendation('kugou', 'daily'),
+    platform => platform.getPlatformPlaylists('kugou', 'created'),
+  ]) {
+    const { platform, storage } = await loadLoggedInKugou()
+    await assert.rejects(loadPrivate(platform), { message: '平台登录已失效，请重新登录' })
+    assert.equal(platform.getPlatformStatus('kugou').loggedIn, false)
+    assert.equal(storage.values.has('kugou'), false)
+  }
+  assert.equal(request.mock.callCount(), 2)
 })
 
 test('酷狗歌单分页去重时保留不同的屏蔽歌曲', async t => {
