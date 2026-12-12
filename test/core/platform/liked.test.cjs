@@ -2,7 +2,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
 const zhCn = require('../../../src/lang/zh-cn.json')
-const { likedProvider, likedKeys, sameLikedSong } = load('src/core/platform/liked/keys.ts')
 const { formatLikedReports, createLikedReporter } = load('src/core/platform/liked/report.ts')
 
 const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
@@ -18,55 +17,6 @@ const deferred = () => {
   return { promise, resolve: complete }
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-
-test('likedKeys reads the numeric NetEase id from meta.songId or the wy_ prefixed id', () => {
-  assert.deepEqual(likedKeys(song('wy', 'wy_123', { songId: '123' })), ['id:123'])
-  assert.deepEqual(likedKeys(song('wy', 'wy_123', {})), ['id:123'])
-  assert.deepEqual(likedKeys(song('wy', 'other', { songId: 456 })), ['id:456'])
-  assert.equal(likedProvider(song('wy', 'wy_123')), 'netease')
-})
-
-test('likedKeys uses the QQ songmid and adds the numeric id only when it is a positive integer', () => {
-  assert.deepEqual(likedKeys(song('tx', 'tx_mid1', { songId: 'mid1' })), ['mid:mid1'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_mid1', { songId: 'mid1', id: 764256 })), ['mid:mid1', 'id:764256'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_mid1', { songId: 'mid1', id: 0 })), ['mid:mid1'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_mid1', { songId: 'mid1', id: -3 })), ['mid:mid1'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_mid1', { songId: 'mid1', id: 1.5 })), ['mid:mid1'])
-  assert.equal(likedProvider(song('tx', 'tx_mid1', { songId: 'mid1' })), 'qq_music')
-})
-
-test('likedKeys also gives legacy QQ songs whose songId is the numeric id an id key', () => {
-  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '300' })), ['mid:300', 'id:300'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '300', id: 300 })), ['mid:300', 'id:300'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_300', { songId: '0' })), ['mid:0'])
-  assert.deepEqual(likedKeys(song('tx', 'tx_m3', { songId: '003a' })), ['mid:003a'])
-  const platformRow = song('tx', 'tx_mid1', { songId: 'mid1', id: 300 })
-  assert.equal(sameLikedSong(song('tx', 'tx_300', { songId: '300' }), platformRow), true)
-})
-
-test('KuGou and every other source have no liked provider or keys this round', () => {
-  for (const source of ['kg', 'kw', 'mg', 'local', 'webdav']) {
-    const item = song(source, `${source}_1`, { songId: '1', hash: 'ABC' })
-    assert.equal(likedProvider(item), null, source)
-    assert.deepEqual(likedKeys(item), [], source)
-  }
-})
-
-test('sameLikedSong matches QQ songs by mid even when only one side has the numeric id', () => {
-  const midOnly = song('tx', 'tx_mid1', { songId: 'mid1' })
-  const withId = song('tx', 'tx_mid1', { songId: 'mid1', id: 764256 })
-  assert.equal(sameLikedSong(midOnly, withId), true)
-  assert.equal(sameLikedSong(midOnly, song('tx', 'tx_mid2', { songId: 'mid2', id: 764256 })), false)
-})
-
-test('sameLikedSong never matches songs from different platforms even with the same literal id', () => {
-  const wy = song('wy', 'wy_123', { songId: '123' })
-  const tx = song('tx', 'tx_x', { songId: 'x', id: 123 })
-  assert.deepEqual(likedKeys(wy), ['id:123'])
-  assert.ok(likedKeys(tx).includes('id:123'))
-  assert.equal(sameLikedSong(wy, tx), false)
-  assert.equal(sameLikedSong(song('kg', 'kg_1'), song('kg', 'kg_1')), false)
-})
 
 test('formatLikedReports lists five names and then the remaining count', () => {
   const { title, message } = formatLikedReports([{ provider: 'netease', action: 'add', failed: failures(7, '网络错误') }], t)

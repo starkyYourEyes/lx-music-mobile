@@ -1,6 +1,6 @@
-import type { Provider } from '@/core/platform'
-import type { LikedFailure, LikedReport } from './types'
+import type { LikedReport, Provider } from '@/shared/platform-api/liked/types'
 
+type Report = LikedReport<LX.Music.MusicInfo>
 type Translate = (key: string, vars?: Record<string, string | number>) => string
 
 const MAX_NAMES = 5
@@ -8,13 +8,13 @@ const MAX_NAMES = 5
 const platformNames: Record<Provider, string> = { netease: 'ui_netease', qq_music: 'ui_qq_music', kugou: 'ui_kugou' }
 const actionKeys = { add: 'liked_sync_add_failed', remove: 'liked_sync_remove_failed' } as const
 
-const formatNames = (failed: LikedFailure[], t: Translate) => {
+const formatNames = (failed: Report['failed'], t: Translate) => {
   const names = failed.slice(0, MAX_NAMES).map(item => t('liked_sync_name', { name: item.song.name })).join(t('liked_sync_separator'))
   return failed.length > MAX_NAMES ? names + t('liked_sync_more', { count: failed.length - MAX_NAMES }) : names
 }
 
-export const formatLikedReports = (reports: LikedReport[], t: Translate): { title: string, message: string } => {
-  const groups = new Map<string, LikedReport>()
+export const formatLikedReports = (reports: Report[], t: Translate): { title: string, message: string } => {
+  const groups = new Map<string, Report>()
   for (const report of reports) {
     const id = `${report.provider}:${report.action}`
     const group = groups.get(id)
@@ -32,7 +32,7 @@ export const formatLikedReports = (reports: LikedReport[], t: Translate): { titl
 // 短时间内的报告合并成一个框；框还开着时来的报告等它关掉后再合并弹出，不叠加。
 // 框一直不回调（例如弹框宿主已卸载）时，最多等 showTimeoutMs 就当它已关掉，免得之后的报告全被扣住
 export const createLikedReporter = (show: (title: string, message: string) => Promise<void>, t: Translate, windowMs = 800, showTimeoutMs = 60_000) => {
-  const pending: LikedReport[] = []
+  const pending: Report[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
   let showing = false
 
@@ -56,7 +56,7 @@ export const createLikedReporter = (show: (title: string, message: string) => Pr
     void Promise.resolve().then(async() => { await show(title, message) }).catch(() => {}).finally(close)
   }
 
-  return (report: LikedReport) => {
+  return (report: Report) => {
     if (!report.failed.length) return
     pending.push(report)
     schedule()

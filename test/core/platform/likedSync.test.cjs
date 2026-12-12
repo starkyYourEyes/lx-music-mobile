@@ -2,268 +2,75 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
 
-const keys = load('src/core/platform/liked/keys.ts')
-const { createLikedSync } = load('src/core/platform/liked/sync.ts', { './keys': keys })
+const keys = load('src/shared/platform-api/liked/keys.ts')
+const deps = { './keys': keys, './errorMessage': load('src/shared/platform-api/liked/errorMessage.ts') }
+const netease = load('src/shared/platform-api/liked/netease.ts', deps)
+const qq = load('src/shared/platform-api/liked/qq.ts', { './keys': keys })
+const sync = load('src/shared/platform-api/liked/sync.ts', deps)
 const { createLikedReporter } = load('src/core/platform/liked/report.ts')
 const zhCn = require('../../../src/lang/zh-cn.json')
 
 const song = (source, id, meta = {}) => ({ id: `${source}_${id}`, name: `${source}-${id}`, singer: 's', source, interval: null, meta: { songId: String(id), albumName: '', ...meta } })
-const deferred = () => {
-  let complete
-  const promise = new Promise(resolve => { complete = resolve })
-  return { promise, resolve: complete }
-}
-const tick = () => new Promise(resolve => setImmediate(resolve))
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-const ok = (songs, extra = {}) => ({ done: songs, skipped: [], failed: [], ...extra })
 
-const createHarness = (overrides = {}) => {
-  const calls = []
-  const reports = []
-  const reportCalls = []
-  const synced = []
-  const applied = []
-  const serviceFor = provider => ({
-    locate: async() => { throw new Error('unexpected locate') },
-    list: async() => [],
-    add: async songs => { calls.push([provider, 'add', songs.map(item => item.id)]); return ok(songs) },
-    remove: async songs => { calls.push([provider, 'remove', songs.map(item => item.id)]); return ok(songs) },
-  })
-  const services = new Map()
-  const deps = {
-    isLoggedIn: () => true,
-    generation: () => 0,
-    service: provider => {
-      if (!services.has(provider)) services.set(provider, serviceFor(provider))
-      calls.push([provider, 'service'])
-      return services.get(provider)
-    },
-    run: async(provider, task) => task(),
-    // report 每次收到一次操作的全部失败报告；reports 摊平方便断言
-    report: batch => {
-      reportCalls.push(batch)
-      reports.push(...batch)
-    },
-    onSynced: provider => { synced.push(provider) },
-    onApplied: (provider, action, songs) => { applied.push([provider, action, songs.map(item => item.id)]) },
-    ...overrides,
-  }
-  return { sync: createLikedSync(deps), calls, reports, reportCalls, synced, applied, services }
-}
-
-const operations = calls => calls.filter(call => call[1] != 'service')
-
-test('added groups songs by platform and ignores KuGou and Kuwo songs', async() => {
-  const { sync, calls, reports } = createHarness()
-  await sync.added([song('wy', 1), song('tx', 'a'), song('kg', 'h'), song('wy', 2), song('kw', 9)])
-  assert.deepEqual(operations(calls).sort(), [
-    ['netease', 'add', ['wy_1', 'wy_2']],
-    ['qq_music', 'add', ['tx_a']],
-  ])
-  assert.ok(!calls.some(call => call[0] == 'kugou'))
-  assert.deepEqual(reports, [])
-})
-
-test('added with no platform songs does nothing', async() => {
-  const { sync, calls } = createHarness()
-  await sync.added([song('kg', 'h'), song('local', 'x')])
-  await sync.removed([song('kw', 1)], [])
-  assert.deepEqual(calls, [])
-})
-
-test('platforms that are not logged in are skipped without calling the service or reporting', async() => {
-  const checked = []
-  const { sync, calls, reports } = createHarness({
-    isLoggedIn: async provider => { checked.push(provider); return provider == 'qq_music' },
-  })
-  await sync.added([song('wy', 1), song('tx', 'a')])
-  await sync.removed([song('wy', 2)], [])
-  assert.deepEqual(checked.sort(), ['netease', 'netease', 'qq_music'])
-  assert.ok(!calls.some(call => call[0] == 'netease'))
-  assert.deepEqual(operations(calls), [['qq_music', 'add', ['tx_a']]])
-  assert.deepEqual(reports, [])
-})
-
-test('a failing login check skips silently', async() => {
-  const { sync, calls, reports } = createHarness({ isLoggedIn: () => { throw new Error('storage unavailable') } })
-  await sync.added([song('wy', 1)])
-  assert.deepEqual(calls, [])
-  assert.deepEqual(reports, [])
-})
-
-test('removed keeps songs that still have a copy with the same platform key in the remaining list', async() => {
-  const { sync, calls } = createHarness()
-  const keptWy = { ...song('wy', 1), id: 'duplicate-copy' }
-  const keptTx = { ...song('tx', 'b', { songId: 'other-mid', id: 77 }), id: 'tx_dup' }
-  await sync.removed(
-    [song('wy', 1), song('wy', 2), song('tx', 'a'), song('tx', 'c', { id: 77 })],
-    [keptWy, keptTx, song('kg', 'h')],
-  )
-  assert.deepEqual(operations(calls).sort(), [
-    ['netease', 'remove', ['wy_2']],
-    ['qq_music', 'remove', ['tx_a']],
-  ])
-})
-
-test('removed does not call a platform when every song still has a copy', async() => {
-  const { sync, calls } = createHarness()
-  await sync.removed([song('wy', 1)], [{ ...song('wy', 1), id: 'copy' }])
-  assert.deepEqual(calls, [])
-})
-
-test('serializes add then remove for the same provider', async() => {
-  const gate = deferred()
-  const order = []
-  const harness = createHarness()
-  const { sync } = harness
-  const service = harness.services
-  const make = provider => ({
-    add: async songs => {
-      order.push(`${provider}:add:start`)
-      if (provider == 'netease') await gate.promise
-      order.push(`${provider}:add:end`)
-      return ok(songs)
-    },
-    remove: async songs => {
-      order.push(`${provider}:remove:start`)
-      return ok(songs)
-    },
-  })
-  service.set('netease', make('netease'))
-  service.set('qq_music', make('qq_music'))
-
-  const add = sync.added([song('wy', 1)])
-  await tick()
-  const remove = sync.removed([song('wy', 1)], [])
-  const other = sync.added([song('tx', 'a')])
-  await other
-  await tick()
-  assert.deepEqual(order, ['netease:add:start', 'qq_music:add:start', 'qq_music:add:end'])
-
-  gate.resolve()
-  await Promise.all([add, remove])
-  assert.deepEqual(order, ['netease:add:start', 'qq_music:add:start', 'qq_music:add:end', 'netease:add:end', 'netease:remove:start'])
-})
-
-test('a failed operation does not block the next one for the same provider', async() => {
-  const harness = createHarness()
-  harness.services.set('netease', {
-    add: async() => { throw new Error('network down') },
-    remove: async songs => ok(songs),
-  })
-  await harness.sync.added([song('wy', 1)])
-  await harness.sync.removed([song('wy', 2)], [])
-  assert.equal(harness.reports.length, 1)
-  assert.equal(harness.reports[0].action, 'add')
-  assert.deepEqual(harness.synced, ['netease'])
-})
-
-test('jobs queued before an account switch are dropped silently instead of running on the new account', async() => {
-  const gate = deferred()
-  const accounts = { netease: 1, qq_music: 1 }
-  const harness = createHarness({ generation: provider => accounts[provider] })
-  const order = []
-  harness.services.set('netease', {
-    add: async songs => { order.push(['add', songs.map(item => item.id)]); await gate.promise; return ok(songs) },
-    remove: async songs => { order.push(['remove', songs.map(item => item.id)]); return ok(songs) },
-  })
-  harness.services.set('qq_music', {
-    add: async songs => { order.push(['tx-add', songs.map(item => item.id)]); return ok(songs) },
-  })
-  const first = harness.sync.added([song('wy', 1)])
-  await tick()
-  // 账号 A 的删除排在加入后面；这时用户退出 A 登录 B
-  const queued = harness.sync.removed([song('wy', 2)], [])
-  await tick()
-  accounts.netease = 2
-  gate.resolve()
-  await Promise.all([first, queued])
-  assert.deepEqual(order, [['add', ['wy_1']]])
-  assert.deepEqual(harness.reports, [])
-
-  // 切换之后新排的任务照常在新账号上执行；别的平台不受影响
-  await harness.sync.removed([song('wy', 3)], [])
-  await harness.sync.added([song('tx', 'a')])
-  assert.deepEqual(order, [['add', ['wy_1']], ['remove', ['wy_3']], ['tx-add', ['tx_a']]])
-})
-
-test('a job whose account changes while it waits for the login check is dropped silently', async() => {
-  const accounts = { netease: 1 }
-  const harness = createHarness({
-    generation: provider => accounts[provider],
-    isLoggedIn: async() => { accounts.netease = 2; return true },
-  })
-  await harness.sync.added([song('wy', 1)])
-  assert.deepEqual(operations(harness.calls), [])
-  assert.deepEqual(harness.reports, [])
-})
-
-test('auth expiry reports but stale account is silent', async() => {
-  let failure = new Error('平台登录已失效，请重新登录')
-  const { sync, reports, synced } = createHarness({ run: async() => { throw failure } })
-  const songs = [song('wy', 1), song('wy', 2)]
-  await sync.added(songs)
-  assert.equal(reports.length, 1)
-  assert.equal(reports[0].provider, 'netease')
-  assert.equal(reports[0].action, 'add')
-  assert.deepEqual(reports[0].failed.map(item => item.song.id), ['wy_1', 'wy_2'])
-  assert.deepEqual(reports[0].failed.map(item => item.error), ['平台登录已失效，请重新登录', '平台登录已失效，请重新登录'])
-
-  failure = Object.assign(new Error('账号或登录请求已改变'), { name: 'StaleAccountError' })
-  await sync.removed([song('tx', 'a')], [])
-  assert.equal(reports.length, 1)
-  assert.deepEqual(synced, [])
-})
-
-test('skipped songs do not report', async() => {
-  const harness = createHarness()
-  const a = song('wy', 1)
-  const b = song('tx', 'b')
-  harness.services.set('netease', { add: async songs => ({ done: [], skipped: songs, failed: [] }) })
-  harness.services.set('qq_music', { add: async songs => ({ done: [], skipped: [], failed: songs.map(item => ({ song: item, error: 'boom' })) }) })
-  await harness.sync.added([a, b])
-  assert.deepEqual(harness.reports, [{ provider: 'qq_music', action: 'add', failed: [{ song: b, error: 'boom' }] }])
-  assert.deepEqual(harness.synced, [])
-
-  harness.services.set('netease', { add: async songs => ({ done: songs.slice(0, 1), skipped: songs.slice(1), failed: [] }) })
-  await harness.sync.added([a, song('wy', 2)])
-  assert.equal(harness.reports.length, 1)
-  assert.deepEqual(harness.synced, ['netease'])
-})
-
-test('one local operation reports every failed provider in a single call after all of them finish', async() => {
-  const harness = createHarness()
-  const gate = deferred()
-  const [a, b] = [song('wy', 1), song('tx', 'b')]
-  let wyFailed = false
-  harness.services.set('netease', { add: async songs => { wyFailed = true; return { done: [], skipped: [], failed: songs.map(item => ({ song: item, error: 'wy down' })) } } })
-  harness.services.set('qq_music', { add: async() => { await gate.promise; throw new Error('tx down') } })
-  const pending = harness.sync.added([a, b])
-  await tick()
-  assert.ok(wyFailed)
-  assert.deepEqual(harness.reportCalls, [])
-  gate.resolve()
-  await pending
-  assert.equal(harness.reportCalls.length, 1)
-  assert.deepEqual(harness.reportCalls[0].map(item => [item.provider, item.action, item.failed.map(f => [f.song.id, f.error])]).sort(), [
-    ['netease', 'add', [['wy_1', 'wy down']]],
-    ['qq_music', 'add', [['tx_b', 'tx down']]],
-  ])
-})
-
-test('a platform that finishes long after another still ends up in the same dialog', async() => {
+const loadLiked = ({ generation = () => 0, likeMusic, getLikedSongs }) => {
   const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
   const t = (key, vars) => fill(zhCn[key], vars)
   const shown = []
-  const reporter = createLikedReporter(async(title, message) => { shown.push({ title, message }) }, t, 10)
-  const harness = createHarness({ report: reports => { for (const item of reports) reporter(item) } })
-  harness.services.set('netease', { add: async() => { throw new Error('wy down') } })
-  harness.services.set('qq_music', { add: async() => { await wait(60); throw new Error('tx down') } })
-  await harness.sync.added([song('wy', 1), song('tx', 'b')])
+  const cache = []
+  const { likedSync } = load('src/core/platform/liked/index.ts', {
+    '@/config/constant': {},
+    '@/core/list': {},
+    '@/core/platform': {
+      generation,
+      accountCall: async(_, task) => task(),
+      getPlatformStatus: () => ({ loggedIn: true }),
+      initPlatformAccount: async() => {},
+      qqLikedDeps: { getLikedSongs },
+    },
+    '@/core/netease': {
+      getSavedAccountStatus: async() => ({ isLoggedIn: true }),
+      getUserPlaylists: async() => [{ id: '20', liked: true }],
+      getPlaylistTrackIds: async() => [],
+      likeMusic,
+    },
+    '@/core/platform/catalog': { patchLikedSongs: async(provider, update) => { cache.push([provider, update([])]) } },
+    '@/shared/platform-api/liked/keys': keys,
+    '@/shared/platform-api/liked/netease': netease,
+    '@/shared/platform-api/liked/qq': qq,
+    '@/shared/platform-api/liked/sync': sync,
+    '@/utils/tools': { tipDialog: async options => { shown.push(options) } },
+    './report': { createLikedReporter: show => createLikedReporter(show, t, 10) },
+  })
+  return { likedSync, shown, cache }
+}
+
+test('a platform that finishes long after another still ends up in the same dialog', async() => {
+  const { likedSync, shown } = loadLiked({
+    likeMusic: async() => { throw new Error('wy down') },
+    getLikedSongs: async() => { await wait(60); throw new Error('tx down') },
+  })
+  await likedSync.added([song('wy', 1), song('tx', 'b')])
   await wait(40)
   assert.equal(shown.length, 1)
   assert.match(shown[0].message, /wy down/)
   assert.match(shown[0].message, /tx down/)
+})
+
+test('the mobile account generation guards both platform writes and liked cache updates', async() => {
+  let generation = 1
+  const writes = []
+  const { likedSync, cache } = loadLiked({
+    generation: () => generation,
+    likeMusic: async item => { writes.push(item) },
+  })
+  const pending = likedSync.added([song('wy', 1)])
+  generation++
+  await pending
+  const current = song('wy', 2)
+  await likedSync.added([current])
+  assert.deepEqual(writes, [current])
+  assert.deepEqual(cache, [['netease', [current]]])
 })
 
 // ---- src/event/listEvent.ts ----
@@ -372,15 +179,4 @@ test('listEvent ignores remote operations, clear, overwrite and removals that sk
   await hub.list_data_overwrite({ defaultList: [], loveList: [], userList: [] })
   assert.deepEqual(calls, [])
   assert.deepEqual(lists.get(LIST_IDS.LOVE), [])
-})
-
-test('onApplied reports songs the platform now matches (done and skipped) but not failed ones', async() => {
-  const harness = createHarness()
-  harness.services.set('netease', {
-    add: async songs => ({ done: songs.slice(0, 1), skipped: songs.slice(1, 2), failed: songs.slice(2).map(item => ({ song: item, error: 'x' })) }),
-    remove: async songs => ({ done: [], skipped: [], failed: songs.map(item => ({ song: item, error: 'x' })) }),
-  })
-  await harness.sync.added([song('wy', 1), song('wy', 2), song('wy', 3)])
-  await harness.sync.removed([song('wy', 4)], [])
-  assert.deepEqual(harness.applied, [['netease', 'add', ['wy_1', 'wy_2']]])
 })

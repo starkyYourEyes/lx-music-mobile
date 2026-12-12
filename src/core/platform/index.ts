@@ -12,7 +12,7 @@ import { createQQMusicUserPlaylistService } from '@/shared/platform-api/qq/userP
 import { createQQMusicFeedbackService } from '@/shared/platform-api/qq/feedback'
 import { createQQMusicCredentialService } from '@/shared/platform-api/qq/credential'
 import { createQQMusicLikedSongService } from '@/shared/platform-api/qq/likedSongs'
-import type { QQLikedDeps } from './liked/qq'
+import type { QQLikedDeps } from '@/shared/platform-api/liked/qq'
 import { createKugouApiClient } from './kugou/api'
 import { createKugouRecommendationService, normalizeKugouSong } from './kugou/recommend'
 import { createKugouUserPlaylistService } from './kugou/userPlaylists'
@@ -73,7 +73,7 @@ const qqPlaylists = createQQMusicUserPlaylistService({
 })
 const qqLikedSongs = createQQMusicLikedSongService(qqOptions)
 // QQ"我喜欢"同步用的依赖，沿用上面的账号 cookie 和资料
-export const qqLikedDeps: QQLikedDeps = {
+export const qqLikedDeps: QQLikedDeps<LX.Music.MusicInfo> = {
   getUserPlaylists: async() => qqPlaylists.getUserPlaylists(['created']),
   getLikedSongs: qqLikedSongs.getLikedSongs,
   resolveSongIds: qqLikedSongs.resolveSongIds,

@@ -4,28 +4,28 @@ import { accountCall, generation, getPlatformStatus, initPlatformAccount, qqLike
 import { cachedLikedSongs, patchLikedSongs, refreshLikedSongs } from '@/core/platform/catalog'
 import { getPlaylistDetail, getPlaylistTrackIds, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
 import type { Message } from '@/lang'
+import { sameLikedSong } from '@/shared/platform-api/liked/keys'
+import { createNeteaseLiked } from '@/shared/platform-api/liked/netease'
+import { createQQLiked } from '@/shared/platform-api/liked/qq'
+import { createLikedSync } from '@/shared/platform-api/liked/sync'
+import type { LikedAction, LikedResult, LikedService } from '@/shared/platform-api/liked/types'
 import { tipDialog } from '@/utils/tools'
-import { createNeteaseLiked } from './netease'
-import { createQQLiked } from './qq'
-import { sameLikedSong } from './keys'
 import { createLikedReporter } from './report'
-import { createLikedSync } from './sync'
-import type { LikedAction, LikedResult, LikedService } from './types'
 
-const services: Partial<Record<Provider, LikedService>> = {
-  netease: createNeteaseLiked({
+const services: Partial<Record<Provider, LikedService<LX.Music.MusicInfo>>> = {
+  netease: createNeteaseLiked<LX.Music.MusicInfo>({
     // liked 标记只在自建歌单上
     getUserPlaylists: async() => getUserPlaylists(['created']),
     getPlaylistDetail: async(id, page, limit) => getPlaylistDetail(id, page, limit),
-    getTrackIds: async id => getPlaylistTrackIds(id),
+    getPlaylistTrackIds: async id => getPlaylistTrackIds(id),
     like: async song => { await likeMusic(song) },
     removeFromPlaylist: async(pid, ids) => removeFromPlaylist(pid, ids),
   }),
-  qq_music: createQQLiked(qqLikedDeps),
+  qq_music: createQQLiked<LX.Music.MusicInfo>(qqLikedDeps),
 }
 
 // 酷狗这一轮暂缓；likedProvider 不会返回 kugou，走不到这里
-export const likedService = (provider: Provider): LikedService => {
+export const likedService = (provider: Provider): LikedService<LX.Music.MusicInfo> => {
   const service = services[provider]
   if (!service) throw new Error(`Liked songs sync is not supported for ${provider}`)
   return service
@@ -59,9 +59,9 @@ const patchLikedCache = async(provider: Provider, action: LikedAction, songs: LX
   }
 }
 
-export const likedSync = createLikedSync({
+export const likedSync = createLikedSync<LX.Music.MusicInfo>({
   isLoggedIn,
-  generation,
+  accountToken: generation,
   service: likedService,
   run: async(provider, task) => accountCall(provider, task),
   // 同一批报告同步交给 reporter，落在同一个合并窗口里，只弹一个框
@@ -82,8 +82,8 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 
 // 平台页删除：先删平台，平台上已删掉（done）或本来就没有（skipped）的歌，再删本地"我喜欢"里平台键相同的条目。
 // 本地这一步跳过平台同步，不会再调用一次平台；失败的歌两边都不删，交给同一个 reporter 合并弹框
-export const removeFromPlatformLiked = async(provider: Provider, songs: LX.Music.MusicInfo[]): Promise<LikedResult> => {
-  let result: LikedResult
+export const removeFromPlatformLiked = async(provider: Provider, songs: LX.Music.MusicInfo[]): Promise<LikedResult<LX.Music.MusicInfo>> => {
+  let result: LikedResult<LX.Music.MusicInfo>
   try {
     result = await accountCall(provider, async() => likedService(provider).remove(songs))
   } catch (error) {

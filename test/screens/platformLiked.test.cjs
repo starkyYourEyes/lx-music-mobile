@@ -55,11 +55,11 @@ const loadLiked = ({ remove, love = [], stale = false, platform = [] } = {}) => 
       patchLikedSongs: async(_, update) => { if (cache.liked) cache.liked = update(cache.liked) },
     },
     '@/utils/tools': { tipDialog: async options => { calls.dialogs.push(options) } },
-    './netease': { createNeteaseLiked: () => service },
-    './qq': { createQQLiked: () => service },
-    './keys': load('src/core/platform/liked/keys.ts'),
+    '@/shared/platform-api/liked/netease': { createNeteaseLiked: () => service },
+    '@/shared/platform-api/liked/qq': { createQQLiked: () => service },
+    '@/shared/platform-api/liked/keys': load('src/shared/platform-api/liked/keys.ts'),
+    '@/shared/platform-api/liked/sync': { createLikedSync: () => ({}) },
     './report': { createLikedReporter: () => report => { calls.reports.push(report) } },
-    './sync': { createLikedSync: () => ({}) },
   })
   return { liked, calls, local, cache }
 }
