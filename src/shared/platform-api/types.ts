@@ -48,6 +48,8 @@ interface MusicInfoOnlineCommon extends MusicInfoBase<'kw' | 'wy'> {
   meta: MusicInfoMetaOnline
 }
 
+export type MusicInfoWy = MusicInfoOnlineCommon & { source: 'wy' }
+
 interface MusicInfoMetaKg extends MusicInfoMetaOnline {
   qualitys: MusicQualityTypeKg[]
   _qualitys: MusicQualityTypeKgMap
@@ -80,7 +82,7 @@ interface MusicInfoMg extends MusicInfoBase<'mg'> {
   meta: MusicInfoMetaMg
 }
 
-type MusicInfoOnline = MusicInfoOnlineCommon | MusicInfoKg | MusicInfoTx | MusicInfoMg
+export type MusicInfoOnline = MusicInfoOnlineCommon | MusicInfoKg | MusicInfoTx | MusicInfoMg
 
 export type PlatformPlaylistProvider = 'netease' | 'qq_music' | 'kugou'
 export type PlatformPlaylistKind = 'created' | 'collected'
@@ -95,61 +97,4 @@ export interface PlatformPlaylistSummary {
   liked?: boolean
 }
 
-export interface QQProfile {
-  uin: string
-  nickname: string
-}
-
-type QQGuessLikeApiVersion = 'new' | 'legacy'
-export type QQRadioMode = 'guessLike' | 'brush'
-
-export interface QQGuessLikeRequest {
-  continuation?: boolean
-  apiVersion?: QQGuessLikeApiVersion
-  radioMode?: QQRadioMode
-}
-
-export interface QQBrushMode {
-  id: '99'
-  title: string
-  description: string
-}
-
-export interface QQRecommendPlaylist {
-  id: string
-  source: 'tx'
-  name: string
-  img: string
-  description: string
-  author: string
-  playCount: string
-}
-
-export interface QQHomeRecommendation {
-  title: string
-  brushMode: QQBrushMode | null
-  featuredPlaylists: QQRecommendPlaylist[]
-  privatePlaylists: QQRecommendPlaylist[]
-  relatedSongTitle: string
-  relatedSongGroups: MusicInfoTx[][]
-  guidePlaylists: QQRecommendPlaylist[]
-}
-
-export interface QQPlaylistDetailInfo {
-  list: MusicInfoTx[]
-  source: 'tx'
-  desc: string | null
-  total: number
-  page: number
-  limit: number
-  key: string | null
-  id: string
-  info: {
-    name?: string
-    img?: string
-    desc?: string | null
-    author?: string
-    play_count?: string
-  }
-  noItemLabel: string
-}
+export * from './qq/types'

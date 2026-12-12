@@ -267,7 +267,12 @@ test('late QQ continuous recommendations cannot append after leaving that accoun
 
 const kgRuntime = { getPlatformRuntime: () => ({ ...hashes, randomInt }) }
 const kgDevice = load('src/shared/platform-api/kugou/device.ts', { '../runtime': kgRuntime })
-const kgSign = load('src/shared/platform-api/kugou/sign.ts', { '../runtime': kgRuntime })
+const platformEncoding = load('src/shared/platform-api/crypto/encoding.ts')
+const kgSign = load('src/shared/platform-api/kugou/sign.ts', {
+  '../runtime': kgRuntime,
+  '../crypto/encoding': platformEncoding,
+  '../crypto/rsa': load('src/shared/platform-api/crypto/rsa.ts', { './encoding': platformEncoding }),
+})
 const kgApi = load('src/shared/platform-api/kugou/api.ts', { './sign': kgSign })
 const kgAccount = load('src/shared/platform-api/kugou/account.ts')
 const kgRecommend = load('src/shared/platform-api/kugou/recommend.ts', { '../utils': load('src/shared/platform-api/utils.ts') })
