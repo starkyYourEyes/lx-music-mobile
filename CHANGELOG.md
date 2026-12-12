@@ -6,6 +6,15 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 3.1.1 - 2026-12-11
+
+### 修复
+
+- 没在播放时按耳机或蓝牙按键，约 30 秒后应用闪退
+- 播放页一直显示「音质未知」：现在按实际播放的音频显示音质（FLAC、FLAC24BIT、320K、192K、128K 等）
+- QQ 音乐「我喜欢」的封面是一块黑色：现在显示最近加入的那首歌的封面
+- 首页推荐歌单、推荐歌曲、榜单等各栏之间的间距过大：网易云、QQ 音乐、酷狗统一为同样的间距
+
 ## 3.1.0 - 2026-12-11
 
 ### 新增
