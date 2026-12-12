@@ -39,7 +39,7 @@ function Favorite() {
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: saved }} disabled={!id || favorite?.id != id}
     accessibilityLabel={t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song')}
     style={styles.button} onPress={saved ? uncollectMusic : collectMusic}>
-    <Icon name="love" rawSize={22} color={theme[saved ? 'c-accent' : 'c-text']} />
+    <Icon name={saved ? 'love-fill' : 'love'} rawSize={22} color={theme[saved ? 'c-accent' : 'c-text']} />
   </TouchableOpacity>
 }
 

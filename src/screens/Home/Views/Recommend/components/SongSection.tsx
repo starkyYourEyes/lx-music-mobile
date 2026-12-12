@@ -33,7 +33,7 @@ export default function SongItem({ item, full, componentId, onPlay, onFeedback }
     const items = buildMusicActionItems({
       inMyList: false, listEditable: false, isLocal: item.source == 'local', canComment: active, canDislike: !hasDislike(item),
     }, { isWebDAV: item.source == 'webdav' })
-    items.push({ id: saved ? 'unfavorite' : 'favorite', icon: 'love', label: t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song') })
+    items.push({ id: saved ? 'unfavorite' : 'favorite', icon: saved ? 'love-fill' : 'love', label: t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song') })
     if (onFeedback) items.push({ id: 'qqLove', icon: 'love', label: t('home_qq_love') }, { id: 'qqSkip', icon: 'minus-box', label: t('home_qq_skip') })
     await ActionSheet.show({
       header: { cover: item.meta.picUrl ?? undefined, title: item.name, subtitle: item.singer },

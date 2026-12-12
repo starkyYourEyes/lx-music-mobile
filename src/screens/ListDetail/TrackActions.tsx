@@ -61,7 +61,7 @@ export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSel
       items.push({ id: 'select', icon: 'checkbox-marked', label: t('ui_select_tracks') })
       if (shelfFavorites) {
         const saved = (await getListMusics(LIST_IDS.LOVE)).some(item => item.source == song.source && item.id == song.id)
-        items.push({ id: saved ? 'unfavorite' : 'favorite', icon: 'love', label: t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song') })
+        items.push({ id: saved ? 'unfavorite' : 'favorite', icon: saved ? 'love-fill' : 'love', label: t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song') })
       }
       if (likedRemove) items.push({ id: 'liked_remove', icon: 'remove', label: t('liked_remove'), danger: true })
       if (feedback) items.push({ id: 'qqLove', icon: 'love', label: t('home_qq_love') }, { id: 'qqSkip', icon: 'minus-box', label: t('home_qq_skip') })

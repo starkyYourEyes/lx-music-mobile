@@ -33,7 +33,7 @@ function Favorite({ songId }: { songId: string }) {
       global.app_event.off('myListMusicUpdate', update)
     }
   }, [songId])
-  return <IconButton icon="love" disabled={favorite == null} selected={favorite === true}
+  return <IconButton icon={favorite ? 'love-fill' : 'love'} disabled={favorite == null} selected={favorite === true}
     accessibilityLabel={t(favorite ? 'player_unfavorite' : 'ui_favorite_song')} onPress={favorite ? uncollectMusic : collectMusic} />
 }
 
