@@ -119,6 +119,71 @@ test('歌单和每日推荐的 weapi 与 api 请求都传入已存 cookie', asyn
   for (const { path, hasStoredCookie } of requests) assert.ok(hasStoredCookie, path)
 })
 
+test.describe('每个请求都带着已保存的 cookie', () => {
+  const stored = { ...account, cookie: 'MUSIC_U=fixture%2Bcookie; Path=/; HttpOnly, __csrf=fixturecsrf' }
+  const normalized = 'MUSIC_U=fixture%2Bcookie; __csrf=fixturecsrf'
+  const seedPath = '/api/pc/daily/rcmd/block'
+  const categorySongs = '/weapi/homepage/category/daily/song/list'
+  const playlist = '/weapi/v3/playlist/detail'
+  const category = { categoryId: '10', tagId: '20', songId: '30' }
+  const song = { id: 'wy_123' }
+  // 每个步骤都必须实际到达。部分首页请求会吞掉错误，统一在导出函数返回后断言。
+  const cases = [
+    ['getAccountStatus', [], [['/weapi/w/nuser/account/get', { profile: status.profile }]]],
+    ['logout', [], [['/weapi/logout']]],
+    ['getUserPlaylists', [], [['/weapi/user/playlist', { playlist: [] }]]],
+    ['getHomeRecommendation', [{ sections: ['styleSongs'] }], [
+      ['/eapi/batch'], ['/eapi/batch'], ['/weapi/homepage/block/page'],
+    ]],
+    ['getRecommendSongs', [], [['/weapi/v3/discovery/recommend/songs']]],
+    ['getPrivateFm', [], [['/weapi/v1/radio/get']], '默认模式'],
+    ['getPrivateFm', [{ mode: 'FOCUS' }], [['/weapi/v1/radio/get']], '指定模式'],
+    ['getDailySongCategories', [], [['/weapi/homepage/daily/song/config/get']]],
+    ['getDailySongCategorySongs', ['10', '20'], [
+      [seedPath], ['/weapi/homepage/daily/song/tag/save'], [categorySongs],
+    ], '无种子'],
+    ['getDailySongCategorySongs', ['10', '20'], [[seedPath, { data: category }], [categorySongs]], '有种子'],
+    ['getRecommendPlaylists', [], [
+      ['/weapi/personalized/playlist'],
+      ['/weapi/v1/discovery/recommend/resource', { recommend: [{ id: '3136952023' }] }],
+      [playlist],
+    ]],
+    ['getNewSongs', [], [['/weapi/personalized/newsong']]],
+    ['getCharts', [], [['/weapi/toplist/detail']]],
+    ['getPlaylistTrackIds', ['10'], [[playlist]]],
+    ['getPlaylistDetail', ['10'], [[playlist, { playlist: { trackIds: [{ id: 123 }] } }], ['/weapi/v3/song/detail']]],
+    ['likeMusic', [song], [['/weapi/radio/like']]],
+    ['removeFromPlaylist', ['10', ['123']], [
+      ['/weapi/playlist/manipulate/tracks', { code: 512 }], ['/weapi/playlist/manipulate/tracks'],
+    ]],
+    ['trashPrivateFmMusic', [{ musicInfo: song, time: 37 }], [['/weapi/radio/trash/add']]],
+  ]
+
+  for (const [method, args, steps, branch = ''] of cases) {
+    test(`${method}${branch}：每次请求均传入规范化后的已存凭据`, async() => {
+      const requests = []
+      const service = neteaseModule(async(url, options) => {
+        const [, body] = steps[requests.length] ?? []
+        requests.push([new URL(url).pathname, options.headers.Cookie === normalized])
+        return { statusCode: 200, body: { code: 200, ...body } }
+      }, { value: stored })
+      await service[method](...args)
+      assert.deepEqual(requests, steps.map(([path]) => [path, true]))
+    })
+  }
+
+  test('createLoginQr 和 checkLoginQr：已有登录时仍传空串', async() => {
+    const requests = []
+    const service = neteaseModule(async(url, options) => {
+      requests.push([new URL(url).pathname, options.headers.Cookie === ''])
+      return { statusCode: 200, body: requests.length === 1 ? { unikey: 'fixture-key' } : { code: 801 } }
+    }, { value: stored })
+    const { key } = await service.createLoginQr()
+    await service.checkLoginQr(key)
+    assert.deepEqual(requests, [['/eapi/login/qrcode/unikey', true], ['/eapi/login/qrcode/client/login', true]])
+  })
+})
+
 test('旧格式 cookie 在读时修复，首次账号确认直接使用修复后的值', async() => {
   const legacy = 'MUSIC_R_T=111; HTTPOnly, MUSIC_U=00SECRET; HTTPOnly, __csrf=abc'
   const expectedCookie = 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc'

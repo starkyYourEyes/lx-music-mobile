@@ -9,24 +9,23 @@ const client = loadWithPlatformApi('src/core/netease/client.ts', {
 })
 
 const createClient = respond => {
-  const request = async(url, form, cookie = '') => {
-    const { statusCode, body, headers } = await respond(url, { form, headers: { Cookie: cookie } })
+  const request = async(mode, url, form, cookie) => {
+    const { statusCode, body, headers } = await respond(url, { mode, form, headers: { Cookie: cookie } })
     const setCookie = headers?.['set-cookie'] ?? headers?.['Set-Cookie']
     return { status: statusCode, body, setCookie: splitSetCookie(setCookie ?? []) }
   }
-  const web = (path, form, cookie) => request(`https://music.163.com${path}`, form, cookie)
   return {
-    weapi: web,
-    api: web,
-    eapi: (path, form, cookie) => request(`https://interface.music.163.com/eapi/${path.slice(5)}`, form, cookie),
+    weapi: (path, form, cookie) => request('weapi', `https://music.163.com${path}`, form, cookie),
+    api: (path, form, cookie) => request('api', `https://music.163.com${path}`, form, cookie),
+    eapi: (path, form, cookie) => request('eapi', `https://interface.music.163.com/eapi/${path.slice(5)}`, form, cookie),
   }
 }
 
-module.exports = (respond, persisted = { value: null }, warn = () => {}) => loadWithPlatformApi('src/core/netease/index.ts', {
+module.exports = (respond, persisted = { value: null }, warn = () => {}, extraExports) => loadWithPlatformApi('src/core/netease/index.ts', {
   '@/utils/log': { log: { warn } },
   '@/utils/data': { getNeteaseAccountData: async() => persisted.value, saveNeteaseAccountData: async value => { if (persisted.write) await persisted.write(value); else persisted.value = value } },
   '@/utils': { formatPlayCount: String },
   '@/store/setting/state': { default: { setting: {} } },
   './client': { ...client, neteaseClient: createClient(respond) },
   './helpers': require('../../src/core/netease/helpers.js'),
-})
+}, extraExports)

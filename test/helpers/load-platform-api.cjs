@@ -9,7 +9,7 @@ const prefix = '@/shared/platform-api/'
 const modules = new Map()
 
 // 仅副本内的相对依赖递归加载。共用一份 runtime 和错误类，宿主模块仍按用例隔离。
-const loadWithPlatformApi = (file, mocks = {}) => {
+const loadWithPlatformApi = (file, mocks = {}, extraExports) => {
   const filename = path.resolve(__dirname, '../..', file)
   const dependencies = { ...mocks }
   const { importedFiles } = ts.preProcessFile(readFileSync(filename, 'utf8'))
@@ -21,7 +21,7 @@ const loadWithPlatformApi = (file, mocks = {}) => {
     // 等编译后的 require 真正访问时再加载，跳过只在类型中互相引用的文件。
     Object.defineProperty(dependencies, name, { get: () => loadPlatformApi(target) })
   }
-  return load(filename, dependencies)
+  return load(filename, dependencies, extraExports)
 }
 
 const loadPlatformApi = name => {

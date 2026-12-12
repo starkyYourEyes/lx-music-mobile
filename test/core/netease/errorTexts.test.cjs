@@ -100,6 +100,18 @@ for (const [kind, rawMessage, message] of [
       assert.deepEqual(paths, ['/weapi/v3/playlist/detail', '/weapi/v3/song/detail'])
     })
 
+    test(`getDailySongCategorySongs：有种子时取歌失败提示"${message}"`, async t => {
+      const { service, paths } = withBodies(t, seed, failure())
+      await assert.rejects(service.getDailySongCategorySongs(categoryId, tagId), { name: 'Error', message })
+      assert.deepEqual(paths, [seedPath, songsPath])
+    })
+
+    test(`getDailySongCategorySongs：保存标签后取歌失败提示"${message}"`, async t => {
+      const { service, paths } = withBodies(t, noSeed, tagSaved, failure())
+      await assert.rejects(service.getDailySongCategorySongs(categoryId, tagId), { name: 'Error', message })
+      assert.deepEqual(paths, [seedPath, savePath, songsPath])
+    })
+
     test(`checkLoginQr：轮询失败时提示"${message}"`, async t => {
       const { service, paths } = withBodies(t, qrKey, failure())
       const { key } = await service.createLoginQr()
