@@ -6,6 +6,24 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 3.1.0 - 2026-12-11
+
+### 新增
+
+- QQ 音乐首页新增「猜你喜欢」卡片，替换原来的「连续播放」：点一下进入刷歌模式，一首接一首地播，卡片显示正在播的歌
+
+### 优化
+
+- 网易云、QQ 音乐的「喜欢的音乐」只在第一次打开时从平台拉取，之后直接打开；下拉或菜单里的「刷新」才重新拉取。在应用里加入或移除喜欢的歌会同步更新
+- 首页切换平台时不再重复请求「喜欢的音乐」封面
+- 首页各栏之间的间距收紧，歌曲栏下方不再空出一行
+
+### 修复
+
+- 只登录了 QQ 音乐或酷狗时头像不显示；现在按 网易云 → QQ 音乐 → 酷狗 的顺序显示已登录账号的头像
+- 播放 QQ 猜你喜欢时，「私人 FM」卡片误显示为正在播放
+- 通用安装包装在分架构安装包上会被系统当成降级、只能卸载重装并丢失设置；从这个版本起，所有安装包可以互相覆盖安装
+
 ## 3.0.0 - 2026-12-11
 
 ### 新增
