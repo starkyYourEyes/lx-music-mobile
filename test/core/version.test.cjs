@@ -2,11 +2,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
 
-const loadVersion = ({ httpGet, downloadFile, supportedAbis = ['arm64-v8a'], installs = [], stops = [] } = {}) => load('src/utils/version.ts', {
+const loadVersion = ({ httpGet, downloadFile, supportedAbis = ['arm64-v8a'], installs = [], stops = [], unlinked = [] } = {}) => load('src/utils/version.ts', {
+  'react-native-background-timer': { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id) },
   '@/utils/request': { httpGet: httpGet ?? ((_url, _opts, cb) => cb(new Error('offline'))) },
   '@/utils/fs': {
     downloadFile: downloadFile ?? (() => ({ jobId: 1, promise: Promise.resolve({ statusCode: 200, bytesWritten: 1 }) })),
     stopDownload: id => stops.push(id),
+    unlink: async path => { unlinked.push(path) },
     temporaryDirectoryPath: '/cache',
   },
   '@/utils/nativeModules/utils': {
@@ -88,10 +90,10 @@ test('a finished download is installed with the app provider', async() => {
     },
   })
   await v.downloadNewVersion('2.1.0', 'x86_64', (total, current) => progress.push([total, current]))
-  assert.deepEqual(requests, [[v.getApkUrl('2.1.0', 'x86_64'), '/cache/lx-music-mobile.apk']])
+  assert.deepEqual(requests, [[v.getApkUrl('2.1.0', 'x86_64'), '/cache/lx-music-mobile-1.apk']])
   assert.deepEqual(progress, [[10, 0], [10, 4]])
   await v.updateApp()
-  assert.deepEqual(installs, [['/cache/lx-music-mobile.apk', 'p']])
+  assert.deepEqual(installs, [['/cache/lx-music-mobile-1.apk', 'p']])
   assert.deepEqual(stops, [])
 })
 
@@ -141,4 +143,37 @@ test('the About page release link opens the fork releases, where updates are pub
   const rows = about.type().props.children
   rows.find(row => row.props.title == 'setting_about_releases').props.control.onPress()
   assert.deepEqual(opened, ['https://github.com/starkyYourEyes/lx-music-mobile/releases'])
+})
+
+test('a stalled download is stopped and rejected so the user can retry', async(t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const stops = []
+  const installs = []
+  let opts
+  const v = loadVersion({ stops, installs, downloadFile: (_url, _path, options) => { opts = options; return { jobId: 7, promise: new Promise(() => {}) } } })
+  let outcome = 'pending'
+  v.downloadNewVersion('2.1.0', 'x86_64', () => {}).then(() => { outcome = 'resolved' }, () => { outcome = 'rejected' })
+  const flush = async() => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+  t.mock.timers.tick(v.DOWNLOAD_STALL_MS - 1)
+  opts.progress({ contentLength: 10, bytesWritten: 3 })
+  t.mock.timers.tick(v.DOWNLOAD_STALL_MS - 1)
+  await flush()
+  assert.equal(outcome, 'pending')
+  assert.deepEqual(stops, [])
+  t.mock.timers.tick(1)
+  await flush()
+  assert.equal(outcome, 'rejected')
+  assert.deepEqual(stops, [7])
+  await assert.rejects(v.updateApp())
+  assert.equal(installs.length, 0)
+})
+
+test('each attempt downloads to a fresh file and removes the previous one', async() => {
+  const unlinked = []
+  const paths = []
+  const v = loadVersion({ unlinked, downloadFile: (_url, path) => { paths.push(path); return { jobId: paths.length, promise: Promise.resolve({ statusCode: 200, bytesWritten: 1 }) } } })
+  await v.downloadNewVersion('2.1.0', 'x86_64', () => {})
+  await v.downloadNewVersion('2.1.0', 'x86_64', () => {})
+  assert.deepEqual(paths, ['/cache/lx-music-mobile-1.apk', '/cache/lx-music-mobile-2.apk'])
+  assert.deepEqual(unlinked, ['/cache/lx-music-mobile-1.apk'])
 })

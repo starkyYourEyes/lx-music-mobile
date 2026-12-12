@@ -1,5 +1,6 @@
 import { httpGet } from '@/utils/request'
-import { downloadFile, stopDownload, temporaryDirectoryPath } from '@/utils/fs'
+import BackgroundTimer from 'react-native-background-timer'
+import { downloadFile, stopDownload, temporaryDirectoryPath, unlink } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
 import { APP_PROVIDER_NAME, UPDATE_REPO } from '@/config/constant'
 
@@ -83,31 +84,56 @@ export const getVersionInfo = async(): Promise<RemoteVersionInfo> => {
 
 export const getTargetAbi = async(): Promise<Abi> => pickAbi(await getSupportedAbis() as string[])
 
-const apkSavePath = `${temporaryDirectoryPath}/lx-music-mobile.apk`
+// react-native-fs drops the read timeout when it follows a redirect, and GitHub release
+// downloads always redirect to a CDN, so a stalled transfer would never end on its own.
+export const DOWNLOAD_STALL_MS = 45000
+
 let runningJobId: number | null = null
 let downloadedApkPath: string | null = null
+let lastSavePath: string | null = null
+let attempt = 0
 
 export const downloadNewVersion = async(version: string, abi: Abi, onProgress: (total: number, current: number) => void) => {
   if (runningJobId != null) stopDownload(runningJobId)
   downloadedApkPath = null
-  const { jobId, promise } = downloadFile(getApkUrl(version, abi), apkSavePath, {
+  // A fresh file per attempt: an aborted native download may still be blocked in a read
+  // and would otherwise write into the retry's file once it wakes up.
+  if (lastSavePath) unlink(lastSavePath).catch(() => {})
+  const savePath = `${temporaryDirectoryPath}/lx-music-mobile-${++attempt}.apk`
+  lastSavePath = savePath
+
+  let stallTimer: number | null = null
+  let failStalled: (error: Error) => void = () => {}
+  const stalled = new Promise<never>((_resolve, reject) => { failStalled = reject })
+  const watchStall = () => {
+    if (stallTimer != null) BackgroundTimer.clearTimeout(stallTimer)
+    stallTimer = BackgroundTimer.setTimeout(() => {
+      stopDownload(jobId)
+      failStalled(new Error('apk download stalled'))
+    }, DOWNLOAD_STALL_MS)
+  }
+  const { jobId, promise } = downloadFile(getApkUrl(version, abi), savePath, {
     progressInterval: 500,
     connectionTimeout: 20000,
     readTimeout: 30000,
     begin({ contentLength }) {
+      watchStall()
       onProgress(contentLength, 0)
     },
     progress({ contentLength, bytesWritten }) {
+      watchStall()
       onProgress(contentLength, bytesWritten)
     },
   })
   runningJobId = jobId
+  watchStall()
   try {
-    const result = await promise
+    const result = await Promise.race([promise, stalled])
     // react-native-fs resolves on any HTTP status; a 404 page must not be installed.
     if (result.statusCode != 200) throw new Error(`apk download failed: ${result.statusCode}`)
-    if (runningJobId == jobId) downloadedApkPath = apkSavePath
+    if (runningJobId == jobId) downloadedApkPath = savePath
   } finally {
+    if (stallTimer != null) BackgroundTimer.clearTimeout(stallTimer)
     if (runningJobId == jobId) runningJobId = null
   }
 }
