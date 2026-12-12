@@ -146,3 +146,14 @@ test('ignoring saves the version and updates the store', () => {
   assert.deepEqual(env.calls.savedIgnore, ['2.1.0'])
   assert.equal(env.state.ignoreVersion, '2.1.0')
 })
+
+test('showModal presents a version dialog through the host', async() => {
+  const env = setup()
+  env.api.showModal()
+  env.api.showModal()
+  assert.deepEqual(env.calls.presented, [{ type: 'version' }])
+  await settle()
+  env.api.hideModal()
+  env.api.showModal()
+  assert.equal(env.calls.presented.length, 2)
+})
