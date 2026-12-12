@@ -6,6 +6,7 @@ import { showPactModal } from '@/core/common'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { openUrl } from '@/utils/tools'
+import { RELEASES_BASE } from '@/utils/version'
 
 const repo = 'https://github.com/lyswhut/lx-music-mobile'
 
@@ -16,7 +17,7 @@ export default memo(() => {
     <SettingRow title={t('setting_about_project')} description={t('setting_about_project_desc')}
       control={{ type: 'link', detail: 'GitHub', onPress: () => { void openUrl(repo + '#readme') } }} />
     <SettingRow title={t('setting_about_releases')}
-      control={{ type: 'link', detail: 'GitHub Releases', onPress: () => { void openUrl(repo + '/releases') } }} />
+      control={{ type: 'link', detail: 'GitHub Releases', onPress: () => { void openUrl(RELEASES_BASE) } }} />
     <SettingRow title={t('setting_about_faq')}
       control={{ type: 'link', onPress: () => { void openUrl('https://lyswhut.github.io/lx-music-doc/mobile/faq') } }} />
     <SettingRow title={t('setting_about_issue')} description={t('setting_about_issue_desc')}
