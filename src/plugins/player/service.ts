@@ -5,7 +5,9 @@ import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-tr
 import { isTempId, isEmpty } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
-import { getCurrentTrackId, getLoadedMusicIdentity } from './playList'
+import { getCurrentTrackId, getLoadedMusicIdentity, getLoadedTrackId } from './playList'
+import { qualityFromFormat } from '@/core/player/audioQuality'
+import { setMusicInfo } from '@/core/player/playInfo'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 
 let isInitialized = false
@@ -65,6 +67,14 @@ const registerPlaybackService = async() => {
   //     })
   //   }
   // })
+
+  // 显示实际播放的音质：自定义音源大多只返回地址、不报音质，以前一直显示"音质未知"。
+  // 只认当前加载的这首歌的音轨，切歌后迟到的事件忽略；判断不了时保留音源报告的音质
+  TrackPlayer.addEventListener(TPEvent.PlaybackAudioFormat, (format: { track?: string | null } & Parameters<typeof qualityFromFormat>[0]) => {
+    if (!format.track || format.track != getLoadedTrackId()) return
+    const quality = qualityFromFormat(format)
+    if (quality) setMusicInfo({ quality })
+  })
 
   TrackPlayer.addEventListener(TPEvent.PlaybackError, async(err: any) => {
     console.log('playback-error', err)

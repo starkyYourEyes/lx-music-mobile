@@ -9,8 +9,10 @@ import type { PlayerResource, PlayerResourceInput } from './utils'
 
 
 const list: LX.Player.Track[] = []
-let loaded: { identity: string, musicInfo: LX.Player.PlayMusic, resource: PlayerResource } | undefined
+let loaded: { identity: string, musicInfo: LX.Player.PlayMusic, resource: PlayerResource, trackId: string } | undefined
 export const getLoadedPlaybackSessionId = () => loaded?.resource.sessionId
+// 当前加载的歌在播放器里的音轨 ID，用来认领原生上报的音频格式
+export const getLoadedTrackId = () => loaded?.trackId
 export const getLoadedPlaceholderKey = () => loaded && isPlaceholderUrl(loaded.resource.url) ? loaded.resource.cacheKey : null
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
@@ -176,7 +178,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
     if (!current()) return
     await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
     if (!current()) return
-    loaded = { identity: musicIdentity, musicInfo, resource: normalizeResource(resource) }
+    loaded = { identity: musicIdentity, musicInfo, resource: normalizeResource(resource), trackId: track.id as string }
 
     if (currentTrackIndex == null) {
       if (!isTempTrack(track.id as string)) {

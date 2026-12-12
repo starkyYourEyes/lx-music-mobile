@@ -300,6 +300,33 @@ public abstract class ExoPlayback<T extends Player> implements Player.Listener, 
                 }
             }
         }
+
+        // Report the format of the selected audio track, so the app can show the quality actually
+        // being played instead of trusting what the URL's source claimed.
+        for(Tracks.Group group : trackGroupsInfo) {
+            if(group.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for(int f = 0; f < group.length; f++) {
+                if(!group.isTrackSelected(f)) continue;
+                Format format = group.getTrackFormat(f);
+                Track current = getCurrentTrack();
+                int bitrate = format.averageBitrate != Format.NO_VALUE ? format.averageBitrate : format.bitrate;
+                String trackId = current == null || current.originalItem == null ? null : current.originalItem.getString("id");
+                manager.onAudioFormat(trackId, format.sampleMimeType,
+                        format.sampleRate, bitsPerSample(format.pcmEncoding), bitrate);
+                return;
+            }
+        }
+    }
+
+    private static int bitsPerSample(int encoding) {
+        switch(encoding) {
+            case C.ENCODING_PCM_8BIT: return 8;
+            case C.ENCODING_PCM_16BIT: return 16;
+            case C.ENCODING_PCM_24BIT: return 24;
+            case C.ENCODING_PCM_32BIT:
+            case C.ENCODING_PCM_FLOAT: return 32;
+            default: return 0;
+        }
     }
 
     // @Override

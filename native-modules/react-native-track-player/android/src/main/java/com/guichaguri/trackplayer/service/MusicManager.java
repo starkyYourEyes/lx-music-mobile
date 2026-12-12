@@ -285,6 +285,16 @@ public class MusicManager {
         service.emit(MusicEvents.PLAYBACK_QUEUE_ENDED, bundle);
     }
 
+    public void onAudioFormat(String trackId, String mimeType, int sampleRate, int bitsPerSample, int bitrate) {
+        Bundle bundle = new Bundle();
+        bundle.putString("track", trackId);
+        bundle.putString("mimeType", mimeType);
+        bundle.putInt("sampleRate", sampleRate);
+        bundle.putInt("bitsPerSample", bitsPerSample);
+        bundle.putInt("bitrate", bitrate);
+        service.emit(MusicEvents.PLAYBACK_AUDIO_FORMAT, bundle);
+    }
+
     public void onMetadataReceived(String source, String title, String url, String artist, String album, String date, String genre) {
         Log.d(Utils.LOG, "onMetadataReceived: " + source);
 
