@@ -108,6 +108,9 @@ export const storageDataPrefixOld = {
 
 export const APP_PROVIDER_NAME = 'cn.toside.music.mobile.provider'
 
+// GitHub repository whose Releases carry the app's update info and APKs.
+export const UPDATE_REPO = 'starkyYourEyes/lx-music-mobile'
+
 
 export const NAV_MENUS = [
   { id: 'nav_home', icon: 'home' },
