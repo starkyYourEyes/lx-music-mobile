@@ -1,7 +1,7 @@
 import type { SheetOptions } from '@/components/ui/ActionSheet'
 import type { AlertProps } from './showAlert'
 
-type DialogRequest = { type: 'sheet', options: SheetOptions } | { type: 'alert', options: AlertProps } | { type: 'version' }
+type DialogRequest = { type: 'sheet', options: SheetOptions } | { type: 'alert', options: AlertProps } | { type: 'version', onClosed: () => void }
 
 export interface HostedDialog {
   key: number
@@ -40,6 +40,7 @@ export function attachDialogHost(render: (dialogs: HostedDialog[], onCommit?: ()
     dialogs = []
     for (const { request } of pending) {
       if (request.type === 'alert') request.options.onResult(null)
+      else if (request.type === 'version') request.onClosed()
     }
   }
 }

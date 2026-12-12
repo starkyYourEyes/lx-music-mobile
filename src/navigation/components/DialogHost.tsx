@@ -20,7 +20,7 @@ export default class DialogHost extends Component {
     return <>{this.state.dialogs.map(({ key, request, dismiss }) => {
       if (request.type === 'sheet') return <ActionSheetDialog key={key} {...request.options} dismiss={dismiss} />
       if (request.type === 'alert') return <FeedbackDialog key={key} {...request.options} dismiss={dismiss} />
-      return <VersionDialog key={key} dismiss={dismiss} />
+      return <VersionDialog key={key} dismiss={dismiss} onClosed={request.onClosed} />
     })}</>
   }
 }

@@ -7,13 +7,13 @@ import { font, radius, space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { useVersionDownloadProgressUpdated, useVersionInfo, useVersionInfoIgnoreVersionUpdated } from '@/store/version/hook'
-import { checkUpdate, downloadUpdate, hideModal, installUpdate, setIgnoreVersion } from '@/core/version'
+import { checkUpdate, downloadUpdate, installUpdate, setIgnoreVersion } from '@/core/version'
 import { getChangelogSections, getVersionDialogView, type VersionActionId } from '@/core/versionPolicy'
 import { sizeFormate } from '@/utils'
 
 const PROGRESS_HEIGHT = 4
 
-export default function VersionDialog({ dismiss }: { dismiss: () => boolean }) {
+export default function VersionDialog({ dismiss, onClosed }: { dismiss: () => boolean, onClosed: () => void }) {
   const dialog = useRef<DialogType>(null)
   const t = useI18n()
   const theme = useTheme()
@@ -48,7 +48,7 @@ export default function VersionDialog({ dismiss }: { dismiss: () => boolean }) {
 
   return <Dialog ref={dialog} title={t(view.title)} closeBtn={false} onHide={() => {
     dismiss()
-    hideModal()
+    onClosed()
   }}>
     <View style={styles.body}>
       {view.showChangelog && newVersion

@@ -40,7 +40,7 @@ test('auto check prompts once for a new version and stays silent on failure', as
   const ok = setup()
   await ok.api.checkUpdate()
   assert.equal(ok.calls.presented.length, 1)
-  assert.deepEqual(ok.calls.presented[0], { type: 'version' })
+  assert.equal(ok.calls.presented[0].type, 'version')
   assert.equal(ok.state.versionInfo.newVersion.version, '2.1.0')
   assert.equal(ok.state.versionInfo.apkSize, 7)
   assert.equal(ok.state.versionInfo.status, 'idle')
@@ -151,9 +151,25 @@ test('showModal presents a version dialog through the host', async() => {
   const env = setup()
   env.api.showModal()
   env.api.showModal()
-  assert.deepEqual(env.calls.presented, [{ type: 'version' }])
+  assert.deepEqual(env.calls.presented.map(request => request.type), ['version'])
   await settle()
-  env.api.hideModal()
+  env.calls.presented[0].onClosed()
   env.api.showModal()
   assert.equal(env.calls.presented.length, 2)
+})
+
+test('tearing down the dialog host closes a shown version dialog so it can open again', async() => {
+  const host = load('src/navigation/dialogHost.ts')
+  const env = setup()
+  let rendered = []
+  const detach = host.attachDialogHost(dialogs => { rendered = dialogs })
+  const mocked = env.calls.presented
+  env.calls.presented = { push: request => { mocked.push(request); return host.presentDialog(request) }, get length() { return mocked.length } }
+  env.api.showModal()
+  await settle()
+  assert.equal(rendered.length, 1)
+  detach()
+  assert.equal(env.state.showModal, false)
+  env.api.showModal()
+  assert.equal(mocked.length, 2)
 })

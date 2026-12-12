@@ -20,7 +20,7 @@ const presentVersionDialog = () => {
   if (versionState.showModal) return
   versionActions.setVisibleModal(true)
   // Home hosts the dialogs; before it mounts there is nothing to show the dialog in.
-  if (presentDialog({ type: 'version' }) == null) versionActions.setVisibleModal(false)
+  if (presentDialog({ type: 'version', onClosed: hideModal }) == null) versionActions.setVisibleModal(false)
 }
 
 const runCheck = async() => {
