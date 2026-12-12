@@ -13,8 +13,8 @@ export interface RemoteVersionInfo {
   sizes?: Partial<Record<Abi, number>>
 }
 
-// ABIs that ship a split APK. Prefer them over universal: their per-ABI versionCode
-// is higher, so installing universal over a per-ABI build would be a downgrade.
+// ABIs that ship a split APK. Prefer them over universal because they are about half the size.
+// From versionCode 202 on, every APK of a release shares one versionCode, so either can replace the other.
 const SPLIT_ABIS: Abi[] = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86']
 const VERSION_RXP = /^\d+\.\d+\.\d+$/
 const REQUEST_ATTEMPTS = 2

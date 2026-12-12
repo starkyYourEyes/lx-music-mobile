@@ -171,21 +171,15 @@ android {
     // applicationVariants are e.g. debug, release
     applicationVariants.all { variant ->
         variant.outputs.each { output ->
-            // For each separate APK per architecture, set a unique version code as described here:
-            // https://developer.android.com/studio/build/configure-apk-splits.html
-            // Example: versionCode 1 will generate 1001 for armeabi-v7a, 1002 for x86, etc.
-            def versionCodes = ["armeabi-v7a": 1, "x86": 2, "arm64-v8a": 3, "x86_64": 4]
+            // Every APK of a release (universal and per-ABI) gets the same versionCode, so any of them
+            // can be installed over any other. The old per-ABI offsets (x1000 + 1..4, universal left bare)
+            // made universal-over-split a downgrade: the phone refused it, the user had to uninstall and
+            // lost all settings and lists. x1000 stays above the published 3.0.0 splits (201003): 202 -> 202000.
+            // Not published on Google Play, so distinct per-ABI codes are not needed.
+            output.versionCodeOverride = defaultConfig.versionCode * 1000
             def abi = output.getFilter(OutputFile.ABI)
-            if (abi == null) {  // null for the universal-debug, universal-release variants
-                output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-universal.apk"
-            } else {
-                output.versionCodeOverride =
-                        defaultConfig.versionCode * 1000 + versionCodes.get(abi)
-                output.outputFileName =
-                        "${applicationName}-v${defaultConfig.versionName}-${abi}.apk"
-            }
-
+            // abi is null for the universal-debug, universal-release variants
+            output.outputFileName = "${applicationName}-v${defaultConfig.versionName}-${abi ?: 'universal'}.apk"
         }
     }
 }
