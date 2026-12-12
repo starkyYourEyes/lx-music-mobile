@@ -9,6 +9,7 @@ export interface VersionInfo {
   version: string
   desc: string
   history?: LX.VersionInfo[]
+  sizes?: Partial<Record<string, number>>
 }
 
 export interface InitState {
@@ -21,6 +22,8 @@ export interface InitState {
     isLatest: boolean
     reCheck: boolean
     status: LX.UpdateStatus
+    // Size in bytes of the APK this device would download, when the release lists it.
+    apkSize: number | null
   }
   ignoreVersion: string | null
   progress: ProgressInfo
@@ -36,6 +39,7 @@ const state: InitState = {
     isUnknown: false,
     isLatest: false,
     status: 'checking',
+    apkSize: null,
   },
   ignoreVersion: null,
   progress: {
