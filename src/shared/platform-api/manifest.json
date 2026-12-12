@@ -1,6 +1,6 @@
 {
   "source": "lx-platform-api",
-  "commit": "1e0c687cc903558fdafcca334e84fe9311da9dfc",
+  "commit": "13ca1638e66221a84a51f7d6b285fd6e25031c42",
   "dirty": false,
   "files": {
     "LICENSE-kugou.md": "7cb8fdc992071b0375e1bc12c505e77b72fa392460fc1bfda475b1966b7ebcac",
@@ -32,7 +32,7 @@
     "netease/device.ts": "8a278e55aee67d3b13cfd6225eb2846495049f25c8381b52d50da96e7b96fe50",
     "netease/endpoints.ts": "251b772ad7f2dd4df3078d04f989156b9e226239fbb8b926a45201386732a47c",
     "netease/format.ts": "a52da4566f67ebf46c5c247ffefb76e3a636c6c4431c7868980cb59a53b516fb",
-    "netease/homeBlocks.ts": "12ff14975c005c06786a921c0b88375a3746751971055a895037b6c0a305b497",
+    "netease/homeBlocks.ts": "0a7e43e7896d80558a24780cc695596f8e5b1ded810d01e739bcd9bb6583ba23",
     "netease/playlist.ts": "5c62aa4e39dcbfb558556c0075d25cfd3852de0f87d9200c3eebc5b33c61c247",
     "netease/playlistDetail.ts": "bce1f69d99ec2c057d7845181e44a3ebac20402c33686f3ece5016c2e7501be1",
     "netease/privateFm.ts": "37a0066fdf9a2994a823a23b27d76042a6241214fc9ed724580809b024ce986a",
@@ -40,7 +40,7 @@
     "netease/response.ts": "555bebd06d78232e3d6fc04f277af75b089a96ea71c95062052f98edd43e15a1",
     "netease/song.ts": "017143e7f62983fe8cc6e28891f6156c27205c85fb817ebe4f68045dd25c27b3",
     "netease/types.ts": "48e7b04a25f8f158b726700314d52d6c8bc026a729877e611ba6f0f014c995ed",
-    "netease/userPlaylists.ts": "050045196cb684741c3a57fda5663de72761252d62243abfa10370ec233f5aa4",
+    "netease/userPlaylists.ts": "ce313b90d1707400658ab3c470f5e4f8e10553f8b503bf06d793c4fe8a9fabd6",
     "netease/value.ts": "3b33edcc6caf0a954c47112eb1280fae0a87676b373ffd6b7999448444749349",
     "qq/auth.ts": "e5db30cc0bdc8852c9c7766d6f1d4157dbcd3dda4dbc88b2b25036c59247f532",
     "qq/credential.ts": "a49961ca26c171270a0acc00a731e49b7991a03f52ef85a6242157e268ce8c24",

@@ -81,7 +81,7 @@ const getHomeSongRecommendTag = (value: any): string | null => {
 }
 
 export const collectNeteaseHomeSongs = (
-  block: any, format: NeteaseFormat, options?: { inheritCreative?: boolean },
+  block: any, format: NeteaseFormat, options?: { inheritCreative?: boolean, limit?: number },
 ): MusicInfoWy[] => {
   const songs: MusicInfoWy[] = []
   const ids = new Set<string>()
@@ -121,6 +121,10 @@ export const collectNeteaseHomeSongs = (
     for (const child of Object.values(data)) collect(child)
   }
 
-  for (const resource of getNeteaseHomeBlockResources(block, options)) collect(resource)
-  return songs
+  const limit = options?.limit
+  for (const resource of getNeteaseHomeBlockResources(block, options)) {
+    collect(resource)
+    if (limit !== undefined && songs.length >= limit) break
+  }
+  return limit === undefined ? songs : songs.slice(0, limit)
 }
