@@ -128,6 +128,7 @@ export interface QQPlaylistDetailInfo
   - 传了：请求参数加 `song_begin: (Math.max(1, page) - 1) * pageSize` 和 `song_num: pageSize`；返回的 `total` 为 `Number(info.songnum ?? data.total_song_num ?? data.songnum) || list.length`。
   - 没传：请求里没有这两个参数；`total` 为 `list.length`。
 - 第 8 条：`auth.ts` 不要 `getGuid`、`createQrSessionStore`、`QQQrSession`、`QQQrSessionStore`。其余原样。
+- 第 9 条（执行中补入）：`userPlaylists.ts` 用手机端的 `getCover`，只保留 `http://`、`https://` 开头的封面，其余为空字符串。手机端 `phase2.test.cjs` 里 `QQ liked playlist cover "?n=1" is dropped, real covers are kept` 这条用例搬进共享库。
 - 所有 `LX.*` 改成 `import type { … } from '../types'`。
 - 第 7 条（请求头）这个任务不做，每个请求的 headers 保持桌面端现状。
 

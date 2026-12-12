@@ -47,7 +47,7 @@
 
 两个 npm 包依赖 Node 的 `crypto`、`fs` 以及 axios、express，在手机端（React Native + Hermes）跑不了。所以"两端都用下载的包"走不通，只能是两端都用自己的代码。
 
-QQ 的 10 个接口文件两端对照：`credential`、`feedback`、`userPlaylists`、`dailyRecommend` 完全相同；`request`、`auth`、`song`、`homeRecommend`、`likedSongs`、`playlistDetail` 有 4 到 30 行差异。差异是双向的，见 §7.1 的分歧表。
+QQ 的 10 个接口文件两端对照：`credential`、`feedback`、`dailyRecommend` 完全相同；`request`、`auth`、`song`、`homeRecommend`、`likedSongs`、`playlistDetail`、`userPlaylists` 有 4 到 30 行差异。（`userPlaylists` 写这份文档时还相同，2026-12-11 晚手机端的 `0e152ed` 改了它，见分歧表第 9 条。）差异是双向的，见 §7.1 的分歧表。
 
 ## 4. 约束
 
@@ -192,6 +192,7 @@ export const configurePlatformRuntime: (runtime: PlatformRuntime) => void
 | 6 | `playlistDetail` | 手机端按每页 200 首分页请求，总数取接口返回的歌单歌曲数；桌面端一次请求、不带分页参数，总数取返回的条数 | 分页大小做成创建服务时的可选参数：手机端传 200，桌面端不传，两端行为都不变 |
 | 7 | 请求头 | 手机端在 `platformFetch` 里给所有 `*.y.qq.com` 的请求补上桌面版 QQ 音乐的 User-Agent、Referer、Origin（请求自己带了就不覆盖）。桌面端不带 User-Agent；Origin 只有 3 处带（`credential`、`likedSongs`、`feedback` 的 musicu 请求），另外 6 处不带 | 请求头是接口知识，进共享库。以手机端实际发出的为准：所有 `*.y.qq.com` 请求都带这三个头，请求自己带了就不覆盖。手机端发出的请求不变；桌面端会多出 User-Agent，并在那 6 处多出 Origin。所以**单独做、单独提交**，见下面的顺序 |
 | 8 | `auth` | `getGuid` 和 `createQrSessionStore` 在两端的 `src/` 里都没人调用，只有桌面端的 `scripts/test-qq-music-auth.js` 在测 `createQrSessionStore`。两端的差别也只在这两个函数里（随机 UUID 的来源） | 不搬。随旧文件删掉，桌面端那个测试脚本里对应的用例一并删掉。`auth` 的其余部分两端相同，原样搬 |
+| 9 | `userPlaylists` | 手机端只认 `http://`、`https://` 开头的歌单封面，其余当作没有封面（QQ 给"我喜欢"的封面是 `?n=1`，加载不出来，界面上是黑块）；桌面端原样保留。执行中发现，2026-12-12 补入 | 用手机端写法。手机端这是刚修的问题，桌面端是漏修。桌面端的变化：不是网络地址的封面从原样字符串变成空字符串 |
 
 第 5 条，合并后的规则：
 - 记下本次拉取中接口报过的歌曲总数（`total_song_num`，取最近一次大于 0 的值）。
@@ -208,7 +209,7 @@ export const configurePlatformRuntime: (runtime: PlatformRuntime) => void
 第 6 条附带一项检查：用实测脚本在一个超过 200 首的歌单上比较"歌单歌曲数"和桌面端那种不分页请求返回的条数。如果不分页会截断，把它作为桌面端的一个独立问题报给用户，不在这次搬迁里顺手改。
 
 **做的顺序**
-1. 建共享仓库，搬入 10 个文件和工具函数，按分歧表第 1–6 条和第 8 条整理，搬入并合并两端的测试，写同步脚本和纯净检查。
+1. 建共享仓库，搬入 10 个文件和工具函数，按分歧表第 1–6 条和第 8 条整理，搬入并合并两端的测试，写同步脚本和纯净检查。（第 9 条也在这一步。）
 2. 同步进手机端：删掉 `src/core/platform/qq/` 下这 10 个文件，把引用改到 `@/shared/platform-api/qq/…`，注入 runtime，加校验测试，改测试里的路径。
 3. 同步进桌面端：删掉 `src/main/modules/qqMusic/` 下这 10 个文件，把引用改到 `@common/platform-api/qq/…`（`qqMusic/index.ts`、`browserAuth.ts`、`src/main/services/musicUrlAuthorization.ts`），注入 runtime，加校验测试，改测试里加载这些文件的路径（`scripts/test-qq-music-*.js`，以及 `build-config/` 下通过 `scripts/test-utils/load-ts-module.js` 加载它们的测试，包括 `platform-liked-services.test.js`）。
 4. 写 QQ 的实测脚本并跑通。
@@ -242,7 +243,7 @@ export const configurePlatformRuntime: (runtime: PlatformRuntime) => void
 - 加密和随机数用一次性注入（§6.3），不给共享库加依赖。
 - 共享库自己定义类型，不用 `LX.*`（§6.4）。
 - 副本文件开头加"请勿手改"的注释，用 manifest 加测试做校验，ESLint 忽略副本目录。
-- 分歧表里每一条"定为"。其中第 5 条（空页规则）会改变两端的行为，第 7 条会改变桌面端发出的请求头（多出 User-Agent，6 处多出 Origin），第 8 条删掉两个没人调用的函数。
+- 分歧表里每一条"定为"。其中第 5 条（空页规则）会改变两端的行为，第 7 条会改变桌面端发出的请求头（多出 User-Agent，6 处多出 Origin），第 8 条删掉两个没人调用的函数，第 9 条让桌面端把不是网络地址的歌单封面当作没有封面。
 - 实测脚本默认不调用写入接口和刷新凭据的接口。
 - 后三个阶段的顺序，以及每个阶段开始前再写短设计。
 - 旧 `musicSdk` 不在范围内。
