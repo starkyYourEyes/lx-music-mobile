@@ -20,7 +20,8 @@ export function Shelf<T>({ data, renderItem, keyExtractor, itemWidth }: Props<T>
   }, [])
   const stride = itemWidth + space.medium
   return <FlatList horizontal data={data} keyExtractor={keyExtractor} showsHorizontalScrollIndicator={false}
-    initialNumToRender={4} extraData={visible} viewabilityConfig={viewabilityConfig} onViewableItemsChanged={onViewableItemsChanged}
+    // 一次渲染全部卡片：横栏高度取最高的卡片，分批渲染会让栏高在加载后跳一下（封面仍只在可见时加载）
+    initialNumToRender={data.length} extraData={visible} viewabilityConfig={viewabilityConfig} onViewableItemsChanged={onViewableItemsChanged}
     getItemLayout={(_, index) => ({ length: stride, offset: index * stride, index })}
     renderItem={info => (
       <View style={{ width: stride, paddingRight: space.medium }}>

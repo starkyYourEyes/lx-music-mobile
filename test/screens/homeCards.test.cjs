@@ -42,21 +42,14 @@ test('cover cards allow two title lines and reserve one subtitle line', () => {
   }
 })
 
-test('home shelf height includes two title lines and a subtitle at the effective font scale', () => {
-  const { homeShelfRowHeight } = load('src/components/ui/cardLayout.ts', { './tokens': tokens })
-  // At 1× the header occupies 44 dp and the labels 48 + 20 dp; the row ends with an 8 dp gap.
-  assert.equal(homeShelfRowHeight(1), 256)
-  // At 2× the header needs 60 dp and the labels 96 + 39 dp.
-  assert.equal(homeShelfRowHeight(2), 339)
-  // Song cards keep the song name on one line, so their rows drop one title line.
-  assert.equal(homeShelfRowHeight(1, 1), 232)
-})
-
-test('radio card row fits the 88 dp cover or three text lines, whichever is taller', () => {
-  const { radioCardRowHeight } = load('src/components/ui/cardLayout.ts', { './tokens': tokens })
-  assert.equal(radioCardRowHeight(1), 88 + 24 + 16)
-  // At 2×: 2 × 39 + 48 + 8 = 134 dp of text.
-  assert.equal(radioCardRowHeight(2), 134 + 24 + 16)
+test('home shelf cards drop the blank subtitle line so rows end at their content', () => {
+  const { CoverCard } = load('src/components/ui/CoverCard.tsx', {
+    'react-native': native, './tokens': tokens, './Text': 'Text', './Cover': { Cover: 'Cover' },
+    '@/store/theme/hook': { useTheme: () => ({}) },
+  })
+  const card = subtitle => render(CoverCard, { size: 128, shape: 'square', title: 'Title', subtitle, reserveSubtitle: false, onPress() {} })
+  assert.equal(elements(card(''), 'Text').length, 1)
+  assert.equal(elements(card('Singer'), 'Text').length, 2)
 })
 
 test('quick cards share a height that fits two title lines with app and system scaling', () => {

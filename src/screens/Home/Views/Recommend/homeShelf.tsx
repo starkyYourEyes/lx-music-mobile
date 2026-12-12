@@ -1,13 +1,11 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import { FlatList, RefreshControl, View, useWindowDimensions, type ViewToken } from 'react-native'
+import { FlatList, RefreshControl, View, type ViewToken } from 'react-native'
 import { CoverVisible, IconButton, SectionHeader, Shelf, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
-import { homeShelfRowHeight, radioCardRowHeight } from '@/components/ui/cardLayout'
 import { LIST_IDS } from '@/config/constant'
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
 import { useI18n } from '@/lang'
-import { useFontSize } from '@/store/common/hook'
 import type { ListInfoItem } from '@/store/songlist/state'
 import { useTheme } from '@/store/theme/hook'
 import { toast } from '@/utils/tools'
@@ -115,12 +113,6 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     restored.current = true
     ref.current?.scrollToOffset({ offset: Math.min(initialOffset.current, max), animated: false })
   }
-  const scale = useFontSize() * useWindowDimensions().fontScale
-  const rowHeight = (section: HomeSection) => {
-    if (section.radio) return radioCardRowHeight(scale)
-    if (section.playlists?.length) return homeShelfRowHeight(scale)
-    return section.songs?.length ? homeShelfRowHeight(scale, 1) : size.touch * 2 + space.gutter
-  }
   if (selected) {
     const section = sections.find(item => item.id == selected)
     return section ? <SectionContent section={section} componentId={componentId} full onOpen={onOpen} /> : null
@@ -132,7 +124,6 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     </View>}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     initialNumToRender={4} windowSize={5} onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={viewabilityConfig}
-    getItemLayout={(_, index) => ({ index, length: rowHeight(sections[index]), offset: sections.slice(0, index).reduce((y, section) => y + rowHeight(section), headerHeight) })}
     onContentSizeChange={(_, height) => { contentHeight.current = height; restore() }}
     onScrollBeginDrag={() => { restored.current = true }}
     onScroll={({ nativeEvent }) => {
@@ -140,7 +131,8 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
       if (restored.current) saveOffset(offset)
       setHeaderVisible(offset < headerHeight || offset == 0)
     }} scrollEventThrottle={16}
-    renderItem={({ item }) => <View style={{ height: rowHeight(item) }}>
+    // 每栏按自己最高的卡片排版，栏底统一留 space.medium：下一栏标题行本身上方还有约 8dp，合起来和雷达歌单下方的间距一致
+    renderItem={({ item }) => <View style={{ paddingBottom: space.medium }}>
       <CoverVisible.Provider value={visible.has(item.id)}>
         {item.radio
           ? <RadioCard title={item.title} radioId={item.radio.id} preview={item.songs?.[0]} loading={item.loading} error={item.error}

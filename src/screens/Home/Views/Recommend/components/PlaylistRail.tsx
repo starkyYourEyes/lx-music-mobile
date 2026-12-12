@@ -36,7 +36,7 @@ export default function PlaylistItem({ item, full, onOpen }: Props) {
         <PlaylistRow title={item.name} cover={item.img} subtitle={subtitle}
           onPress={open} onLongPress={open} /></View>{control}</View>
     : <View>
-        <CoverCard title={item.name} uri={item.img} subtitle={subtitle} shape="square" size={size.shelfCard} onPress={open} />
+        <CoverCard title={item.name} uri={item.img} subtitle={subtitle} shape="square" size={size.shelfCard} reserveSubtitle={false} onPress={open} />
         {control && <View pointerEvents="box-none" style={styles.coverControl}>{control}</View>}
       </View>
 }

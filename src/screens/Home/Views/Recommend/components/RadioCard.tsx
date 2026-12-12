@@ -65,7 +65,7 @@ export default function RadioCard({ title, radioId, preview, loading, error, onS
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: space.gutter, paddingVertical: space.small },
+  wrap: { paddingHorizontal: space.gutter, paddingTop: space.small },
   card: { flexDirection: 'row', alignItems: 'center', padding: space.medium, borderRadius: radius.card },
   icon: { width: radioCardCover, height: radioCardCover, borderRadius: radius.cover, justifyContent: 'center', alignItems: 'center' },
   text: { flex: 1, marginHorizontal: space.medium, justifyContent: 'center' },
