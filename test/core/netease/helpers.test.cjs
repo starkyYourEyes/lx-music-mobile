@@ -15,22 +15,13 @@ const {
   createDefaultListeningTimeStats,
   normalizeListeningTimeStats,
   addListeningTime,
-  createNeteaseEapiHeader,
-  createNeteaseEapiCookie,
-  createLoginQrKeyPayload,
-  createLoginQrCheckPayload,
-  createLoginQrUrl,
   createLoginQrImage,
   createLoginQrRenderSpec,
-  createNeteasePcDeviceId,
-  NETEASE_PC_EAPI_USER_AGENT,
   normalizeNeteaseSong,
   normalizeHomepagePlaylistResource,
   mergeNeteasePlaylists,
   applyPlaylistSummary,
   buildRecommendSpecialCards,
-  mergeNeteaseCookies,
-  normalizeNeteaseCookie,
   shouldContinueLoginQrPolling,
   PRIVATE_RADAR_PLAYLIST_ID,
   PRIVATE_FM_CARD_ID,
@@ -192,45 +183,8 @@ test('listening time accumulates total daily and song stats', () => {
   assert.equal(stats.songs['wy:1'].name, 'A2')
 })
 
-test('desktop qr login payloads match enhanced netease api modules', () => {
-  const header = createNeteaseEapiHeader({
-    now: 1700000000123,
-    random: 7,
-    deviceId: 'device-id',
-  })
-
-  assert.deepEqual(header, {
-    osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
-    deviceId: 'device-id',
-    os: 'pc',
-    appver: '3.1.17.204416',
-    versioncode: '140',
-    mobilename: '',
-    buildver: '1700000000',
-    resolution: '1920x1080',
-    __csrf: '',
-    channel: 'netease',
-    requestId: '1700000000123_0007',
-  })
-  assert.deepEqual(createLoginQrKeyPayload(header), {
-    type: 3,
-    header,
-  })
-  assert.deepEqual(createLoginQrCheckPayload('qr-key', header), {
-    key: 'qr-key',
-    type: 3,
-    header,
-  })
-  assert.equal(
-    createNeteaseEapiCookie(header),
-    'osver=Microsoft-Windows-10-Professional-build-19045-64bit; deviceId=device-id; os=pc; appver=3.1.17.204416; versioncode=140; mobilename=; buildver=1700000000; resolution=1920x1080; __csrf=; channel=netease; requestId=1700000000123_0007',
-  )
-})
-
 test('desktop qr login creates scan-friendly qr artwork', () => {
-  const qrurl = createLoginQrUrl('qr-key')
-  assert.equal(qrurl, 'https://music.163.com/login?codekey=qr-key')
-
+  const qrurl = 'https://music.163.com/login?codekey=qr-key'
   const qrimg = createLoginQrImage(qrurl, { cellSize: 6, margin: 4 })
   assert.match(qrimg, /^data:image\/gif;base64,/)
 
@@ -245,44 +199,6 @@ test('desktop qr login creates scan-friendly qr artwork', () => {
   assert.equal(spec.modules.at(-1).some(Boolean), false)
   assert.equal(spec.modules.some(row => row[0]), false)
   assert.equal(spec.modules.some(row => row.at(-1)), false)
-})
-
-test('desktop qr login uses a desktop client device profile', () => {
-  const randomValues = [0, 0.0625, 0.5, 0.999]
-  let index = 0
-  const deviceId = createNeteasePcDeviceId(() => {
-    const value = randomValues[index % randomValues.length]
-    index += 1
-    return value
-  })
-
-  assert.equal(deviceId.length, 52)
-  assert.match(deviceId, /^[0-9A-F]{52}$/)
-  assert.equal(deviceId.startsWith('lx_mobile'), false)
-  assert.match(NETEASE_PC_EAPI_USER_AGENT, /Windows NT 10\.0/)
-  assert.match(NETEASE_PC_EAPI_USER_AGENT, /NeteaseMusicDesktop/)
-
-  const header = createNeteaseEapiHeader({ now: 1700000000123, random: 7, deviceId })
-  assert.equal(header.os, 'pc')
-  assert.equal(header.deviceId, deviceId)
-  assert.equal(header.channel, 'netease')
-})
-
-test('desktop eapi header carries login cookies when present', () => {
-  const header = createNeteaseEapiHeader({
-    now: 1700000000123,
-    random: 7,
-    deviceId: 'device-id',
-    cookie: {
-      MUSIC_U: 'music-u-token',
-      MUSIC_A: 'music-a-token',
-    },
-  })
-
-  assert.equal(header.os, 'pc')
-  assert.equal(header.MUSIC_U, 'music-u-token')
-  assert.equal(header.MUSIC_A, 'music-a-token')
-  assert.match(createNeteaseEapiCookie(header), /MUSIC_U=music-u-token/)
 })
 
 test('homepage playlist resources use desktop block image and creator fields', () => {
@@ -408,31 +324,6 @@ test('WY song normalization creates LX online music info', () => {
       _qualitys: { '128k': { size: '500.00B' }, '320k': { size: '1000.00B' } },
     },
   })
-})
-
-test('cookie merge preserves login tokens and applies partial response updates', () => {
-  assert.equal(
-    mergeNeteaseCookies(
-      'MUSIC_U=login-token; __csrf=old-token',
-      ['__csrf=new-token; Path=/; HttpOnly', 'NMTID=device-token; Max-Age=31536000'],
-    ),
-    'MUSIC_U=login-token; __csrf=new-token; NMTID=device-token',
-  )
-})
-
-test('RN 拼接的 Set-Cookie 保留登录凭据并过滤属性和 Expires 日期', () => {
-  const joined = 'MUSIC_R_T=111; Max-Age=2147483647; Expires=Sun, 28 Dec 2094 13:20:45 GMT; Path=/eapi/feedback; HTTPOnly, MUSIC_U=00SECRET; Max-Age=15552000; Expires=Mon, 08 Jun 2027 10:06:38 GMT; Path=/; HTTPOnly, __csrf=abc; Path=/; HTTPOnly'
-  assert.equal(mergeNeteaseCookies('', joined), 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc')
-})
-
-test('RN 拼接在 Path 属性后的 MUSIC_U 也能合并', () => {
-  const joined = 'NMTID=n1; Max-Age=315360000; Path=/, MUSIC_U=00SECRET; Max-Age=15552000; Path=/'
-  assert.equal(mergeNeteaseCookies('', joined), 'NMTID=n1; MUSIC_U=00SECRET')
-})
-
-test('规范化恢复旧格式污染的 cookie 名', () => {
-  const legacy = 'MUSIC_R_T=111; HTTPOnly, MUSIC_U=00SECRET; HTTPOnly, __csrf=abc'
-  assert.equal(normalizeNeteaseCookie(legacy), 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc')
 })
 
 test('login QR polling continues only for waiting and scanned states', () => {

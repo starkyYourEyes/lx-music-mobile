@@ -1,6 +1,5 @@
 const qrcode = require('qrcode-generator')
 
-const NETEASE_PC_EAPI_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.18.203152'
 const DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR = ':'
 const DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX = 'daily_song_category'
 const DAILY_RECOMMEND_CARD_ID = 'wy_daily_recommend'
@@ -15,68 +14,6 @@ const RECOMMEND_HOME_SECTION_IDS = [
   'recommendPlaylists',
   'charts',
 ]
-
-const COOKIE_ATTRIBUTE_NAMES = new Set([
-  'domain',
-  'expires',
-  'httponly',
-  'max-age',
-  'path',
-  'samesite',
-  'secure',
-])
-
-/**
- * @param {unknown} value
- * @param {Map<string, string>} [target]
- */
-const collectCookiePairs = (value, target = new Map()) => {
-  const values = Array.isArray(value) ? value : [value]
-  for (const rawValue of values) {
-    if (!rawValue) continue
-    // RN joins Set-Cookie headers with commas. The comma in an Expires date stays in its attribute.
-    for (const part of String(rawValue).split(/;|,\s*(?=[^;,=\s]+=)/)) {
-      const index = part.indexOf('=')
-      if (index < 1) continue
-      const name = part.slice(0, index).trim()
-      if (!name || COOKIE_ATTRIBUTE_NAMES.has(name.toLowerCase())) continue
-      target.set(name, part.slice(index + 1).trim())
-    }
-  }
-  return target
-}
-
-const mergeNeteaseCookies = (oldCookie, nextCookie) => {
-  const cookies = collectCookiePairs(oldCookie)
-  collectCookiePairs(nextCookie, cookies)
-  return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
-}
-
-const normalizeNeteaseCookie = value => mergeNeteaseCookies('', value)
-
-// 与桌面端 NeteaseCloudMusicApi（util/request.js processCookieObject）一致，给请求 cookie 补上设备字段；
-// 缺这些字段时 weapi 会被风控拒绝（-460）。只补缺的，不改已有的值；登录接口不带 NMTID。
-const createNeteaseRequestCookie = (cookie, rawOptions) => {
-  const options = rawOptions ?? {}
-  const cookies = collectCookiePairs(cookie)
-  const nuid = cookies.get('_ntes_nuid') || String(options.nuid ?? '')
-  const now = Math.floor(Number(options.now ?? Date.now()) || Date.now())
-  const fields = [
-    ['__remember_me', 'true'],
-    ['_ntes_nuid', nuid],
-    ['_ntes_nnid', `${nuid},${now}`],
-    ['WEVNSM', '1.0.0'],
-    ['osver', 'Microsoft-Windows-10-Professional-build-19045-64bit'],
-    ['os', 'pc'],
-    ['channel', 'netease'],
-    ['appver', '3.1.17.204416'],
-  ]
-  if (!String(options.uri ?? '').includes('login')) fields.push(['NMTID', String(options.nmtid ?? '')])
-  for (const [name, value] of fields) {
-    if (!cookies.get(name)) cookies.set(name, value)
-  }
-  return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
-}
 
 const shouldContinueLoginQrPolling = code => code == 801 || code == 802
 
@@ -372,66 +309,6 @@ const acceptListeningSession = (stats, song, sessionId, date = new Date()) => {
   return true
 }
 
-const createNeteaseEapiHeader = rawOptions => {
-  const options = rawOptions ?? {}
-  const now = Math.floor(Number(options.now ?? Date.now()) || Date.now())
-  const random = Math.floor(Number(options.random ?? Math.random() * 1000) || 0)
-  const header = {
-    osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
-    deviceId: String(options.deviceId ?? ''),
-    os: 'pc',
-    appver: '3.1.17.204416',
-    versioncode: '140',
-    mobilename: '',
-    buildver: String(now).slice(0, 10),
-    resolution: '1920x1080',
-    __csrf: '',
-    channel: 'netease',
-    requestId: `${now}_${String(random).padStart(4, '0')}`,
-  }
-  const cookie = options.cookie
-  if (cookie && typeof cookie == 'object') {
-    if (cookie.__csrf) header.__csrf = cookie.__csrf
-    if (cookie.MUSIC_U) header.MUSIC_U = cookie.MUSIC_U
-    if (cookie.MUSIC_A) header.MUSIC_A = cookie.MUSIC_A
-  }
-  return header
-}
-
-const createNeteasePcDeviceId = (random = Math.random) => {
-  const hexChars = '0123456789ABCDEF'
-  let deviceId = ''
-  for (let index = 0; index < 52; index += 1) {
-    deviceId += hexChars[Math.floor(random() * hexChars.length)]
-  }
-  return deviceId
-}
-
-const createNeteaseEapiCookie = header => {
-  return Object.keys(header).map(key => {
-    return `${encodeURIComponent(key)}=${encodeURIComponent(header[key] ?? '')}`
-  }).join('; ')
-}
-
-const createLoginQrKeyPayload = header => {
-  return {
-    type: 3,
-    header,
-  }
-}
-
-const createLoginQrCheckPayload = (key, header) => {
-  return {
-    key,
-    type: 3,
-    header,
-  }
-}
-
-const createLoginQrUrl = key => {
-  return `https://music.163.com/login?codekey=${String(key)}`
-}
-
 const createQr = (value, errorCorrectionLevel = 'M') => {
   const qr = qrcode(0, errorCorrectionLevel)
   qr.addData(String(value))
@@ -659,17 +536,12 @@ const normalizeNeteaseSong = (song, privilege, extraMeta = {}) => {
 }
 
 module.exports = {
-  NETEASE_PC_EAPI_USER_AGENT,
   DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR,
   DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX,
   DAILY_RECOMMEND_CARD_ID,
   PRIVATE_FM_CARD_ID,
   PRIVATE_RADAR_PLAYLIST_ID,
   RECOMMEND_HOME_SECTION_IDS,
-  collectCookiePairs,
-  mergeNeteaseCookies,
-  normalizeNeteaseCookie,
-  createNeteaseRequestCookie,
   shouldContinueLoginQrPolling,
   getDailySongCategoryTagKey,
   parseDailySongCategoryTagKey,
@@ -688,12 +560,6 @@ module.exports = {
   createDefaultListeningTimeStats,
   normalizeListeningTimeStats,
   addListeningTime,
-  createNeteasePcDeviceId,
-  createNeteaseEapiHeader,
-  createNeteaseEapiCookie,
-  createLoginQrKeyPayload,
-  createLoginQrCheckPayload,
-  createLoginQrUrl,
   createLoginQrImage,
   createLoginQrRenderSpec,
   normalizeHomepagePlaylistResource,

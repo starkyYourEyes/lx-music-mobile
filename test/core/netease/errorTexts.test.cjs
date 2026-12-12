@@ -1,6 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const neteaseModule = require('../../helpers/netease-module.cjs')
+const { loadPlatformApi } = require('../../helpers/load-platform-api.cjs')
+const { PlatformRequestError } = loadPlatformApi('errors')
 const zh = require('../../../src/lang/zh-cn.json')
 
 global.i18n = { t: key => zh[key] }
@@ -39,13 +41,12 @@ const assertLoginRetry = async(service, promise) => {
   })
 }
 
-// src/utils/request.js:28-31 将 Aborted 和 Network request failed 分别改写为 requestMsg.timeout
-// 和 requestMsg.notConnectNetwork（src/utils/message.ts:4、6）。这里的假 httpFetch 直接抛出改写后的错误。
-for (const [name, message] of [
-  ['请求超时：httpFetch 报 Aborted 时提示"请求超时"', '请求超时'],
-  ['连不上：报 Network request failed 时提示"无法连接到服务器"', '无法连接到服务器'],
+// 假客户端抛出共享库的传输错误，由真实的 callNetease 还原原有提示。
+for (const [name, kind, message] of [
+  ['请求超时：httpFetch 报 Aborted 时提示"请求超时"', 'timeout', '请求超时'],
+  ['连不上：报 Network request failed 时提示"无法连接到服务器"', 'network', '无法连接到服务器'],
 ]) {
-  const rejectRequest = async() => { throw new Error(message) }
+  const rejectRequest = async() => { throw new PlatformRequestError(kind, 'transport failure') }
 
   test(name, async() => {
     const service = neteaseModule(rejectRequest)

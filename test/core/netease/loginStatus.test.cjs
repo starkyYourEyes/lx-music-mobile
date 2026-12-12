@@ -13,8 +13,6 @@ const deferred = () => {
 const empty = { isLoggedIn: false, profile: null }
 const account = { cookie: 'MUSIC_U=private', status, updatedAt: 1 }
 global.i18n = { t: key => zh[key] }
-// weapi 请求会在已存 cookie 之后补上设备字段（见 requestCookie.test.cjs），这里只比较已存部分
-const storedPart = cookie => String(cookie).split('; __remember_me=')[0]
 
 test('简繁中文语言文件用汉字保存登录重试提示', () => {
   const { readFileSync } = require('node:fs')
@@ -72,7 +70,21 @@ test('确认 profile 后持久化登录状态', async() => {
   assert.deepEqual(persisted.value.status, confirmed)
 })
 
-test('扫码请求禁用共享 CookieJar，803 后用规范化的 cookie 确认并保存账号', async() => {
+test('刷新登录状态只合并响应头，移除过期和空值的凭据', async() => {
+  const persisted = { value: account }
+  const service = neteaseModule(async() => ({
+    statusCode: 200,
+    body: { code: 200, cookie: 'ignored=fixture' },
+    headers: { 'Set-Cookie': ['old=expired; Max-Age=0', 'cleared=; Path=/', 'added=fresh'] },
+  }), persisted)
+  await service.refreshLoginStatus('keep=fixture; old=fixture; cleared=fixture')
+  assert.ok(persisted.value.cookie === 'keep=fixture; added=fresh')
+  await neteaseModule(async() => ({ statusCode: 200, body: { code: 200, cookie: 'ignored=fixture' } }), persisted)
+    .refreshLoginStatus(persisted.value.cookie)
+  assert.ok(persisted.value.cookie === 'keep=fixture; added=fresh')
+})
+
+test('扫码请求不传 cookie，803 后用规范化的 cookie 确认并保存账号', async() => {
   const joined = 'NMTID=n1; Max-Age=315360000; Path=/, MUSIC_U=00SECRET; Path=/; HTTPOnly, __csrf=abc; Path=/'
   const expectedCookie = 'NMTID=n1; MUSIC_U=00SECRET; __csrf=abc'
   const persisted = { value: null }
@@ -87,23 +99,24 @@ test('扫码请求禁用共享 CookieJar，803 后用规范化的 cookie 确认�
   const { key } = await service.createLoginQr()
   const result = await service.checkLoginQr(key)
   assert.deepEqual(requests.map(({ path }) => path), ['/eapi/login/qrcode/unikey', '/eapi/login/qrcode/client/login', '/weapi/w/nuser/account/get'])
-  for (const { path, options } of requests) assert.equal(options.credentials, 'omit', path)
-  assert.equal(storedPart(requests[2].options.headers.Cookie), expectedCookie)
+  assert.ok(requests[0].options.headers.Cookie === '')
+  assert.ok(requests[1].options.headers.Cookie === '')
+  assert.ok(requests[2].options.headers.Cookie === expectedCookie)
   assert.equal(result.isLoggedIn, true)
   assert.equal(persisted.value.cookie, expectedCookie)
 })
 
-test('歌单和每日推荐的 weapi 与 api 请求都禁用共享 CookieJar', async() => {
+test('歌单和每日推荐的 weapi 与 api 请求都传入已存 cookie', async() => {
   const requests = []
   const service = neteaseModule(async(url, options) => {
-    requests.push({ path: new URL(url).pathname, credentials: options.credentials })
+    requests.push({ path: new URL(url).pathname, hasStoredCookie: options.headers.Cookie === account.cookie })
     return { body: { code: 200, playlist: [] } }
   }, { value: account })
   await service.getUserPlaylists()
   await service.getDailySongCategorySongs('1', '2')
   assert.ok(requests.some(({ path }) => path == '/weapi/user/playlist'))
   assert.ok(requests.some(({ path }) => path == '/api/pc/daily/rcmd/block'))
-  for (const { path, credentials } of requests) assert.equal(credentials, 'omit', path)
+  for (const { path, hasStoredCookie } of requests) assert.ok(hasStoredCookie, path)
 })
 
 test('旧格式 cookie 在读时修复，首次账号确认直接使用修复后的值', async() => {
@@ -112,28 +125,24 @@ test('旧格式 cookie 在读时修复，首次账号确认直接使用修复后
   const persisted = { value: { ...account, cookie: legacy } }
   const requests = []
   const service = neteaseModule(async(url, options) => {
-    requests.push([new URL(url).pathname, storedPart(options.headers.Cookie)])
+    requests.push([new URL(url).pathname, options.headers.Cookie === expectedCookie])
     return { statusCode: 200, body: { code: 200, profile: status.profile } }
   }, persisted)
   assert.equal((await service.getAccountData()).cookie, expectedCookie)
   assert.equal(persisted.value.cookie, legacy)
   await service.getAccountStatus()
-  assert.deepEqual(requests, [['/weapi/w/nuser/account/get', expectedCookie]])
+  assert.deepEqual(requests, [['/weapi/w/nuser/account/get', true]])
 })
 
 test('登出使用规范化后的旧 cookie，请求失败仍清空账号', async() => {
   const persisted = { value: { ...account, cookie: 'MUSIC_R_T=111; HTTPOnly, MUSIC_U=00SECRET; HTTPOnly, __csrf=abc' } }
   const requests = []
   const service = neteaseModule(async(url, options) => {
-    requests.push({ path: new URL(url).pathname, cookie: storedPart(options.headers.Cookie), credentials: options.credentials })
+    requests.push({ path: new URL(url).pathname, normalized: options.headers.Cookie === 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc' })
     throw new Error('offline')
   }, persisted)
   await service.logout()
-  assert.deepEqual(requests, [{
-    path: '/weapi/logout',
-    cookie: 'MUSIC_R_T=111; MUSIC_U=00SECRET; __csrf=abc',
-    credentials: 'omit',
-  }])
+  assert.deepEqual(requests, [{ path: '/weapi/logout', normalized: true }])
   assert.deepEqual(persisted.value, { cookie: '', status: empty, updatedAt: 0 })
 })
 
@@ -149,16 +158,16 @@ test('登出时旧 cookie 仅含属性则跳过请求并清空账号', async() =
   assert.deepEqual(persisted.value, { cookie: '', status: empty, updatedAt: 0 })
 })
 
-test('首页 eapi header 带有解码后的登录凭据，非法百分号保留原值', async() => {
-  const cookie = 'NMTID=n1; HTTPOnly, MUSIC_U=00%2BSECRET; HTTPOnly, __csrf=raw%token'
-  let header
-  const service = neteaseModule(async(url, options) => {
-    if (url.endsWith('/eapi/batch')) header = options.form.header
-    return { body: { code: 200 } }
-  }, { value: { ...account, cookie } })
-  await service.getHomeRecommendation({ sections: ['styleSongs'] })
-  assert.equal(header?.MUSIC_U, '00+SECRET')
-  assert.equal(header.__csrf, 'raw%token')
+test('扫码 803 只有正文提供凭据时提示重试并跳过账号确认', async() => {
+  const requests = []
+  const service = neteaseModule(async url => {
+    requests.push(new URL(url).pathname)
+    if (url.endsWith('/unikey')) return { body: { unikey: 'key' } }
+    return { body: { code: 803, cookie: 'ignored=fixture' }, headers: {} }
+  })
+  const { key } = await service.createLoginQr()
+  await assert.rejects(service.checkLoginQr(key), { kind: 'transient' })
+  assert.deepEqual(requests, ['/eapi/login/qrcode/unikey', '/eapi/login/qrcode/client/login'])
 })
 
 test('扫码 803 仅返回 cookie 属性时提示重试并跳过账号确认', async() => {
@@ -190,7 +199,7 @@ for (const cookie of ['MUSIC_U=new', '']) {
     const persisted = { value: account }
     const service = neteaseModule(async url => {
       if (url.includes('unikey')) return { body: { code: 200, unikey: 'key' } }
-      if (url.includes('client/login')) return { body: { code: 803, cookie } }
+      if (url.includes('client/login')) return { body: { code: 803 }, headers: { 'set-cookie': cookie } }
       return { statusCode: 200, body: { code: -462 } }
     }, persisted)
     const { key } = await service.createLoginQr()
@@ -245,8 +254,8 @@ test('扫码期间启动的旧账号确认不能覆盖新账号', async() => {
   const response = deferred()
   const service = neteaseModule(async(url, options) => {
     if (url.includes('unikey')) return { body: { code: 200, unikey: 'key' } }
-    if (url.includes('client/login')) return { body: { code: 803, cookie: 'MUSIC_U=new' } }
-    if (storedPart(options.headers.Cookie) == account.cookie) {
+    if (url.includes('client/login')) return { body: { code: 803 }, headers: { 'set-cookie': 'MUSIC_U=new' } }
+    if (options.headers.Cookie == account.cookie) {
       started.resolve()
       return response.promise
     }

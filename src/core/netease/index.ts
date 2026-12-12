@@ -1,30 +1,53 @@
 import { log } from '@/utils/log'
-import { httpFetch } from '@/utils/request'
-import { eapi, weapi } from '@/utils/musicSdk/wy/utils/crypto'
 import { getNeteaseAccountData, saveNeteaseAccountData } from '@/utils/data'
 import { formatPlayCount } from '@/utils'
 import settingState from '@/store/setting/state'
-import { getDeviceProfile } from '@/core/platform/credentials'
-import { sha256Hex } from '@/core/platform/crypto'
+import { mergeSetCookie, parseCookie, serializeCookie } from '@/shared/platform-api/cookie'
+import { createNeteaseLoginQrUrl, parseNeteaseQrCheck, parseNeteaseQrKey } from '@/shared/platform-api/netease/account'
 import {
-  NETEASE_PC_EAPI_USER_AGENT,
-  createLoginQrCheckPayload,
+  checkNeteaseLoginQr,
+  createNeteaseHomepageBlockPageBatchEntry,
+  createNeteaseLoginQrKey,
+  createNeteasePcCustomizeBlockPageBatchEntry,
+  formatNeteaseClientTime,
+  getNeteaseBatch,
+  getNeteaseDailyRcmdBlock,
+  getNeteaseDailySongCategoryConfig,
+  getNeteaseDailySongCategorySongs,
+  getNeteaseHomepageBlockPage,
+  getNeteaseLoginStatus,
+  getNeteasePersonalFm,
+  getNeteasePersonalFmByMode,
+  getNeteasePersonalizedNewSongs,
+  getNeteasePersonalizedPlaylists,
+  getNeteasePlaylistSummaryV3,
+  getNeteasePlaylistTrackIdsV3,
+  getNeteasePlaylistTracksV3,
+  getNeteaseRecommendResource,
+  getNeteaseRecommendSongs,
+  getNeteaseSongDetail,
+  getNeteaseToplistDetail,
+  getNeteaseUserPlaylistPage,
+  likeNeteaseSong,
+  logoutNetease,
+  NETEASE_HOMEPAGE_BATCH_API as HOMEPAGE_BATCH_API,
+  NETEASE_PC_CUSTOMIZE_BATCH_API as PC_CUSTOMIZE_BATCH_API,
+  NETEASE_SONG_DETAIL_LIMIT,
+  removeNeteasePlaylistTracks,
+  saveNeteaseDailySongCategoryTag,
+  trashNeteasePersonalFmSong,
+} from '@/shared/platform-api/netease/endpoints'
+import { assertNeteaseOk, getNeteaseResponseMessage } from '@/shared/platform-api/netease/response'
+import { callNetease, neteaseClient } from './client'
+import {
   createLoginQrImage,
-  createLoginQrKeyPayload,
-  createLoginQrUrl,
-  createNeteaseEapiCookie,
-  createNeteaseEapiHeader,
-  createNeteaseRequestCookie,
   DAILY_RECOMMEND_CARD_ID,
-  collectCookiePairs,
   collectDailySongSeedCards,
   getDailySongCategoryPlaylistId,
   getDailySongCategoryTagKey,
   normalizeHomepagePlaylistResource,
-  normalizeNeteaseCookie,
   normalizeNeteaseSong,
   mergeNeteasePlaylists,
-  mergeNeteaseCookies,
   applyPlaylistSummary,
   parseDailySongCategoryTagKey,
   PRIVATE_RADAR_PLAYLIST_ID,
@@ -32,7 +55,6 @@ import {
 } from './helpers'
 
 type AnyObject = Record<string, any>
-type ResponseWithCookie<T> = T & { cookie?: string }
 
 const successCode = 200
 let accountGeneration = 0
@@ -42,8 +64,6 @@ export const getNeteaseAccountGeneration = () => accountGeneration
 export const cancelLoginQr = () => { accountGeneration++; loginQrGenerations.clear() }
 const playlistDetailLimit = 1000
 const playlistDetailPageLimit = 30
-const HOMEPAGE_BATCH_API = '/api/homepage/block/page'
-const PC_CUSTOMIZE_BATCH_API = '/api/pc/customize/block/page'
 const HOME_BLOCK_CODES = {
   radarPlaylists: 'PC_CUSTOMIZE_PLAYLIST_SLIDE_PAPE',
   styleSongs: 'HOMEPAGE_BLOCK_STYLE_RCMD',
@@ -71,38 +91,6 @@ const asObjectArray = (value: unknown): AnyObject[] => {
     : []
 }
 
-const normalizeCookie = (cookie: unknown): string => {
-  if (!cookie) return ''
-  if (Array.isArray(cookie)) return cookie.filter(Boolean).join(';')
-  return String(cookie)
-}
-
-const decodeCookieComponent = (value: string): string => {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
-const cookieToObject = (cookie: string): AnyObject => {
-  const data: AnyObject = {}
-  for (const [name, value] of collectCookiePairs(cookie)) {
-    data[decodeCookieComponent(name)] = decodeCookieComponent(value)
-  }
-  return data
-}
-
-const getResponseCookie = (body: unknown, headers: AnyObject | undefined) => {
-  const headerCookie = normalizeCookie(headers?.['set-cookie'] ?? headers?.['Set-Cookie'])
-  const bodyCookie = normalizeCookie(asOptionalObject(body)?.cookie)
-  return headerCookie || bodyCookie
-}
-
-const getResponseMessage = (body: AnyObject, fallback: string) => {
-  return String(body.message ?? body.msg ?? body.data?.message ?? body.data?.msg ?? fallback)
-}
-
 const normalizeProfile = (profile: any): LX.Netease.Profile | null => {
   if (!profile?.userId) return null
   return {
@@ -126,7 +114,7 @@ const createEmptyAccount = (): LX.Netease.NeteaseAccountData => ({
 export const getAccountData = async() => {
   await accountWriteTail
   const account = await getNeteaseAccountData()
-  return account ? { ...account, cookie: normalizeNeteaseCookie(account.cookie) } : createEmptyAccount()
+  return account ? { ...account, cookie: serializeCookie(parseCookie(account.cookie)) } : createEmptyAccount()
 }
 
 export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null, expected = accountGeneration) => {
@@ -144,87 +132,12 @@ export const saveAccountData = async(data: LX.Netease.NeteaseAccountData | null,
   await task
 }
 
-// _ntes_nuid 和 NMTID 由本机持久化的设备 GUID 派生：每次安装固定，不同盐保证两者互不相关，也不暴露 GUID
-const getNeteaseCookieDeviceIds = async() => {
-  const { KUGOU_API_GUID: guid } = await getDeviceProfile()
-  return {
-    nuid: sha256Hex(`${guid}:netease:_ntes_nuid`).slice(0, 32),
-    nmtid: sha256Hex(`${guid}:netease:NMTID`).slice(0, 16),
+const assertOk = (body: AnyObject, message: string, options?: { requireCode: boolean }) => {
+  try {
+    assertNeteaseOk(body, message, options)
+  } catch (error) {
+    throw new Error((error as Error).message)
   }
-}
-
-const fetchWeapi = async(url: string, data: AnyObject, cookie: string) => {
-  const requestCookie = createNeteaseRequestCookie(cookie, { uri: url, ...await getNeteaseCookieDeviceIds() })
-  const request = httpFetch(`https://music.163.com${url}`, {
-    method: 'post',
-    credentials: 'omit',
-    headers: {
-      Cookie: requestCookie,
-      Referer: 'https://music.163.com/',
-      origin: 'https://music.163.com',
-      'User-Agent': NETEASE_PC_EAPI_USER_AGENT,
-    },
-    form: weapi({
-      csrf_token: cookieToObject(cookie).__csrf ?? '',
-      ...data,
-    }),
-  })
-  return request.promise
-}
-
-const requestWeapi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
-  const { body, headers } = await fetchWeapi(url, data, cookie)
-  return {
-    ...(body as T),
-    cookie: getResponseCookie(body, headers as AnyObject | undefined),
-  }
-}
-
-const requestApi = async<T = AnyObject>(url: string, data: AnyObject = {}, cookie = ''): Promise<ResponseWithCookie<T>> => {
-  const request = httpFetch(`https://music.163.com${url}`, {
-    method: 'post',
-    credentials: 'omit',
-    headers: {
-      Cookie: cookie,
-      Referer: 'https://music.163.com/',
-      origin: 'https://music.163.com',
-      'User-Agent': NETEASE_PC_EAPI_USER_AGENT,
-    },
-    form: data,
-  })
-  const { body, headers } = await request.promise
-  return {
-    ...(body as T),
-    cookie: getResponseCookie(body, headers as AnyObject | undefined),
-  }
-}
-
-const requestEapi = async<T = AnyObject>(url: string, createData: (header: AnyObject) => AnyObject, cookie = ''): Promise<ResponseWithCookie<T>> => {
-  const apiPath = url.startsWith('/api/') ? url : `/api/${url.replace(/^\/+/, '')}`
-  const device = await getDeviceProfile()
-  const header = createNeteaseEapiHeader({
-    deviceId: sha256Hex(`${device.KUGOU_API_GUID}:netease`).slice(0, 52).toUpperCase(),
-    cookie: cookieToObject(cookie),
-  })
-  const data = createData(header)
-  const request = httpFetch(`https://interface.music.163.com/eapi/${apiPath.slice(5)}`, {
-    method: 'post',
-    credentials: 'omit',
-    headers: {
-      Cookie: createNeteaseEapiCookie(header),
-      'User-Agent': NETEASE_PC_EAPI_USER_AGENT,
-    },
-    form: eapi(apiPath, data),
-  })
-  const { body, headers } = await request.promise
-  return {
-    ...(body as T),
-    cookie: getResponseCookie(body, headers as AnyObject | undefined),
-  }
-}
-
-const assertOk = (body: AnyObject, message: string) => {
-  if (body?.code != null && Number(body.code) != successCode) throw new Error(getResponseMessage(body, message))
 }
 
 export class TransientLoginStatusError extends Error {
@@ -246,8 +159,8 @@ export const getSavedAccountStatus = async() => savedStatus(await getAccountData
 export const refreshLoginStatus = async(cookie: string, expected = accountGeneration): Promise<LX.Netease.AccountStatus> => {
   if (!cookie) return { isLoggedIn: false, profile: null }
 
-  const response = await fetchWeapi('/weapi/w/nuser/account/get', {}, cookie).catch(() => { throw transientLoginError() })
-  const { statusCode, headers } = response
+  const response = await callNetease(async() => getNeteaseLoginStatus(neteaseClient, cookie)).catch(() => { throw transientLoginError() })
+  const { status: statusCode } = response
   const object = asOptionalObject(response.body)
   const prototype: unknown = object && Object.getPrototypeOf(object)
   const body = prototype == null || prototype === Object.prototype ? object : null
@@ -257,7 +170,7 @@ export const refreshLoginStatus = async(cookie: string, expected = accountGenera
   const rawProfile = body.profile ?? body.data?.profile
   const profile = normalizeProfile(rawProfile)
   if (rawProfile != null && !profile) throw transientLoginError(statusCode, body)
-  const nextCookie = mergeNeteaseCookies(cookie, getResponseCookie(body, headers as AnyObject | undefined))
+  const nextCookie = mergeSetCookie(cookie, response.setCookie)
   const status = {
     isLoggedIn: !!profile,
     profile,
@@ -286,12 +199,12 @@ export const getAccountStatus = async(): Promise<LX.Netease.AccountStatus> => {
 export const createLoginQr = async(): Promise<LX.Netease.LoginQr> => {
   cancelLoginQr()
   const expected = accountGeneration
-  const keyBody = await requestEapi<AnyObject>('/api/login/qrcode/unikey', createLoginQrKeyPayload)
+  const response = await callNetease(async() => createNeteaseLoginQrKey(neteaseClient))
   if (expected != accountGeneration) throw new Error('登录已取消')
-  const key = keyBody.data?.unikey ?? keyBody.unikey
-  if (!key) throw new Error(getResponseMessage(keyBody, 'Failed to create login QR key'))
+  const key = parseNeteaseQrKey(response.body)
+  if (!key) throw new Error(getNeteaseResponseMessage(response.body, 'Failed to create login QR key'))
   loginQrGenerations.set(String(key), expected)
-  const qrurl = createLoginQrUrl(key)
+  const qrurl = createNeteaseLoginQrUrl(key)
 
   return {
     key,
@@ -303,10 +216,10 @@ export const createLoginQr = async(): Promise<LX.Netease.LoginQr> => {
 export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck> => {
   const expected = loginQrGenerations.get(key)
   if (expected == null || expected != accountGeneration) throw new Error('登录已取消')
-  const body = await requestEapi<AnyObject>('/api/login/qrcode/client/login', header => createLoginQrCheckPayload(key, header))
+  const response = await callNetease(async() => checkNeteaseLoginQr(neteaseClient, key))
   if (expected != accountGeneration) throw new Error('登录已取消')
-  const code = Number(body.code ?? 0)
-  const message = body.message ?? ''
+  const body = asObject(response.body)
+  const { code, message } = parseNeteaseQrCheck(body)
   if (code != 803) {
     return {
       code,
@@ -316,7 +229,7 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
     }
   }
 
-  const cookie = normalizeNeteaseCookie(body.cookie)
+  const cookie = mergeSetCookie('', response.setCookie)
   if (!cookie) throw transientLoginError(undefined, body)
   const status = await refreshLoginStatus(cookie, expected)
   if (expected != accountGeneration) throw new Error('登录已取消')
@@ -337,9 +250,9 @@ export const logout = async() => {
   accountWriteTail = clear.catch(() => {})
   await clear
   const account = await previous
-  const cookie = normalizeNeteaseCookie(account?.cookie)
+  const cookie = serializeCookie(parseCookie(account?.cookie ?? ''))
   if (cookie) {
-    await requestWeapi('/weapi/logout', {}, cookie).catch(() => null)
+    await callNetease(async() => logoutNetease(neteaseClient, cookie)).catch(() => null)
   }
 }
 
@@ -351,7 +264,8 @@ export const getUserPlaylists = async(kinds: readonly LX.PlatformPlaylistKind[] 
   const result = new Map<string, LX.PlatformPlaylistSummary>()
   const seen = new Set<string>()
   for (let offset = 0; offset < 100000; offset += 100) {
-    const body = await requestWeapi('/weapi/user/playlist', { uid: accountKey, limit: 100, offset, includeVideo: true }, account.cookie)
+    const response = await callNetease(async() => getNeteaseUserPlaylistPage(neteaseClient, { uid: accountKey, limit: 100, offset }, account.cookie))
+    const body = asObject(response.body)
     if (expected != accountGeneration) throw new Error('账号已改变')
     assertOk(body, '网易云歌单读取失败')
     if (!Array.isArray(body.playlist)) throw new Error('网易云歌单响应无效')
@@ -429,48 +343,28 @@ const parseBatchBlocks = (result: AnyObject, apiPath: string, errorMessage: stri
   return asObjectArray(body.data?.blocks)
 }
 
-const requestBatch = async(query: AnyObject, cookie: string) => {
-  const data: AnyObject = {}
-  for (const key of Object.keys(query)) {
-    if (/^\/api\//.test(key)) data[key] = query[key]
-  }
-  return requestEapi<AnyObject>('/api/batch', header => ({
-    ...data,
-    header,
-  }), cookie)
+const requestBatch = async(query: Record<string, string>, cookie: string) => {
+  const response = await callNetease(async() => getNeteaseBatch(neteaseClient, query, cookie))
+  return asObject(response.body)
 }
 
 const getHomepageBlocks = async(cookie: string, forceRefresh = false, blockCodes?: string[]) => {
-  const cursor = blockCodes?.length
-    ? JSON.stringify({ offset: 0, blockCodeOrderList: blockCodes })
-    : undefined
-  const body = await requestWeapi<AnyObject>('/weapi/homepage/block/page', {
-    refresh: forceRefresh,
-    cursor,
-    extInfo: JSON.stringify({ abInfo: { 'hp-new-homepageV3.1': 't3' } }),
-    newStyle: 'true',
-  }, cookie)
+  const response = await callNetease(async() => getNeteaseHomepageBlockPage(neteaseClient, { refresh: forceRefresh, blockCodes }, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load homepage blocks')
   return asObjectArray(body.data?.blocks)
 }
 
 const getHomepageBatchBlocks = async(cookie: string, forceRefresh = false, blockCodes: string[] = []) => {
   const result = await requestBatch({
-    [HOMEPAGE_BATCH_API]: JSON.stringify({
-      refresh: forceRefresh,
-      cursor: JSON.stringify({ offset: 0, blockCodeOrderList: blockCodes }),
-      extInfo: JSON.stringify({ abInfo: { 'hp-new-homepageV3.1': 't3' } }),
-      newStyle: true,
-    }),
+    [HOMEPAGE_BATCH_API]: createNeteaseHomepageBlockPageBatchEntry(blockCodes, forceRefresh),
   }, cookie)
   return parseBatchBlocks(result, HOMEPAGE_BATCH_API, 'Failed to load homepage batch blocks')
 }
 
 const getPcCustomizeBatchBlocks = async(cookie: string, forceRefresh = false, showType?: string) => {
   const result = await requestBatch({
-    [PC_CUSTOMIZE_BATCH_API]: JSON.stringify(showType
-      ? { showType, refresh: forceRefresh, offset: 0, limit: 20 }
-      : { newStyle: true, refresh: forceRefresh }),
+    [PC_CUSTOMIZE_BATCH_API]: createNeteasePcCustomizeBlockPageBatchEntry(forceRefresh, showType),
   }, cookie)
   return parseBatchBlocks(result, PC_CUSTOMIZE_BATCH_API, 'Failed to load pc customize batch blocks')
 }
@@ -481,21 +375,9 @@ const getHomeBatchBlocks = async(
   blockCodes: string[] = [],
   includePcCustomize = false,
 ) => {
-  const query: AnyObject = {}
-  if (blockCodes.length) {
-    query[HOMEPAGE_BATCH_API] = JSON.stringify({
-      refresh: forceRefresh,
-      cursor: JSON.stringify({ offset: 0, blockCodeOrderList: blockCodes }),
-      extInfo: JSON.stringify({ abInfo: { 'hp-new-homepageV3.1': 't3' } }),
-      newStyle: true,
-    })
-  }
-  if (includePcCustomize) {
-    query[PC_CUSTOMIZE_BATCH_API] = JSON.stringify({
-      newStyle: true,
-      refresh: forceRefresh,
-    })
-  }
+  const query: Record<string, string> = {}
+  if (blockCodes.length) query[HOMEPAGE_BATCH_API] = createNeteaseHomepageBlockPageBatchEntry(blockCodes, forceRefresh)
+  if (includePcCustomize) query[PC_CUSTOMIZE_BATCH_API] = createNeteasePcCustomizeBlockPageBatchEntry(forceRefresh)
   const result = await requestBatch(query, cookie)
   return {
     homepageBlocks: blockCodes.length
@@ -521,7 +403,8 @@ const getHomeBatchBlocks = async(
 
 export const getRecommendSongs = async(): Promise<LX.Music.MusicInfoOnline[]> => {
   const cookie = await getCookie(true)
-  const body = await requestWeapi<AnyObject>('/weapi/v3/discovery/recommend/songs', { total: true }, cookie)
+  const response = await callNetease(async() => getNeteaseRecommendSongs(neteaseClient, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load daily recommendations')
   const songs = asObjectArray(body.data?.dailySongs ?? body.recommend)
   const privileges = asObjectArray(body.data?.privileges ?? body.privileges)
@@ -533,9 +416,10 @@ export const getRecommendSongs = async(): Promise<LX.Music.MusicInfoOnline[]> =>
 export const getPrivateFm = async(params: LX.Netease.PrivateFmParams = {}): Promise<LX.Music.MusicInfoOnline[]> => {
   const cookie = await getCookie(true)
   const mode = params.mode ?? 'DEFAULT'
-  const body = mode == 'DEFAULT'
-    ? await requestWeapi<AnyObject>('/weapi/v1/radio/get', {}, cookie)
-    : await requestWeapi<AnyObject>('/weapi/v1/radio/get', { mode, limit: params.limit ?? 3 }, cookie)
+  const response = await callNetease(async() => mode == 'DEFAULT'
+    ? getNeteasePersonalFm(neteaseClient, cookie)
+    : getNeteasePersonalFmByMode(neteaseClient, { mode, limit: params.limit ?? 3 }, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load private FM')
   return normalizeSongs(asObjectArray(body.data ?? body.songs), asObjectArray(body.privileges))
 }
@@ -544,7 +428,8 @@ export const getPrivateFmSongs = getPrivateFm
 
 export const getDailySongCategories = async(): Promise<LX.Netease.DailySongCategory[]> => {
   const cookie = await getCookie(true)
-  const body = await requestWeapi<AnyObject>('/weapi/homepage/daily/song/config/get', { limit: 20 }, cookie)
+  const response = await callNetease(async() => getNeteaseDailySongCategoryConfig(neteaseClient, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load daily song categories')
   const categories = asObjectArray(body.data?.categorys ?? body.data?.categories ?? body.categorys)
   return categories.map(category => {
@@ -560,35 +445,12 @@ export const getDailySongCategories = async(): Promise<LX.Netease.DailySongCateg
   }).filter((category: LX.Netease.DailySongCategory) => category.categoryId && category.tags.length)
 }
 
-const getDailySongClientTime = (date = new Date()) => {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return [
-    date.getFullYear(),
-    pad(date.getMonth() + 1),
-    pad(date.getDate()),
-  ].join('-') + ' ' + [
-    pad(date.getHours()),
-    pad(date.getMinutes()),
-    pad(date.getSeconds()),
-  ].join(':')
-}
-
 const getDailySongCategorySeedMap = async(cookie: string): Promise<Map<string, string>> => {
   const seedMap = new Map<string, string>()
-  const body = await requestApi<AnyObject>('/api/pc/daily/rcmd/block', {
-    clientTime: getDailySongClientTime(),
-  }, cookie)
+  const response = await callNetease(async() => getNeteaseDailyRcmdBlock(neteaseClient, formatNeteaseClientTime(new Date()), cookie))
+  const body = asObject(response.body)
   collectDailySongSeedCards(body.data ?? body, seedMap)
   return seedMap
-}
-
-const saveDailySongCategoryTag = async(tag: Pick<LX.Netease.DailySongTag, 'categoryId' | 'tagId'>, cookie: string) => {
-  await requestWeapi<AnyObject>('/weapi/homepage/daily/song/tag/save', {
-    tags: JSON.stringify({
-      categoryId: Number.isFinite(Number(tag.categoryId)) ? Number(tag.categoryId) : tag.categoryId,
-      tagIds: [Number.isFinite(Number(tag.tagId)) ? Number(tag.tagId) : tag.tagId],
-    }),
-  }, cookie)
 }
 
 const normalizeDailySongCategorySongBody = (body: AnyObject, message = 'Failed to load daily song category') => {
@@ -605,8 +467,9 @@ const getSavedDailySongCategorySongs = async(
   tag: Pick<LX.Netease.DailySongTag, 'categoryId' | 'tagId'>,
   cookie: string,
 ): Promise<LX.Music.MusicInfoOnline[]> => {
-  await saveDailySongCategoryTag(tag, cookie)
-  const body = await requestWeapi<AnyObject>('/weapi/homepage/category/daily/song/list', {}, cookie)
+  await callNetease(async() => saveNeteaseDailySongCategoryTag(neteaseClient, tag, cookie))
+  const response = await callNetease(async() => getNeteaseDailySongCategorySongs(neteaseClient, undefined, cookie))
+  const body = asObject(response.body)
   return normalizeDailySongCategorySongBody(body)
 }
 
@@ -618,12 +481,9 @@ const getDailySongCategorySongsByTag = async(
   const songId = seedMap?.get(getDailySongCategoryTagKey(tag.categoryId, tag.tagId)) ?? ''
   if (!songId) return getSavedDailySongCategorySongs(tag, cookie)
 
-  const body = await requestWeapi<AnyObject>('/weapi/homepage/category/daily/song/list', {
-    source: 'homepage',
-    categoryId: tag.categoryId,
-    tagId: tag.tagId,
-    songId,
-  }, cookie)
+  const seed = { categoryId: tag.categoryId, tagId: tag.tagId, songId }
+  const response = await callNetease(async() => getNeteaseDailySongCategorySongs(neteaseClient, seed, cookie))
+  const body = asObject(response.body)
   if (body.data?.demote) return getSavedDailySongCategorySongs(tag, cookie)
   return normalizeDailySongCategorySongBody(body)
 }
@@ -672,11 +532,8 @@ export const getDailySongCategoryPlaylists = async(): Promise<LX.Netease.Playlis
 }
 
 const getPlaylistSummary = async(id: string, cookie: string): Promise<LX.Netease.Playlist | null> => {
-  const body = await requestWeapi<AnyObject>('/weapi/v3/playlist/detail', {
-    id,
-    n: 1,
-    s: 0,
-  }, cookie).catch(() => null)
+  const response = await callNetease(async() => getNeteasePlaylistSummaryV3(neteaseClient, id, cookie)).catch(() => null)
+  const body = asObject(response?.body)
   const playlist = asOptionalObject(body?.playlist)
   return normalizePlaylistList(playlist ? [playlist] : [])[0] ?? null
 }
@@ -888,15 +745,14 @@ const getHomeRecommendPlaylists = async(
 
 export const getRecommendPlaylists = async(limit = 12, removePrivateRecommend = false): Promise<LX.Netease.Playlist[]> => {
   const cookie = await getCookie()
-  const personalizedPromise = requestWeapi<AnyObject>('/weapi/personalized/playlist', { limit, total: true }, cookie).catch(() => null)
+  const personalizedPromise = callNetease(async() => getNeteasePersonalizedPlaylists(neteaseClient, limit, cookie)).catch(() => null)
   if (!cookie) {
-    const personalized = await personalizedPromise
+    const personalized = asObject((await personalizedPromise)?.body)
     return normalizePlaylistList(asObjectArray(personalized?.result ?? personalized?.playlists)).slice(0, limit)
   }
-  const privateList = cookie
-    ? await requestWeapi<AnyObject>('/weapi/v1/discovery/recommend/resource', { timestamp: Date.now() }, cookie).catch(() => null)
-    : null
-  const personalized = await personalizedPromise
+  const response = await callNetease(async() => getNeteaseRecommendResource(neteaseClient, Date.now(), cookie)).catch(() => null)
+  const privateList = asObject(response?.body)
+  const personalized = asObject((await personalizedPromise)?.body)
   let privateRecommend = normalizePlaylistList(asObjectArray(privateList?.recommend))
   if (privateRecommend.length) {
     if (removePrivateRecommend) privateRecommend = privateRecommend.slice(1)
@@ -911,7 +767,8 @@ export const getRecommendPlaylists = async(limit = 12, removePrivateRecommend = 
 
 export const getNewSongs = async(limit = 12): Promise<LX.Music.MusicInfoOnline[]> => {
   const cookie = await getCookie()
-  const body = await requestWeapi<AnyObject>('/weapi/personalized/newsong', { limit, areaId: 0, total: true }, cookie)
+  const response = await callNetease(async() => getNeteasePersonalizedNewSongs(neteaseClient, limit, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load new songs')
   const songs = asObjectArray(body.result).map(item => asOptionalObject(item.song) ?? item)
   return normalizeSongs(songs, [])
@@ -919,7 +776,8 @@ export const getNewSongs = async(limit = 12): Promise<LX.Music.MusicInfoOnline[]
 
 export const getCharts = async(limit = 8): Promise<LX.Netease.HomeChart[]> => {
   const cookie = await getCookie()
-  const body = await requestWeapi<AnyObject>('/weapi/toplist/detail', {}, cookie)
+  const response = await callNetease(async() => getNeteaseToplistDetail(neteaseClient, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load charts')
   return asObjectArray(body.list).slice(0, limit).map(item => ({
     id: String(item.id),
@@ -990,12 +848,10 @@ export const getHomeRecommendation = async(params: LX.Netease.HomeRecommendation
 const getSongDetailList = async(ids: string[], cookie: string): Promise<{ songs: AnyObject[], privileges: AnyObject[] }> => {
   const songs: AnyObject[] = []
   const privileges: AnyObject[] = []
-  for (let index = 0; index < ids.length; index += playlistDetailLimit) {
-    const chunkIds = ids.slice(index, index + playlistDetailLimit)
-    const body = await requestWeapi<AnyObject>('/weapi/v3/song/detail', {
-      c: `[${chunkIds.map(id => `{"id":${id}}`).join(',')}]`,
-      ids: `[${chunkIds.join(',')}]`,
-    }, cookie)
+  for (let index = 0; index < ids.length; index += NETEASE_SONG_DETAIL_LIMIT) {
+    const chunkIds = ids.slice(index, index + NETEASE_SONG_DETAIL_LIMIT)
+    const response = await callNetease(async() => getNeteaseSongDetail(neteaseClient, chunkIds, cookie))
+    const body = asObject(response.body)
     assertOk(body, 'Failed to load song details')
     songs.push(...asObjectArray(body.songs))
     privileges.push(...asObjectArray(body.privileges))
@@ -1004,12 +860,11 @@ const getSongDetailList = async(ids: string[], cookie: string): Promise<{ songs:
 }
 
 // trackCount 是要带回的完整歌曲数；trackIds 不受它影响，总是完整的
-const requestPlaylistDetail = async(id: string, cookie: string, trackCount = playlistDetailLimit) => {
-  const body = await requestWeapi<AnyObject>('/weapi/v3/playlist/detail', {
-    id,
-    n: trackCount,
-    s: 8,
-  }, cookie)
+const requestPlaylistDetail = async(id: string, cookie: string, trackCount: 0 | typeof playlistDetailLimit = playlistDetailLimit) => {
+  const response = await callNetease(async() => trackCount == 0
+    ? getNeteasePlaylistTrackIdsV3(neteaseClient, id, cookie)
+    : getNeteasePlaylistTracksV3(neteaseClient, id, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load playlist detail')
   const playlist = asObject(body.playlist)
   const trackIds: string[] = asObjectArray(playlist.trackIds)
@@ -1098,7 +953,8 @@ export const getDailySongCategoryPlaylistDetail = async(categoryId: string, tagI
 export const likeMusic = async(musicInfo: LX.Music.MusicInfo, like = true) => {
   const cookie = await getCookie(true)
   const id = getSongId(musicInfo)
-  const body = await requestWeapi<AnyObject>('/weapi/radio/like', { alg: 'itembased', trackId: id, like, time: '3' }, cookie)
+  const response = await callNetease(async() => likeNeteaseSong(neteaseClient, { trackId: id, like }, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to sync like')
   return body
 }
@@ -1106,11 +962,8 @@ export const likeMusic = async(musicInfo: LX.Music.MusicInfo, like = true) => {
 // 从歌单移除歌曲（我喜欢的音乐也用这个；radio/like 传 like=false 实测不会移除）
 export const removeFromPlaylist = async(pid: string, songIds: string[]): Promise<void> => {
   const cookie = await getCookie(true)
-  const request = async(ids: string[]) => requestWeapi<AnyObject>('/weapi/playlist/manipulate/tracks', { op: 'del', pid, trackIds: JSON.stringify(ids), imme: 'true' }, cookie)
-  let body = await request(songIds)
-  // 与上游 NeteaseCloudMusicApi 一致：512 时把 id 列表重复一遍再请求一次
-  if (Number(body.code) == 512) body = await request([...songIds, ...songIds])
-  if (Number(body.code) != successCode) throw new Error(getResponseMessage(body, 'Failed to remove songs from playlist'))
+  const response = await callNetease(async() => removeNeteasePlaylistTracks(neteaseClient, { pid, ids: songIds }, cookie))
+  assertOk(asObject(response.body), 'Failed to remove songs from playlist', { requireCode: true })
 }
 
 export const trashPrivateFmMusic = async(params: LX.Netease.PrivateFmTrashParams | LX.Music.MusicInfo) => {
@@ -1118,7 +971,8 @@ export const trashPrivateFmMusic = async(params: LX.Netease.PrivateFmTrashParams
   const musicInfo = 'musicInfo' in params ? params.musicInfo : params
   const time = 'time' in params ? params.time ?? Date.now() : Date.now()
   const id = getSongId(musicInfo)
-  const body = await requestWeapi<AnyObject>(`/weapi/radio/trash/add?alg=RT&songId=${id}&time=${time}`, {}, cookie)
+  const response = await callNetease(async() => trashNeteasePersonalFmSong(neteaseClient, { songId: id, time }, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to trash private FM song')
   return body
 }
@@ -1135,11 +989,12 @@ export const getMusicUrl = async({ musicInfo, quality }: LX.Netease.MusicUrlPara
   const cookie = await getCookie()
   const id = getSongId(musicInfo)
   const level = qualityLevelMap[quality] ?? 'standard'
-  const body = await requestWeapi<AnyObject>('/weapi/song/enhance/player/url/v1', {
+  const response = await callNetease(async() => neteaseClient.weapi('/weapi/song/enhance/player/url/v1', {
     ids: [Number(id)],
     level,
     encodeType: 'flac',
-  }, cookie)
+  }, cookie))
+  const body = asObject(response.body)
   assertOk(body, 'Failed to load WY music URL')
   return body.data?.[0]?.url ?? ''
 }
