@@ -1,5 +1,6 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import { getCookieValue, mergeCookieUpdates } from './auth'
+import { withQQHeaders } from './headers'
 import { createQQMusicFallbackGuid } from './request'
 
 const REFRESH_URL = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
@@ -206,12 +207,12 @@ export const createQQMusicCredentialService = ({
       const response = await fetchImpl(REFRESH_URL, {
         method: 'POST',
         signal: controller.signal,
-        headers: {
+        headers: withQQHeaders(REFRESH_URL, {
           'Content-Type': 'application/json',
           Origin: 'https://y.qq.com',
           Referer: 'https://y.qq.com/',
           Cookie: cookie,
-        },
+        }),
         body,
       })
       if (!response.ok) throw new Error()

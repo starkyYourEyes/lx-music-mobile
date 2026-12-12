@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const path = require('node:path')
 const load = require('../../helpers/load-ts-module.cjs')
 
 test('加载 runtime.ts 时注入了 md5、sha256Hex、randomInt', () => {
@@ -14,6 +15,6 @@ test('加载 runtime.ts 时注入了 md5、sha256Hex、randomInt', () => {
 })
 
 test('index.ts 的第一条 import 是 ./runtime', () => {
-  const source = fs.readFileSync('src/core/platform/index.ts', 'utf8')
+  const source = fs.readFileSync(path.resolve(__dirname, '../../../src/core/platform/index.ts'), 'utf8')
   assert.equal(source.match(/^\s*import\b.*$/m)?.[0].trim(), "import './runtime'")
 })

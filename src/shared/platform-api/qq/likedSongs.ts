@@ -2,6 +2,7 @@
 import type { MusicInfoTx } from '../types'
 import { getCookieValue } from './auth'
 import { createMusicuComm } from './feedback'
+import { withQQHeaders } from './headers'
 import { normalizeQQMusicTracks, QQMusicAuthError } from './song'
 
 const MUSICU_URL = 'https://u.y.qq.com/cgi-bin/musicu.fcg'
@@ -41,15 +42,16 @@ export const createQQMusicLikedSongService = ({
       controller.abort()
     }, 10_000)
     try {
-      const response = await fetchImpl(new URL(MUSICU_URL), {
+      const url = new URL(MUSICU_URL)
+      const response = await fetchImpl(url, {
         method: 'POST',
         signal: controller.signal,
-        headers: {
+        headers: withQQHeaders(url, {
           'Content-Type': 'application/json',
           Referer: 'https://y.qq.com/',
           Origin: 'https://y.qq.com',
           Cookie: cookie,
-        },
+        }),
         body,
       })
       if (!response.ok) throw new Error(LIKED_SONGS_ERROR)

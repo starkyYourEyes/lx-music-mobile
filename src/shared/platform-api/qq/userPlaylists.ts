@@ -1,6 +1,7 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import type { PlatformPlaylistKind, PlatformPlaylistSummary, QQProfile } from '../types'
 import { getCookieValue, getGtk } from './auth'
+import { withQQHeaders } from './headers'
 import { QQMusicAuthError } from './song'
 
 const USER_PLAYLIST_ERROR = 'QQ Music user playlists request failed'
@@ -116,10 +117,10 @@ export const createQQMusicUserPlaylistService = ({
       try {
         const response = await fetchImpl(url, {
           signal: controller.signal,
-          headers: {
+          headers: withQQHeaders(url, {
             Referer: 'https://y.qq.com/portal/profile.html',
             Cookie: cookie,
-          },
+          }),
         })
         if (response.status == 401 || response.status == 403) throw new QQMusicAuthError()
         if (!response.ok) throw new Error(USER_PLAYLIST_ERROR)

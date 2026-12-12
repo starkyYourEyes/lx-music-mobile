@@ -112,8 +112,9 @@ test('account-managed playlist identity separates providers, owners and categori
 
 const hashes = { md5: value => createHash('md5').update(value).digest('hex'), sha256Hex: value => createHash('sha256').update(value).digest('hex'), randomInt: () => 2 }
 const qqAuth = load('src/shared/platform-api/qq/auth.ts')
+const qqHeaders = load('src/shared/platform-api/qq/headers.ts')
 const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': { getPlatformRuntime: () => hashes } })
-const qqSong = load('src/shared/platform-api/qq/song.ts', { './auth': qqAuth, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
+const qqSong = load('src/shared/platform-api/qq/song.ts', { './auth': qqAuth, './headers': qqHeaders, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
 const cookie = 'uin=123; qqmusic_key=fixture'
 
 test('Kugou Android and Web signatures keep sorted query/body inputs and stable device identity', async() => {
@@ -376,17 +377,32 @@ test('late auth failure after account replacement cannot clear the new account',
   assert.equal(platform.getPlatformStatus('qq_music').profile.id, '456')
 })
 
-test('platform fetch keeps explicit credentials out of the persistent native cookie jar and configures QQ origin', async() => {
-  const original = global.fetch
-  let captured
-  global.fetch = async(url, options) => { captured = options; return { ok: true } }
-  try {
-    const { platformFetch } = load('src/core/platform/http.ts')
-    await platformFetch('https://u.y.qq.com/cgi-bin/musicu.fcg', { headers: { Cookie: cookie } })
-    assert.equal(captured.credentials, 'omit')
-    assert.equal(captured.headers.get('Cookie'), cookie)
-    assert.equal(captured.headers.get('Origin'), 'https://y.qq.com')
-    assert.equal(captured.headers.get('Referer'), 'https://y.qq.com/')
-    assert.match(captured.headers.get('User-Agent'), /QQMusic\/21\.16/)
-  } finally { global.fetch = original }
+test('platform fetch forwards only explicit headers and omits native credentials', async t => {
+  const { platformFetch } = load('src/core/platform/http.ts')
+  const request = t.mock.method(global, 'fetch', async() => ({ ok: true }))
+  await platformFetch('https://u.y.qq.com/cgi-bin/musicu.fcg', { headers: { Cookie: cookie } })
+  const [, captured] = request.mock.calls[0].arguments
+  assert.equal(captured.credentials, 'omit')
+  assert.ok(captured.headers.get('Cookie') === cookie)
+  assert.deepEqual([...captured.headers.keys()], ['cookie'])
+})
+
+test('QQ daily recommendations send the shared headers through platform fetch', async t => {
+  const { platformFetch } = load('src/core/platform/http.ts')
+  const { createQQMusicDailyRecommendService } = load('src/shared/platform-api/qq/dailyRecommend.ts', {
+    './auth': qqAuth,
+    './headers': qqHeaders,
+    './request': qqSign,
+    './song': qqSong,
+  })
+  const request = t.mock.method(global, 'fetch', async() => Response.json({ code: 0, req_1: { code: 0, data: { songlist: [] } } }))
+  const service = createQQMusicDailyRecommendService({ fetchImpl: platformFetch, getCookie: () => cookie })
+  await service.getDailyRecommendSongs()
+
+  assert.equal(request.mock.callCount(), 1)
+  const { headers } = request.mock.calls[0].arguments[1]
+  assert.equal(headers.get('User-Agent'), load('src/shared/platform-api/qq/headers.ts').QQ_RPC_USER_AGENT)
+  assert.match(headers.get('User-Agent'), /QQMusic\/21\.16/)
+  assert.equal(headers.get('Referer'), 'https://y.qq.com/')
+  assert.equal(headers.get('Origin'), 'https://y.qq.com')
 })

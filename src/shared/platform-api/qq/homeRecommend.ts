@@ -1,6 +1,7 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import type { MusicInfoTx, QQBrushMode, QQRecommendPlaylist, QQHomeRecommendation } from '../types'
 import { getCookieValue, getGtk } from './auth'
+import { withQQHeaders } from './headers'
 import {
   createQQMusicFallbackGuid,
   createQQMusicFallbackUid,
@@ -202,11 +203,11 @@ export const createQQMusicHomeRecommendService = ({
       const response = await fetchImpl(url, {
         method: 'POST',
         signal: controller.signal,
-        headers: {
+        headers: withQQHeaders(url, {
           'Content-Type': 'application/json',
           Referer: 'https://y.qq.com/',
           Cookie: cookie,
-        },
+        }),
         body: requestBody,
       })
       if (!response.ok) throw new Error(`${HOME_RECOMMEND_ERROR}: ${response.status}`)

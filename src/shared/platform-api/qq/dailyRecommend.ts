@@ -1,6 +1,7 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import type { MusicInfoTx } from '../types'
 import { getCookieValue, getGtk } from './auth'
+import { withQQHeaders } from './headers'
 import { normalizeQQMusicTracks, QQMusicAuthError } from './song'
 import {
   createQQMusicFallbackGuid,
@@ -70,11 +71,11 @@ export const createQQMusicDailyRecommendService = ({
       const response = await fetchImpl(url, {
         method: 'POST',
         signal: controller.signal,
-        headers: {
+        headers: withQQHeaders(url, {
           'Content-Type': 'application/json',
           Referer: 'https://y.qq.com/',
           Cookie: cookie,
-        },
+        }),
         body,
       })
       if (!response.ok) throw new Error(`QQ Music daily recommendation request failed: ${response.status}`)

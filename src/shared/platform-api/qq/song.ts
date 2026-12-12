@@ -2,6 +2,7 @@
 import type { Quality, MusicQualityType, MusicQualityTypeMap, MusicInfoTx, QQRadioMode, QQGuessLikeRequest } from '../types'
 import { formatPlayTime, sizeFormate } from '../utils'
 import { getCookieValue } from './auth'
+import { withQQHeaders } from './headers'
 import {
   createQQMusicFallbackGuid,
   createQQMusicFallbackUid,
@@ -115,11 +116,11 @@ export const createQQMusicSongService = ({
       const response = await fetchImpl(url, {
         method: 'POST',
         signal: controller.signal,
-        headers: {
+        headers: withQQHeaders(url, {
           'Content-Type': 'application/json',
           Referer: 'https://y.qq.com/',
           Cookie: cookie,
-        },
+        }),
         body,
       })
       if (!response.ok) throw new Error(`${GUESS_LIKE_ERROR}: ${response.status}`)

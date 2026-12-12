@@ -5,7 +5,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { verifyPlatformApiCopy } = require('../helpers/platformApiCopy.cjs')
 
-const source = 'src/shared/platform-api'
+const source = path.resolve(__dirname, '../../src/shared/platform-api')
 
 test('副本与 manifest 一致', () => {
   const problems = verifyPlatformApiCopy(source)
@@ -31,4 +31,6 @@ test('能发现改过、多出、缺少的文件和 dirty', t => {
     fs.writeFileSync(file, JSON.stringify(manifest))
   }, '副本是带着未提交改动同步的（dirty）')
   check(dir => fs.unlinkSync(path.join(dir, 'manifest.json')), '找不到 manifest.json')
+  check(dir => fs.writeFileSync(path.join(dir, 'manifest.json'), '{'), 'manifest.json 格式不对')
+  check(dir => fs.writeFileSync(path.join(dir, 'manifest.json'), '{"files":[]}'), 'manifest.json 格式不对')
 })

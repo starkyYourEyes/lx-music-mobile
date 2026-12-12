@@ -1,6 +1,7 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import type { MusicInfoTx } from '../types'
 import { getCookieValue, getGtk } from './auth'
+import { withQQHeaders } from './headers'
 import {
   createQQMusicFallbackGuid,
   createQQMusicFallbackUid,
@@ -131,7 +132,7 @@ export const createQQMusicFeedbackService = ({
       const response = await fetchImpl(url, {
         method: 'POST',
         signal: controller.signal,
-        headers,
+        headers: withQQHeaders(url, headers),
         body,
       })
       if (!response.ok) throw new Error(FEEDBACK_ERROR)

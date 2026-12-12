@@ -6,8 +6,17 @@ const verifyPlatformApiCopy = dir => {
   const manifestPath = path.join(dir, 'manifest.json')
   if (!fs.existsSync(manifestPath)) return ['找不到 manifest.json']
 
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  const remaining = new Map(Object.entries(manifest.files))
+  const raw = fs.readFileSync(manifestPath, 'utf8')
+  let manifest
+  try {
+    manifest = JSON.parse(raw)
+  } catch {
+    return ['manifest.json 格式不对']
+  }
+  const files = manifest?.files
+  if (!files || typeof files !== 'object' || Array.isArray(files)) return ['manifest.json 格式不对']
+
+  const remaining = new Map(Object.entries(files))
   const problems = []
   if (manifest.dirty) problems.push('副本是带着未提交改动同步的（dirty）')
 
