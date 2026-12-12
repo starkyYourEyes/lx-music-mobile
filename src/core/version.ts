@@ -90,6 +90,9 @@ export const downloadUpdate = async() => {
     return
   }
   versionActions.setVersionInfo({ status: 'downloaded' })
+  // Android 10+ blocks the installer while the app is in the background, so make sure
+  // the 安装 button is waiting when the user comes back after 后台下载.
+  presentVersionDialog()
   await installUpdate()
 }
 

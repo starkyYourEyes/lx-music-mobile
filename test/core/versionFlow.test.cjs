@@ -173,3 +173,19 @@ test('tearing down the dialog host closes a shown version dialog so it can open 
   env.api.showModal()
   assert.equal(mocked.length, 2)
 })
+
+test('a finished background download brings the dialog back with the install button', async() => {
+  const hidden = setup()
+  await hidden.api.checkUpdate()
+  assert.equal(hidden.calls.presented.length, 1)
+  hidden.calls.presented[0].onClosed()
+  await hidden.api.downloadUpdate()
+  assert.equal(hidden.state.versionInfo.status, 'downloaded')
+  assert.equal(hidden.calls.presented.length, 2)
+  assert.equal(hidden.calls.installs, 1)
+
+  const shown = setup()
+  await shown.api.checkUpdate()
+  await shown.api.downloadUpdate()
+  assert.equal(shown.calls.presented.length, 1)
+})
