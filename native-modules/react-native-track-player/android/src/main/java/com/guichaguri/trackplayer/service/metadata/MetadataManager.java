@@ -373,6 +373,11 @@ public class MetadataManager {
         session.release();
     }
 
+    /** Puts the service in the foreground with the current notification, as an active session does. */
+    public void startForeground() {
+        service.startForeground(1, builder.build());
+    }
+
     private void updateNotification() {
         // Log.d(Utils.LOG, "updateNotification");
         // Log.e(Utils.LOG, Log.getStackTraceString(new Throwable()));

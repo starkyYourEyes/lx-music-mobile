@@ -58,27 +58,29 @@ public class MusicService extends HeadlessJsTaskService {
         }
     }
 
+    // MediaButtonReceiver starts this service with startForegroundService(), and Android requires
+    // startForeground() after every such start, even when the service is already running. The service
+    // is often running but out of the foreground (idle after launch, or after playback stopped), and
+    // skipping startForeground() there crashed the app ~30 s after a headset button press with
+    // ForegroundServiceDidNotStartInTimeException. So always call it, then restore the previous state.
     private void onStartForeground() {
-        boolean serviceForeground = false;
-
-        if(manager != null) {
-            // The session is only active when the service is on foreground
-            serviceForeground = manager.getMetadata().getSession().isActive();
+        if(manager != null && manager.getMetadata().getSession().isActive()) {
+            // Something is playing or paused: keep the real notification in the foreground
+            manager.getMetadata().startForeground();
+            return;
         }
 
-        if(!serviceForeground) {
-            ReactInstanceManager reactInstanceManager = getReactNativeHost().getReactInstanceManager();
-            ReactContext reactContext = reactInstanceManager.getCurrentReactContext();
+        String channel = Utils.getNotificationChannel(this);
+        startForeground(1, new NotificationCompat.Builder(this, channel).build());
 
-            // Checks whether there is a React activity
-            if(reactContext == null || !reactContext.hasCurrentActivity()) {
-                String channel = Utils.getNotificationChannel(this);
-
-                // Sets the service to foreground with an empty notification
-                startForeground(1, new NotificationCompat.Builder(this, channel).build());
-                // Stops the service right after
-                stopSelf();
-            }
+        ReactInstanceManager reactInstanceManager = getReactNativeHost().getReactInstanceManager();
+        ReactContext reactContext = reactInstanceManager.getCurrentReactContext();
+        if(reactContext == null || !reactContext.hasCurrentActivity()) {
+            // App in the background with nothing playing: stop the service right after, as before
+            stopSelf();
+        } else {
+            // App open with nothing playing: leave the foreground so no empty notification stays
+            stopForeground(true);
         }
     }
 
