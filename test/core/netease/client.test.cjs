@@ -71,8 +71,10 @@ test('超时用后台定时器，15 秒', async t => {
   await pending
   assert.equal(globalTimer.mock.callCount(), 0)
   assert.equal(timer.setTimeout.mock.callCount(), 1)
+  assert.equal(timer.setTimeout.mock.calls[0].this, timer)
   assert.equal(timer.setTimeout.mock.calls[0].arguments[1], 15000)
   assert.equal(timer.clearTimeout.mock.callCount(), 1)
+  assert.equal(timer.clearTimeout.mock.calls[0].this, timer)
   assert.equal(timer.clearTimeout.mock.calls[0].arguments[0], timerId)
 })
 
