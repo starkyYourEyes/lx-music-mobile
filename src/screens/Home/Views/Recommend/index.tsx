@@ -8,7 +8,7 @@ import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { normalizeRecommendHomeSectionOrder, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
 import { generation, initPlatformAccount, type Provider } from '@/core/platform'
-import { refreshPlatformPlaylists } from '@/core/platform/catalog'
+import { cachedPlatformPlaylists, refreshPlatformPlaylists } from '@/core/platform/catalog'
 import { pause, play } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
@@ -17,7 +17,7 @@ import { useComponentIds } from '@/store/common/hook'
 import { DAILY_RECOMMEND_TEMP_LIST_ID, loadDailyRecommendSongs, playDailyRecommend } from '@/store/dailyRecommend/action'
 import listState from '@/store/list/state'
 import { useIsPlay, usePlayInfo } from '@/store/player/hook'
-import { enterPrivateFmMode, preparePrivateFmQueue, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
+import { enterPrivateFmMode, NETEASE_FM_RADIO_ID, preparePrivateFmQueue, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
 import { usePrivateFmState } from '@/store/privateFm/hook'
 import { initRecentPlayList } from '@/store/recentPlay/action'
 import { useRecentPlayList } from '@/store/recentPlay/hook'
@@ -87,7 +87,8 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const fm = usePrivateFmState()
   const playing = useIsPlay()
   const playInfo = usePlayInfo()
-  const activeFm = fm.isPrivateFmActive && fm.privateFmList[0]?.source == source
+  // 只认这张卡片自己的电台：QQ 的猜你喜欢电台在播时，私人 FM 卡片不算在播
+  const activeFm = fm.isPrivateFmActive && fm.radioId == (wy ? NETEASE_FM_RADIO_ID : platform.fmRadioId)
   const neteaseGeneration = wy ? generation('netease') : undefined
   const preview = fm.preview
   const previewSong = preview && preview.mode == fm.privateFmMode && preview.accountGeneration == neteaseGeneration ? preview.songs[0] : undefined
@@ -106,11 +107,13 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   useEffect(() => {
     if (provider != 'netease') void initPlatformAccount(provider).catch(report)
   }, [provider])
-  // 网易云和 QQ 的 love 卡片用平台"我喜欢"歌单的封面；取不到就显示默认图标，不报错
+  // 网易云和 QQ 的 love 卡片用平台"我喜欢"歌单的封面；取不到就显示默认图标，不报错。
+  // 先用存下来的自建歌单目录，存过就不再请求；只有还没存过，或用户下拉刷新时才向平台拉取
   const platformLiked = loggedIn && provider != 'kugou'
-  const loadLikedCover = useCallback(async() => {
+  const loadLikedCover = useCallback(async(refresh = false) => {
     if (!platformLiked) return
-    const items = await refreshPlatformPlaylists(provider, 'created').catch(() => null)
+    const cached = refresh ? [] : await cachedPlatformPlaylists(provider, 'created').catch(() => [])
+    const items = cached.length ? cached : await refreshPlatformPlaylists(provider, 'created').catch(() => null)
     if (items) setLikedCover(items.find(item => item.liked)?.coverUrl)
   }, [platformLiked, provider])
   useEffect(() => { void loadLikedCover() }, [loadLikedCover])
@@ -188,7 +191,7 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const refresh = () => {
     setRefreshing(true)
     const daily = wy && loggedIn ? loadDailyRecommendSongs(true).then(songs => { setDailyCover(songs[0]?.meta.picUrl ?? undefined) }) : undefined
-    void Promise.allSettled([wy ? loadRecommendHome(true) : platform.refresh(), daily, loadLove(), loadLikedCover(), refreshRecent()]).then(results => {
+    void Promise.allSettled([wy ? loadRecommendHome(true) : platform.refresh(), daily, loadLove(), loadLikedCover(true), refreshRecent()]).then(results => {
       setRefreshing(false)
       for (const result of results) if (result.status == 'rejected') report(result.reason)
     })

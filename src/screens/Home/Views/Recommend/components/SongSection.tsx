@@ -59,7 +59,7 @@ export default function SongItem({ item, full, componentId, onPlay, onFeedback }
   return <>
     {full ? <TrackRow title={item.name} cover={item.meta.picUrl ?? undefined} subtitle={item.singer} active={active} playing={playing}
       badges={item.meta.recommendTag ? [item.meta.recommendTag] : undefined} onPress={onPlay} onMore={more} />
-      : <CoverCard uri={item.meta.picUrl ?? undefined} title={item.name} subtitle={item.singer} shape="square" size={size.shelfCard} onPress={onPlay} onLongPress={more} />}
+      : <CoverCard uri={item.meta.picUrl ?? undefined} title={item.name} subtitle={item.singer} shape="square" size={size.shelfCard} titleLines={1} onPress={onPlay} onLongPress={more} />}
     <MusicAddModal ref={add} />
   </>
 }

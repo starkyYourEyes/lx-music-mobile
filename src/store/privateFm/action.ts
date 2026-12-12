@@ -6,11 +6,13 @@ import { LIST_IDS } from '@/config/constant'
 import { appendUniqueMusicInfos, getMusicIdentity } from './helpers'
 
 export const PRIVATE_FM_TEMP_LIST_ID = 'wy_private_fm'
+export const NETEASE_FM_RADIO_ID = 'netease:fm'
+export const platformRadioId = (provider: string, module: string) => provider + ':' + module
 let pendingPreview: { accountGeneration: number, request: Promise<LX.Music.MusicInfoOnline[]> } | null = null
 let activeNeteaseAccount: number | null = null
 let modeRevision = 0
 let appendNextSongsPromise: Promise<LX.Music.MusicInfoOnline[]> | null = null
-let platformRadio: { provider: string, load: () => Promise<LX.Music.MusicInfoOnline[]>, current: () => boolean, dislike?: (song: LX.Music.MusicInfo) => Promise<void> } | null = null
+let platformRadio: { id: string, provider: string, load: () => Promise<LX.Music.MusicInfoOnline[]>, current: () => boolean, dislike?: (song: LX.Music.MusicInfo) => Promise<void> } | null = null
 let radioGeneration = 0
 const replaceRadioRequests = () => {
   radioGeneration++
@@ -25,6 +27,7 @@ export const enterPlatformRadio = async(options: NonNullable<typeof platformRadi
   platformRadio = options
   state.privateFmList = songs
   state.isPrivateFmActive = true
+  state.radioId = options.id
   await setTempList(PRIVATE_FM_TEMP_LIST_ID, songs)
   if (expected != radioGeneration || !options.current()) return
   emitPrivateFmState()
@@ -98,6 +101,7 @@ export const enterPrivateFmMode = async(index = 0) => {
   state.privateFmList = songs
   state.preview = null
   state.isPrivateFmActive = true
+  state.radioId = NETEASE_FM_RADIO_ID
   emitPrivateFmState()
   await playList(LIST_IDS.TEMP, index)
 }
@@ -107,6 +111,7 @@ export const exitPrivateFmMode = () => {
   platformRadio = null
   if (!state.isPrivateFmActive) return
   state.isPrivateFmActive = false
+  state.radioId = null
   emitPrivateFmState()
 }
 

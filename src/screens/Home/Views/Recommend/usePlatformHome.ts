@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { assertGeneration, generation, getPlatformRecommendation, platformFeedback, recommendationModules, type Provider } from '@/core/platform'
-import { enterPlatformRadio } from '@/store/privateFm/action'
+import { enterPlatformRadio, platformRadioId } from '@/store/privateFm/action'
 import { toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { favoriteSong } from './components/SongSection'
@@ -19,7 +19,7 @@ const groups: Record<string, LX.RecommendHomeSectionId> = {
 }
 const titles = {
   guess: 'home_guess',
-  brush: 'home_continuous',
+  brush: 'home_guess',
   daily: 'home_daily',
   home: 'home_qq_home',
   public: 'recommend_playlists',
@@ -48,6 +48,7 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
     const songs = cache.snapshot()[id]?.songs ?? []
     if (!songs.length) { toast(t('no_item')); return }
     await enterPlatformRadio({
+      id: platformRadioId(provider, id),
       provider,
       current: () => generation(provider) == expected,
       load: async() => {
@@ -98,6 +99,16 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
       if (shared.loading || shared.error) return rows
       return rows.filter(row => row.id == selected || !!row.playlists?.length || !!row.songs?.length)
     }
+    // QQ 刷歌模式：显示成"猜你喜欢"电台卡片，点一下一首接一首地播
+    if (provider == 'qq_music' && id == 'brush' && selected != id) {
+      return [{
+        ...shared,
+        id,
+        title: t('home_guess'),
+        songs: value?.songs,
+        radio: { id: platformRadioId(provider, id), onStart: () => { void radio(id).catch(error => { toast(String(error)) }) } },
+      }]
+    }
     return [{
       ...shared,
       id,
@@ -113,6 +124,7 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
     sections,
     daily: shortcut('daily'),
     fm: shortcut(fmId),
+    fmRadioId: platformRadioId(provider, fmId),
     radio,
     cache,
     refresh: async() => Promise.all(modules.map(async module => cache.load(module.id, true))),

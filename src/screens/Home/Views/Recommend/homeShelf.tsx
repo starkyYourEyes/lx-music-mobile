@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { FlatList, RefreshControl, View, useWindowDimensions, type ViewToken } from 'react-native'
 import { CoverVisible, IconButton, SectionHeader, Shelf, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
-import { homeShelfRowHeight } from '@/components/ui/cardLayout'
+import { homeShelfRowHeight, radioCardRowHeight } from '@/components/ui/cardLayout'
 import { LIST_IDS } from '@/config/constant'
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
@@ -12,6 +12,7 @@ import type { ListInfoItem } from '@/store/songlist/state'
 import { useTheme } from '@/store/theme/hook'
 import { toast } from '@/utils/tools'
 import PlaylistItem from './components/PlaylistRail'
+import RadioCard from './components/RadioCard'
 import SongItem from './components/SongSection'
 
 export interface HomeSection {
@@ -24,6 +25,8 @@ export interface HomeSection {
   error?: string
   onRefresh?: () => void
   onRadio?: () => void
+  // 有 radio 时整栏显示成一张电台卡片（如 QQ 猜你喜欢），不显示横向列表
+  radio?: { id: string, onStart: () => void }
   onSettings?: () => void
   onFeedback?: (song: LX.Music.MusicInfo, dislike: boolean) => Promise<void>
 }
@@ -113,8 +116,11 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     ref.current?.scrollToOffset({ offset: Math.min(initialOffset.current, max), animated: false })
   }
   const scale = useFontSize() * useWindowDimensions().fontScale
-  const height = homeShelfRowHeight(scale)
-  const rowHeight = (section: HomeSection) => (section.songs?.length ?? 0) + (section.playlists?.length ?? 0) > 0 ? height : size.touch * 2 + space.gutter
+  const rowHeight = (section: HomeSection) => {
+    if (section.radio) return radioCardRowHeight(scale)
+    if (section.playlists?.length) return homeShelfRowHeight(scale)
+    return section.songs?.length ? homeShelfRowHeight(scale, 1) : size.touch * 2 + space.gutter
+  }
   if (selected) {
     const section = sections.find(item => item.id == selected)
     return section ? <SectionContent section={section} componentId={componentId} full onOpen={onOpen} /> : null
@@ -136,7 +142,10 @@ export function HomeFeed({ sections, componentId, header, refreshing, onRefresh,
     }} scrollEventThrottle={16}
     renderItem={({ item }) => <View style={{ height: rowHeight(item) }}>
       <CoverVisible.Provider value={visible.has(item.id)}>
-        <SectionContent section={item} componentId={componentId} onOpen={onOpen} onShowAll={() => { onShowAll(item) }} />
+        {item.radio
+          ? <RadioCard title={item.title} radioId={item.radio.id} preview={item.songs?.[0]} loading={item.loading} error={item.error}
+            onStart={item.radio.onStart} onRetry={item.onRefresh} />
+          : <SectionContent section={item} componentId={componentId} onOpen={onOpen} onShowAll={() => { onShowAll(item) }} />}
       </CoverVisible.Provider>
     </View>} />
 }

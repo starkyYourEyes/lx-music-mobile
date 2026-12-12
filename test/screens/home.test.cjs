@@ -140,7 +140,7 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
   const { usePlatformHome } = load('src/screens/Home/Views/Recommend/usePlatformHome.ts', {
     react: { useEffect: fn => fn(), useMemo: fn => fn(), useSyncExternalStore: (_, get) => get() },
     '@/core/platform': service, './platformHome': platform,
-    '@/store/privateFm/action': { enterPlatformRadio: () => { throw new Error('unexpected queue change') } },
+    '@/store/privateFm/action': { enterPlatformRadio: () => { throw new Error('unexpected queue change') }, platformRadioId: (p, m) => p + ':' + m },
     '@/utils/tools': { toast() {} }, '@/lang': { useI18n: () => key => key },
     './components/SongSection': { favoriteSong: async track => { calls.push(['local', track.id]) } },
   })

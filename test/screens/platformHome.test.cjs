@@ -23,7 +23,9 @@ function setup(provider, loggedIn = true) {
   const results = {}
   const events = []
   const catalogs = []
-  const fm = { isPrivateFmActive: false, privateFmList: [], privateFmMode: 'DEFAULT' }
+  const fm = { isPrivateFmActive: false, radioId: null, privateFmList: [], privateFmMode: 'DEFAULT' }
+  const radios = []
+  const cached = []
   const player = { playing: false, playerListId: 'temp' }
   const list = { tempListMeta: {} }
   let previewError = false
@@ -42,7 +44,9 @@ function setup(provider, loggedIn = true) {
   })
   const fmActions = {
     PRIVATE_FM_TEMP_LIST_ID: 'radio',
-    enterPlatformRadio: async(_, songs) => { events.push(['radio', songs[0].id]) },
+    NETEASE_FM_RADIO_ID: 'netease:fm',
+    platformRadioId: (provider, module) => provider + ':' + module,
+    enterPlatformRadio: async(options, songs) => { radios.push(options.id); events.push(['radio', songs[0].id]) },
     preparePrivateFmQueue: async() => {
       events.push(['prefetch', fm.privateFmMode])
       if (previewError) throw new Error('offline')
@@ -61,7 +65,10 @@ function setup(provider, loggedIn = true) {
     '@/components/ui': { space: {}, radius: {}, font: {} }, '@/components/ui/Text': 'Text',
     '@/config/constant': { LIST_IDS: { TEMP: 'temp', LOVE: 'love' } }, '@/core/list': { getListMusics: async() => [] },
     '@/core/netease/helpers': { normalizeRecommendHomeSectionOrder }, '@/core/platform': service, '@/lang': lang,
-    '@/core/platform/catalog': { refreshPlatformPlaylists: async(...args) => { catalogs.push(args); return [{ liked: true, coverUrl: 'liked.jpg' }] } },
+    '@/core/platform/catalog': {
+      cachedPlatformPlaylists: async() => cached,
+      refreshPlatformPlaylists: async(...args) => { catalogs.push(args); return [{ liked: true, coverUrl: 'liked.jpg' }] },
+    },
     '@/core/player/player': { pause: () => events.push('pause'), play: () => events.push('resume') },
     '@/navigation': { navigations: { pushListDetailScreen: (_, params) => events.push(params) } }, '@/screens/StackPage': 'Stack',
     '@/store/common/hook': { useComponentIds: () => ({ home: 'stack' }) }, '@/store/list/state': list,
@@ -84,7 +91,7 @@ function setup(provider, loggedIn = true) {
     return { feed, cards: feed.header.props.children[0].props }
   }
   const home = (sort = order, selected) => usePlatformHome(provider, 'public', loggedIn, sort, selected)
-  return { render, home, results, fm, list, player, calls, events, catalogs, failPreview: () => { previewError = true } }
+  return { render, home, results, fm, list, player, calls, events, catalogs, radios, cached, failPreview: () => { previewError = true } }
 }
 
 test('平台首页按排序去重，隐藏模块仍加载和刷新', async() => {
@@ -153,6 +160,7 @@ test('平台快捷卡片使用模块首曲封面并支持打开、播放和暂�
     assert.deepEqual(events.slice(-2), ['pause', 'resume'])
     fm.privateFmList = [song('active', source)]
     fm.isPrivateFmActive = true
+    fm.radioId = provider + ':' + radio
     list.tempListMeta.id = 'radio'
     assert.equal(render().cards.items[1].cover, 'active.jpg')
     fm.isPrivateFmActive = false
@@ -211,8 +219,10 @@ test('网易云卡片在平台电台播放期间显示预取封面，网易云�
   const { render, fm } = setup('netease')
   fm.preview = { mode: 'DEFAULT', accountGeneration: 0, songs: [song('preview', 'wy')] }
   fm.isPrivateFmActive = true
+  fm.radioId = 'qq_music:guess'
   fm.privateFmList = [song('platform', 'tx')]
   assert.equal(render().cards.items[1].cover, 'preview.jpg')
+  fm.radioId = 'netease:fm'
   fm.privateFmList = [song('queue', 'wy')]
   assert.equal(render().cards.items[1].cover, 'queue.jpg')
 })
@@ -225,5 +235,47 @@ test('QQ 双栏标题使用指定的三语文案', () => {
   ]) {
     const messages = require('../../src/lang/' + locale + '.json')
     assert.deepEqual(keys.map(key => messages[key]), titles)
+  }
+})
+
+test('QQ 连续播放改成猜你喜欢电台卡片，点一下进入刷歌模式电台', async() => {
+  const { home, radios, events } = setup('qq_music')
+  home()
+  await tick()
+  const brush = home().sections.find(s => s.id == 'brush')
+  assert.equal(brush.title, 'home_guess')
+  assert.deepEqual(brush.radio.id, 'qq_music:brush')
+  assert.equal(brush.songs[0].id, 'brush-1')
+  assert.equal(brush.onRadio, undefined)
+  brush.radio.onStart()
+  await tick()
+  assert.deepEqual(radios, ['qq_music:brush'])
+  assert.deepEqual(events, [['radio', 'brush-1']])
+  // 快捷卡片的私人 FM 仍是 guess 电台
+  assert.equal(home().fmRadioId, 'qq_music:guess')
+})
+
+test('猜你喜欢电台在播时，QQ 私人 FM 卡片不显示在播', async() => {
+  const { render, fm, player, list } = setup('qq_music')
+  render()
+  await tick()
+  fm.isPrivateFmActive = true
+  fm.radioId = 'qq_music:brush'
+  fm.privateFmList = [song('brush-live', 'tx')]
+  list.tempListMeta.id = 'radio'
+  player.playing = true
+  const { cards } = render()
+  const fmCard = cards.items.find(item => item.kind == 'fm')
+  assert.equal(cards.isPlaying(fmCard), false)
+  assert.equal(fmCard.cover, 'guess-1.jpg')
+})
+
+test('我喜欢卡片封面先用存下来的自建歌单，存过就不再请求平台', async() => {
+  for (const provider of ['qq_music', 'netease']) {
+    const { render, catalogs, cached } = setup(provider)
+    cached.push({ liked: true, coverUrl: 'saved.jpg' })
+    render()
+    await tick()
+    assert.deepEqual(catalogs, [])
   }
 })
