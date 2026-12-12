@@ -1,7 +1,5 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { loadPlatformApi } = require('../../helpers/load-platform-api.cjs')
-const { NETEASE_PRIVATE_RADAR_PLAYLIST_ID } = loadPlatformApi('netease/playlist')
 
 const {
   resolveDailySongCategoryTagKeys,
@@ -14,8 +12,6 @@ const {
   addListeningTime,
   createLoginQrImage,
   createLoginQrRenderSpec,
-  buildRecommendSpecialCards,
-  PRIVATE_FM_CARD_ID,
 } = require('../../../src/core/netease/helpers.js')
 
 test('daily song category tag keys resolve defaults explicit order and hidden state', () => {
@@ -152,45 +148,4 @@ test('desktop qr login creates scan-friendly qr artwork', () => {
   assert.equal(spec.modules.at(-1).some(Boolean), false)
   assert.equal(spec.modules.some(row => row[0]), false)
   assert.equal(spec.modules.some(row => row.at(-1)), false)
-})
-
-test('recommend special cards mirror desktop daily fm and radar data', () => {
-  const dailySong = {
-    id: 'wy_1',
-    name: 'Daily Song',
-    singer: 'Daily Singer',
-    source: 'wy',
-    interval: '03:00',
-    meta: { picUrl: 'daily.jpg' },
-  }
-  const fmSong = {
-    id: 'wy_2',
-    name: 'FM Song',
-    singer: 'FM Singer',
-    source: 'wy',
-    interval: '04:00',
-    meta: { picUrl: 'fm.jpg' },
-  }
-  const radar = {
-    id: NETEASE_PRIVATE_RADAR_PLAYLIST_ID,
-    name: '私人雷达',
-    img: 'radar.jpg',
-    author: '网易云音乐',
-    play_count: '',
-    desc: null,
-    source: 'wy',
-  }
-
-  const cards = buildRecommendSpecialCards({
-    dailySongs: [dailySong],
-    privateFmSongs: [fmSong],
-    recommendPlaylists: [radar],
-  })
-
-  assert.deepEqual(cards.map(item => item.id), ['wy_daily_recommend', PRIVATE_FM_CARD_ID, NETEASE_PRIVATE_RADAR_PLAYLIST_ID])
-  assert.equal(cards[0].img, 'daily.jpg')
-  assert.equal(cards[0].desc, '从《Daily Song》开始')
-  assert.equal(cards[1].img, 'fm.jpg')
-  assert.equal(cards[1].isPrivateFm, true)
-  assert.equal(cards[2].isPrivateRadar, true)
 })

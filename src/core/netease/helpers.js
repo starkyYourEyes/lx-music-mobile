@@ -1,9 +1,6 @@
 const qrcode = require('qrcode-generator')
 
 const DAILY_RECOMMEND_CARD_ID = 'wy_daily_recommend'
-const PRIVATE_FM_CARD_ID = 'wy_private_fm_card'
-// 仅供 buildRecommendSpecialCards 使用。此文件要能由 Node 直接 require，不能加载 TypeScript 副本。
-const PRIVATE_RADAR_PLAYLIST_ID = '3136952023'
 
 const RECOMMEND_HOME_SECTION_IDS = [
   'radarPlaylists',
@@ -276,53 +273,8 @@ const createLoginQrRenderSpec = (value, rawOptions) => {
   }
 }
 
-const buildRecommendSpecialCards = ({
-  dailySongs = [],
-  privateFmSongs = [],
-  recommendPlaylists = [],
-} = {}) => {
-  const result = []
-  const dailySong = dailySongs[0]
-  if (dailySong) {
-    result.push({
-      id: DAILY_RECOMMEND_CARD_ID,
-      source: 'wy',
-      play_count: '',
-      author: dailySong.singer ?? '',
-      name: '每日推荐',
-      time: '',
-      img: dailySong.meta?.picUrl ?? '',
-      desc: `从《${dailySong.name ?? ''}》开始`,
-      total: String(dailySongs.length),
-      isDailyRecommend: true,
-    })
-  }
-
-  const privateFmSong = privateFmSongs[0]
-  if (privateFmSong) {
-    result.push({
-      id: PRIVATE_FM_CARD_ID,
-      source: 'wy',
-      play_count: '',
-      author: privateFmSong.singer ?? '',
-      name: `从《${privateFmSong.name ?? ''}》开始漫游`,
-      time: '',
-      img: privateFmSong.meta?.picUrl ?? '',
-      desc: privateFmSong.singer || '私人 FM',
-      total: '',
-      isPrivateFm: true,
-    })
-  }
-
-  const privateRadar = recommendPlaylists.find(playlist => playlist?.id == PRIVATE_RADAR_PLAYLIST_ID)
-  if (privateRadar) result.push({ ...privateRadar, isPrivateRadar: true })
-
-  return result
-}
-
 module.exports = {
   DAILY_RECOMMEND_CARD_ID,
-  PRIVATE_FM_CARD_ID,
   RECOMMEND_HOME_SECTION_IDS,
   resolveDailySongCategoryTagKeys,
   normalizeRecommendHomeSectionOrder,
@@ -338,5 +290,4 @@ module.exports = {
   addListeningTime,
   createLoginQrImage,
   createLoginQrRenderSpec,
-  buildRecommendSpecialCards,
 }
