@@ -530,3 +530,44 @@ Run：`grep -rn "QQ_RPC_USER_AGENT" src test | grep -v "src/shared/platform-api"
 - [ ] 手机端模拟器：QQ 登录状态保持；首页推荐、每日推荐、歌单详情翻页、"我喜欢"页面正常。
 - [ ] 桌面端运行起来做同样的检查。
 - [ ] 加减"我喜欢"会写入用户账号，做之前先问用户。
+
+---
+
+## 执行记录（2026-12-12）
+
+实现：Codex（gpt-6.3-astra，xhigh）。审阅：Opus 5.5（xhigh），每个任务一次，加一次整体审阅和一次修复复审。提交和验收：Claude。
+
+**最终位置**
+- `lx-platform-api`：`master` @ `ff9618e`，只在本地。
+- 手机端：分支 `feat/shared-platform-api-qq` @ `cb9b928`（在 worktree `lx-music-mobile-codex`），基于 `master` 的 `fafb338`，未合并。
+- 桌面端：分支 `feat/shared-platform-api-qq` @ `24882da5`（在 worktree `lx-music-desktop-codex`），基于 `master` 的 `8621ac0c`，未合并。
+- `npm run status`（指向两个 worktree）：两端副本 `commit=ff9618e2 dirty=false src/=一致 HEAD=相同 应用仓库=已提交`。
+
+**自动检查（最终提交上）**
+- 共享库 `npm test`：229 通过。
+- 手机端：`npm run test:logic` 618 通过，`npm run typecheck` 通过。
+- 桌面端：`npm run typecheck` 通过，14 个 `scripts/test-qq-music-*.js` 全过，`node --test`（QQ、"我喜欢"、凭据、副本校验）129 通过，`npm run build:main` 成功。
+
+**实测（真实 QQ 账号，只读）**
+- 请求头统一之前、之后、以及最终版本各跑一遍，系统 Node 26 和 Electron 自带的 Node 22 下都全部通过：歌单列表 18 个，歌单详情分页和不分页，每日推荐 30 首，首页推荐，"我喜欢"1045 首，歌曲 id 解析，猜你喜欢。写入类接口和刷新凭据始终跳过。
+- 分页：1053 首的歌单第 1、2 页各 200 首且不重复，第 6 页 53 首，第 7 页为空。
+
+**手机端模拟器（LX_API34）**
+- 请求头统一之前、之后、最终版本各装一次：QQ 登录保持；QQ 首页刷新出新内容；每日 30 首；"喜欢的音乐"1045 首；平台歌单 13 个自建；歌单详情；一个 229 首的歌单滚到最后一首。
+
+**没做的验收（需要用户决定）**
+- 桌面端应用没有用新代码启动过。正确的打包要在主检出里做，会清掉 `build/`，那是用户日常在用的应用。
+- 加减"我喜欢"的写入测试没做，它会写入用户的账号。
+
+**执行中的发现**
+- 分歧表第 9 条是执行中补的：手机端 `0e152ed`（设计写完之后才提交）改了 `userPlaylists` 的封面处理，桌面端没有这个修复。
+- 分歧表第 6 条附带的检查结论：桌面端不分页的歌单详情没有丢歌。1053 首的歌单逐页取和一次取得到的是同样的 1045 首。
+- 平台报的歌曲总数（1053）比能取回的可用歌曲（1045）多 8 项，所以总数不能当作"取全了"的依据。审阅提过"最后一页不为空但已取数少于总数时报错"，没有做，行为保持两端原样。
+- 手机端 worktree 的 `node_modules` 是符号链接，Metro 打包前要临时改 `metro.config.js`（不提交）。
+
+**留到后面阶段的**
+- `src/` 用只允许宿主共有全局的 tsconfig 做类型检查（网易云阶段之前）。
+- runtime 改在每个应用的入口注入一次（下一阶段要搬别的平台时）。
+- 两端对别名文件的 ESLint 豁免写法统一。
+- 手机端 `publish/release.js` 发版前跑副本校验。
+- 桌面端 `build-config/TESTS.md` 里还列着已删除的测试脚本。
