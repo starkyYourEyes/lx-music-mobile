@@ -4,19 +4,27 @@ export const utf8Encode = (text: string): number[] => {
   const bytes = new Array<number>(text.length)
   let pos = 0
   for (let i = 0; i < text.length; i++) {
-    let code = text.codePointAt(i)!
+    let code = text.charCodeAt(i)
     if (code < 0x80) {
       bytes[pos++] = code
       continue
     }
-    if (code >= 0xd800 && code <= 0xdfff) code = 0xfffd
+    // V8 优化后的 codePointAt 可能把切片外的低位代理也算进来。
+    if (code >= 0xd800 && code <= 0xdfff) {
+      const low = code < 0xdc00 && i + 1 < text.length ? text.charCodeAt(i + 1) : 0
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00)
+        i++
+      } else {
+        code = 0xfffd
+      }
+    }
     if (code < 0x800) {
       bytes[pos++] = 0xc0 | (code >> 6)
     } else if (code < 0x10000) {
       bytes[pos++] = 0xe0 | (code >> 12)
       bytes[pos++] = 0x80 | ((code >> 6) & 63)
     } else {
-      i++ // codePointAt 已读完整个代理对。
       bytes[pos++] = 0xf0 | (code >> 18)
       bytes[pos++] = 0x80 | ((code >> 12) & 63)
       bytes[pos++] = 0x80 | ((code >> 6) & 63)
