@@ -39,6 +39,12 @@ export const getPlatformStatus = (provider: Provider): PlatformStatus => provide
 export const generation = (provider: Provider): number => provider == 'netease' ? netease.getNeteaseAccountGeneration() : sessions[provider].generation()
 export const assertGeneration = (provider: Provider, expected: number) => { if (generation(provider) != expected) throw new StaleAccountError() }
 
+// 本地缓存按账号分开存。网易云的状态要等 initPlatformAccount 才有，首页不会调它，所以网易云直接读已保存的账号
+export const platformAccountId = async(provider: Provider): Promise<string | null> => {
+  if (provider != 'netease') return getPlatformStatus(provider).profile?.id ?? null
+  const saved = await netease.getSavedAccountStatus()
+  return saved.isLoggedIn && saved.profile ? String(saved.profile.userId) : null
+}
 export const initPlatformAccount = async(provider: Provider) => {
   if (provider != 'netease') return sessions[provider].initialize()
   const expected = generation(provider)

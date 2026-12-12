@@ -1,6 +1,7 @@
 import { LIST_IDS } from '@/config/constant'
 import { getListMusics, removeListMusics } from '@/core/list'
 import { accountCall, generation, getPlatformStatus, initPlatformAccount, qqLikedDeps, type Provider } from '@/core/platform'
+import { cachedLikedSongs, patchLikedSongs, refreshLikedSongs } from '@/core/platform/catalog'
 import { getPlaylistDetail, getPlaylistTrackIds, getSavedAccountStatus, getUserPlaylists, likeMusic, removeFromPlaylist } from '@/core/netease'
 import type { Message } from '@/lang'
 import { tipDialog } from '@/utils/tools'
@@ -9,7 +10,7 @@ import { createQQLiked } from './qq'
 import { sameLikedSong } from './keys'
 import { createLikedReporter } from './report'
 import { createLikedSync } from './sync'
-import type { LikedResult, LikedService } from './types'
+import type { LikedAction, LikedResult, LikedService } from './types'
 
 const services: Partial<Record<Provider, LikedService>> = {
   netease: createNeteaseLiked({
@@ -40,6 +41,24 @@ const isLoggedIn = async(provider: Provider) => {
 
 const reportLiked = createLikedReporter(async(title, message) => tipDialog({ title, message }), (key, vars) => global.i18n.t(key as keyof Message, vars))
 
+// 缓存跟着平台改：加入的歌放到最前（平台按加入时间倒序），移除的歌按平台键去掉
+export const applyLiked = (list: LX.Music.MusicInfo[], action: LikedAction, songs: LX.Music.MusicInfo[]) => {
+  if (action == 'remove') {
+    const next = list.filter(item => !songs.some(song => sameLikedSong(item, song)))
+    return next.length == list.length ? list : next
+  }
+  const added = songs.filter((song, index) => !list.some(item => sameLikedSong(item, song)) &&
+    songs.findIndex(other => sameLikedSong(other, song)) == index)
+  return added.length ? [...added, ...list] : list
+}
+const patchLikedCache = async(provider: Provider, action: LikedAction, songs: LX.Music.MusicInfo[]) => {
+  try {
+    await patchLikedSongs(provider, list => applyLiked(list, action, songs))
+  } catch (error) {
+    console.log(error)
+  }
+}
+
 export const likedSync = createLikedSync({
   isLoggedIn,
   generation,
@@ -47,9 +66,17 @@ export const likedSync = createLikedSync({
   run: async(provider, task) => accountCall(provider, task),
   // 同一批报告同步交给 reporter，落在同一个合并窗口里，只弹一个框
   report: reports => { for (const item of reports) reportLiked(item) },
+  onApplied: (provider, action, songs) => { void patchLikedCache(provider, action, songs) },
 })
 
-export const loadLikedSongs = async(provider: Provider): Promise<LX.Music.MusicInfo[]> => accountCall(provider, async() => (await likedService(provider).list()).map(entry => entry.song))
+// 平台"我喜欢"第一次打开时完整拉取并存起来，之后直接读缓存；只有用户手动刷新（refresh）才重新拉
+export const loadLikedSongs = async(provider: Provider, refresh = false): Promise<LX.Music.MusicInfo[]> => {
+  if (!refresh) {
+    const cached = await cachedLikedSongs(provider)
+    if (cached) return cached
+  }
+  return refreshLikedSongs(provider, async() => accountCall(provider, async() => (await likedService(provider).list()).map(entry => entry.song)))
+}
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
 
@@ -68,6 +95,7 @@ export const removeFromPlatformLiked = async(provider: Provider, songs: LX.Music
   try {
     const removed = [...result.done, ...result.skipped]
     if (removed.length) {
+      await patchLikedCache(provider, 'remove', removed)
       const ids = (await getListMusics(LIST_IDS.LOVE)).filter(item => removed.some(song => sameLikedSong(item, song))).map(item => item.id)
       if (ids.length) await removeListMusics(LIST_IDS.LOVE, ids, { platformSync: false })
     }

@@ -38,8 +38,8 @@ export async function loadDetailPage(params: ListDetailParams, page: number, ref
       if (onCached) onCached(await cachedPlatformSongs(provider, playlist.id))
       return complete(await refreshPlatformSongs(provider, playlist.id))
     }
-    // 不调 onCached：每次都从平台完整拉取，避免先闪出旧数据
-    case 'liked': return complete(await loadLikedSongs(params.provider))
+    // 第一次打开时完整拉取，之后读缓存；下拉或菜单刷新（refresh）才重新拉
+    case 'liked': return complete(await loadLikedSongs(params.provider, refresh))
     case 'virtual':
       if (params.id == 'recent') return complete(await initRecentPlayList())
       if (params.id == 'love') return complete(await getListMusics(LIST_IDS.LOVE))

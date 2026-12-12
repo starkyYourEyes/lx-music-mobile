@@ -23,9 +23,11 @@ test('quick grid hides the NetEase and QQ liked card when logged out and keeps K
   assert.deepEqual(likedTarget('qq_music', ''), { kind: 'liked', provider: 'qq_music' })
 })
 
-const loadLiked = ({ remove, love = [], stale = false } = {}) => {
-  const calls = { remove: [], local: [], reports: [], dialogs: [] }
+const loadLiked = ({ remove, love = [], stale = false, platform = [] } = {}) => {
+  const calls = { remove: [], local: [], reports: [], dialogs: [], list: 0 }
+  const cache = { liked: null }
   const service = {
+    list: async() => { calls.list++; return platform.map(item => ({ song: item, handle: item.id })) },
     remove: async songs => {
       calls.remove.push(songs.map(item => item.id))
       if (stale) throw Object.assign(new Error('stale'), { name: 'StaleAccountError' })
@@ -47,6 +49,11 @@ const loadLiked = ({ remove, love = [], stale = false } = {}) => {
       initPlatformAccount: async() => {}, qqLikedDeps: {},
     },
     '@/core/netease': {},
+    '@/core/platform/catalog': {
+      cachedLikedSongs: async() => cache.liked,
+      refreshLikedSongs: async(_, fetch) => { cache.liked = await fetch(); return cache.liked },
+      patchLikedSongs: async(_, update) => { if (cache.liked) cache.liked = update(cache.liked) },
+    },
     '@/utils/tools': { tipDialog: async options => { calls.dialogs.push(options) } },
     './netease': { createNeteaseLiked: () => service },
     './qq': { createQQLiked: () => service },
@@ -54,7 +61,7 @@ const loadLiked = ({ remove, love = [], stale = false } = {}) => {
     './report': { createLikedReporter: () => report => { calls.reports.push(report) } },
     './sync': { createLikedSync: () => ({}) },
   })
-  return { liked, calls, local }
+  return { liked, calls, local, cache }
 }
 
 test('page removal calls platform once', async() => {
@@ -100,7 +107,42 @@ test('page removal stops silently when the account changed', async() => {
   assert.deepEqual(calls.reports, [])
 })
 
-test('liked detail loads the platform list every time and never shows cached songs', async() => {
+test('platform liked songs are fetched once, then read from the cache until a manual refresh', async() => {
+  const a = song('wy', 1)
+  const b = song('wy', 2)
+  const platform = [a]
+  const { liked, calls, cache } = loadLiked({ platform })
+  assert.deepEqual(await liked.loadLikedSongs('netease'), [a])
+  platform.push(b)
+  assert.deepEqual(await liked.loadLikedSongs('netease'), [a])
+  assert.equal(calls.list, 1)
+  assert.deepEqual(await liked.loadLikedSongs('netease', true), [a, b])
+  assert.equal(calls.list, 2)
+  assert.deepEqual(cache.liked, [a, b])
+})
+
+test('page removal drops removed and already-missing songs from the liked cache and keeps failed ones', async() => {
+  const a = song('tx', 'a')
+  const b = song('tx', 'b')
+  const c = song('tx', 'c')
+  const { liked, cache } = loadLiked({ remove: async() => ok({ done: [a], skipped: [b], failed: [{ song: c, error: 'x' }] }) })
+  cache.liked = [a, b, c]
+  await liked.removeFromPlatformLiked('qq_music', [a, b, c])
+  assert.deepEqual(cache.liked, [c])
+})
+
+test('applyLiked puts new songs first once and removes songs by platform key', () => {
+  const { liked } = loadLiked()
+  const a = song('wy', 1)
+  const b = song('wy', 2)
+  const list = [a]
+  assert.equal(liked.applyLiked(list, 'add', [a]), list)
+  assert.deepEqual(liked.applyLiked(list, 'add', [b, { ...b, id: 'wy_2_copy' }]).map(item => item.id), ['wy_2', 'wy_1'])
+  assert.deepEqual(liked.applyLiked([a, b], 'remove', [{ ...a, id: 'local_copy' }]), [b])
+  assert.equal(liked.applyLiked(list, 'remove', [b]), list)
+})
+
+test('liked detail reads the cached liked list and refetches only on refresh', async() => {
   const loads = []
   const { loadDetailPage } = load('src/screens/ListDetail/data.ts', {
     '@/config/constant': { LIST_IDS: {} }, '@/core/list': {}, '@/core/leaderboard': {}, '@/core/songlist': {},
@@ -109,14 +151,14 @@ test('liked detail loads the platform list every time and never shows cached son
       cachedPlatformSongs: async() => { throw new Error('unexpected cache') },
       refreshPlatformSongs: async() => { throw new Error('unexpected catalog') },
     },
-    '@/core/platform/liked': { loadLikedSongs: async provider => { loads.push(provider); return [song('wy', loads.length)] } },
+    '@/core/platform/liked': { loadLikedSongs: async(provider, refresh) => { loads.push([provider, refresh]); return [song('wy', loads.length)] } },
     '../Home/Views/Recommend/platformHome': {},
   })
   const cached = []
   const params = { kind: 'liked', provider: 'netease', cover: 'c.jpg' }
   assert.deepEqual(await loadDetailPage(params, 1, false, list => cached.push(list)), { list: [song('wy', 1)], hasMore: false })
   assert.deepEqual((await loadDetailPage(params, 1, true, list => cached.push(list))).list, [song('wy', 2)])
-  assert.deepEqual(loads, ['netease', 'netease'])
+  assert.deepEqual(loads, [['netease', false], ['netease', true]])
   assert.deepEqual(cached, [])
 })
 

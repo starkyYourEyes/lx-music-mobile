@@ -22,6 +22,7 @@ const createHarness = (overrides = {}) => {
   const reports = []
   const reportCalls = []
   const synced = []
+  const applied = []
   const serviceFor = provider => ({
     locate: async() => { throw new Error('unexpected locate') },
     list: async() => [],
@@ -44,9 +45,10 @@ const createHarness = (overrides = {}) => {
       reports.push(...batch)
     },
     onSynced: provider => { synced.push(provider) },
+    onApplied: (provider, action, songs) => { applied.push([provider, action, songs.map(item => item.id)]) },
     ...overrides,
   }
-  return { sync: createLikedSync(deps), calls, reports, reportCalls, synced, services }
+  return { sync: createLikedSync(deps), calls, reports, reportCalls, synced, applied, services }
 }
 
 const operations = calls => calls.filter(call => call[1] != 'service')
@@ -370,4 +372,15 @@ test('listEvent ignores remote operations, clear, overwrite and removals that sk
   await hub.list_data_overwrite({ defaultList: [], loveList: [], userList: [] })
   assert.deepEqual(calls, [])
   assert.deepEqual(lists.get(LIST_IDS.LOVE), [])
+})
+
+test('onApplied reports songs the platform now matches (done and skipped) but not failed ones', async() => {
+  const harness = createHarness()
+  harness.services.set('netease', {
+    add: async songs => ({ done: songs.slice(0, 1), skipped: songs.slice(1, 2), failed: songs.slice(2).map(item => ({ song: item, error: 'x' })) }),
+    remove: async songs => ({ done: [], skipped: [], failed: songs.map(item => ({ song: item, error: 'x' })) }),
+  })
+  await harness.sync.added([song('wy', 1), song('wy', 2), song('wy', 3)])
+  await harness.sync.removed([song('wy', 4)], [])
+  assert.deepEqual(harness.applied, [['netease', 'add', ['wy_1', 'wy_2']]])
 })

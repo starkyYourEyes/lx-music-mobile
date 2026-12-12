@@ -251,7 +251,7 @@ test('managed catalog preserves cached content on partial failure and isolates a
     './index': {
       generation: () => epoch,
       assertGeneration: (provider, expected) => { if (expected != epoch) throw new Error('stale') },
-      getPlatformStatus: () => ({ profile: { id: user } }),
+      platformAccountId: async() => user,
       getPlatformPlaylists: async(provider, kind) => {
         calls++
         if (fail) throw new Error('second page failed')
@@ -273,6 +273,42 @@ test('managed catalog preserves cached content on partial failure and isolates a
   user = 'A'
   epoch++
   assert.equal((await cachedPlatformPlaylists('netease', 'created'))[0].name, 'A')
+})
+
+test('liked cache: null until fetched, patched in place, kept per account', async() => {
+  const saved = new Map()
+  let user = 'A'
+  let epoch = 0
+  const catalog = load('src/core/platform/catalog.ts', {
+    '@/utils/atomicSnapshot': { createAtomicSnapshot: key => ({ read: async() => saved.get(key), write: async value => { saved.set(key, value) } }) },
+    './session': { collectPages, playlistIdentity },
+    './index': {
+      generation: () => epoch,
+      assertGeneration: (provider, expected) => { if (expected != epoch) throw new Error('stale') },
+      platformAccountId: async() => user,
+    },
+  })
+  const changes = []
+  catalog.subscribeLikedSongs(provider => changes.push(provider))
+  assert.equal(await catalog.cachedLikedSongs('qq_music'), null)
+  await catalog.patchLikedSongs('qq_music', list => [{ id: 'never' }, ...list])
+  assert.equal(await catalog.cachedLikedSongs('qq_music'), null)
+  assert.deepEqual(changes, [])
+  let fetches = 0
+  const fetch = async() => { fetches++; return [{ id: user + '1' }] }
+  await Promise.all([catalog.refreshLikedSongs('qq_music', fetch), catalog.refreshLikedSongs('qq_music', fetch)])
+  assert.equal(fetches, 1)
+  await catalog.patchLikedSongs('qq_music', list => [{ id: 'new' }, ...list])
+  assert.deepEqual(await catalog.cachedLikedSongs('qq_music'), [{ id: 'new' }, { id: 'A1' }])
+  assert.deepEqual(changes, ['qq_music'])
+  await catalog.patchLikedSongs('qq_music', list => list)
+  assert.deepEqual(changes, ['qq_music'])
+  user = 'B'
+  epoch++
+  assert.equal(await catalog.cachedLikedSongs('qq_music'), null)
+  user = 'A'
+  epoch++
+  assert.deepEqual((await catalog.cachedLikedSongs('qq_music')).map(item => item.id), ['new', 'A1'])
 })
 
 test('Netease pending preview cannot replace a newly started QQ continuous queue', async() => {

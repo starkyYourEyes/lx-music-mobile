@@ -9,6 +9,7 @@ export interface LikedSyncDeps {
   run: <T>(p: Provider, task: () => Promise<T>) => Promise<T> // 线上传 accountCall
   report: (reports: LikedReport[]) => void // 一次本地操作最多调用一次，带上所有失败平台的报告
   onSynced?: (p: Provider) => void // 某平台这一批里有 done 时调用；手机端不用，桌面端用它刷新复制列表
+  onApplied?: (p: Provider, action: LikedAction, songs: LX.Music.MusicInfo[]) => void // 平台上已是目标状态的歌（done + skipped），手机端用它更新"我喜欢"缓存
 }
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
@@ -41,7 +42,7 @@ const indexSongs = (songs: LX.Music.MusicInfo[]) => {
   }
 }
 
-export const createLikedSync = ({ isLoggedIn, generation, service, run, report, onSynced }: LikedSyncDeps) => {
+export const createLikedSync = ({ isLoggedIn, generation, service, run, report, onSynced, onApplied }: LikedSyncDeps) => {
   // 每个平台一条链，按到达顺序执行；不同平台互不阻塞
   const tails = new Map<Provider, Promise<void>>()
 
@@ -82,6 +83,8 @@ export const createLikedSync = ({ isLoggedIn, generation, service, run, report, 
       return { provider, action, failed: songs.map(song => ({ song, error: message })) }
     }
     if (result.done.length) onSynced?.(provider)
+    const applied = [...result.done, ...result.skipped]
+    if (applied.length) onApplied?.(provider, action, applied)
     return result.failed.length ? { provider, action, failed: result.failed } : null
   }
 
