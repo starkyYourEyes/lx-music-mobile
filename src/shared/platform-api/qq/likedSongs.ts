@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { MusicInfoTx } from '../types'
 import { getCookieValue } from './auth'
 import { createMusicuComm } from './feedback'
 import { normalizeQQMusicTracks, QQMusicAuthError } from './song'
@@ -16,9 +18,13 @@ const positiveId = (value: unknown) => typeof value == 'number' && Number.isSafe
 export const createQQMusicLikedSongService = ({
   fetchImpl = fetch,
   getCookie,
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout,
 }: {
   fetchImpl?: typeof fetch
   getCookie: () => string
+  setTimeoutImpl?: typeof setTimeout
+  clearTimeoutImpl?: typeof clearTimeout
 }) => {
   const request = async(module: string, method: string, param: Record<string, unknown>): Promise<any> => {
     const cookie = getCookie()
@@ -31,7 +37,7 @@ export const createQQMusicLikedSongService = ({
       [REQUEST_KEY]: { module, method, param },
     })
     const controller = new AbortController()
-    const timer = setTimeout(() => {
+    const timer = setTimeoutImpl(() => {
       controller.abort()
     }, 10_000)
     try {
@@ -47,7 +53,8 @@ export const createQQMusicLikedSongService = ({
         body,
       })
       if (!response.ok) throw new Error(LIKED_SONGS_ERROR)
-      const payload = await response.json()
+      // Await inside try so the timeout keeps covering (and can abort) the body read.
+      const payload = await response.json() as Record<string, any>
       const result = payload?.[REQUEST_KEY]
       if (payload?.code == 1000 || result?.code == 1000) throw new QQMusicAuthError()
       if (payload?.code !== 0 || result?.code !== 0 || !result?.data) throw new Error(LIKED_SONGS_ERROR)
@@ -56,7 +63,7 @@ export const createQQMusicLikedSongService = ({
       if ((error as Error | null)?.name == 'QQMusicAuthError') throw error
       throw new Error(LIKED_SONGS_ERROR)
     } finally {
-      clearTimeout(timer)
+      clearTimeoutImpl(timer)
     }
   }
 
@@ -73,24 +80,29 @@ export const createQQMusicLikedSongService = ({
     })
     const songlist: unknown = data.songlist ?? []
     if (!Array.isArray(songlist)) throw new Error(LIKED_SONGS_ERROR)
-    return { data, songlist: songlist as unknown[] }
+    return { songlist: songlist as unknown[], hasmore: Number(data.hasmore) == 1, total: Number(data.total_song_num) }
   }
 
-  // "我喜欢"（dirid 201）按 hasmore 分页拉完。还应有歌（已取数少于 total_song_num，或上一页 hasmore 为 1）
-  // 却拿到空页时重试一次，仍为空就报错：残缺列表会让同步把平台上的歌当成缺失，进而误删本地
-  const getLikedSongs = async(): Promise<LX.Music.MusicInfo_tx[]> => {
+  // "我喜欢"遇到空页且 hasmore 不为 1 时，以下两种情况可以结束：
+  // 当前是第一页且没报大于 0 的总数，或已取够最近一次大于 0 的 total_song_num。
+  // 其余空页重试一次，仍为空就报错，避免同步拿到残缺列表后把平台上还在的歌当成没了。
+  const getLikedSongs = async(): Promise<MusicInfoTx[]> => {
     const rows: unknown[] = []
+    let knownTotal = 0
     for (let page = 0; ; page++) {
       if (page >= MAX_PAGES) throw new Error(LIKED_SONGS_ERROR)
-      let { data, songlist } = await getLikedPage(page)
-      // page > 0 说明上一页 hasmore 为 1
-      const expectsMore = () => rows.length < Number(data.total_song_num) || page > 0 || Number(data.hasmore) == 1
-      if (!songlist.length && expectsMore()) {
-        ({ data, songlist } = await getLikedPage(page))
-        if (!songlist.length && expectsMore()) throw new Error(LIKED_INCOMPLETE_ERROR)
+      let result = await getLikedPage(page)
+      if (result.total > 0) knownTotal = result.total
+      if (!result.songlist.length) {
+        const emptyList = page == 0 && !result.hasmore && knownTotal == 0
+        const complete = knownTotal > 0 && rows.length >= knownTotal && !result.hasmore
+        if (emptyList || complete) break
+        result = await getLikedPage(page)
+        if (result.total > 0) knownTotal = result.total
+        if (!result.songlist.length) throw new Error(LIKED_INCOMPLETE_ERROR)
       }
-      rows.push(...songlist)
-      if (!songlist.length || Number(data.hasmore) != 1) break
+      rows.push(...result.songlist)
+      if (!result.hasmore) break
     }
     return normalizeQQMusicTracks(rows)
   }

@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { MusicInfoTx } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import { normalizeQQMusicTracks, QQMusicAuthError } from './song'
 import {
@@ -19,7 +21,7 @@ export const createQQMusicDailyRecommendService = ({
   setTimeoutImpl?: typeof setTimeout
   clearTimeoutImpl?: typeof clearTimeout
 }) => {
-  const getDailyRecommendSongs = async(): Promise<LX.Music.MusicInfo_tx[]> => {
+  const getDailyRecommendSongs = async(): Promise<MusicInfoTx[]> => {
     const cookie = getCookie()
     if (!cookie) throw new QQMusicAuthError('QQ Music account is not logged in')
     const uin = (getCookieValue(cookie, 'qqmusic_uin') || getCookieValue(cookie, 'uin')).replace(/^o/, '')
@@ -76,7 +78,7 @@ export const createQQMusicDailyRecommendService = ({
         body,
       })
       if (!response.ok) throw new Error(`QQ Music daily recommendation request failed: ${response.status}`)
-      const payload = await response.json()
+      const payload = await response.json() as Record<string, any>
       if (payload?.code == 1000 || payload?.req_1?.code == 1000) throw new QQMusicAuthError()
       if (payload?.code != 0 || payload?.req_1?.code != 0) throw new Error('QQ Music daily recommendation request failed')
       return normalizeQQMusicTracks(payload?.req_1?.data?.songlist)

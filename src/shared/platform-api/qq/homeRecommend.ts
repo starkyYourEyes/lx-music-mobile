@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { MusicInfoTx, QQBrushMode, QQRecommendPlaylist, QQHomeRecommendation } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import {
   createQQMusicFallbackGuid,
@@ -87,7 +89,7 @@ const getPlaylistId = (card: RawCard): string => {
   }
 }
 
-const normalizePlaylist = (card: RawCard): LX.QQMusic.RecommendPlaylist | null => {
+const normalizePlaylist = (card: RawCard): QQRecommendPlaylist | null => {
   const id = getPlaylistId(card)
   const name = card.title?.trim() ?? ''
   const img = card.cover?.trim() ?? ''
@@ -103,20 +105,20 @@ const normalizePlaylist = (card: RawCard): LX.QQMusic.RecommendPlaylist | null =
   }
 }
 
-const normalizePlaylists = (shelf: RawShelf | undefined): LX.QQMusic.RecommendPlaylist[] => {
+const normalizePlaylists = (shelf: RawShelf | undefined): QQRecommendPlaylist[] => {
   return getShelfCards(shelf)
     .map(normalizePlaylist)
-    .filter((playlist): playlist is LX.QQMusic.RecommendPlaylist => playlist != null)
+    .filter((playlist): playlist is QQRecommendPlaylist => playlist != null)
 }
 
-const normalizeFeaturedPlaylists = (shelf: RawShelf | undefined): LX.QQMusic.RecommendPlaylist[] => {
+const normalizeFeaturedPlaylists = (shelf: RawShelf | undefined): QQRecommendPlaylist[] => {
   return getShelfCards(shelf)
     .filter(card => String(card.id ?? '') != '0' && card.title?.replace(/\s/g, '') != '每日30首')
     .map(normalizePlaylist)
-    .filter((playlist): playlist is LX.QQMusic.RecommendPlaylist => playlist != null)
+    .filter((playlist): playlist is QQRecommendPlaylist => playlist != null)
 }
 
-const normalizeBrushMode = (shelf: RawShelf | undefined): LX.QQMusic.BrushMode | null => {
+const normalizeBrushMode = (shelf: RawShelf | undefined): QQBrushMode | null => {
   const card = getShelfCards(shelf).find(card => card.type == 700 && String(card.id ?? '') == '99')
   if (!card) return null
   return {
@@ -142,8 +144,8 @@ const getRelatedSongIds = (shelf: RawShelf | undefined): number[] => {
 
 export const normalizeQQMusicHomeRecommendation = (
   payload: any,
-  tracks: LX.Music.MusicInfo_tx[],
-): LX.QQMusic.HomeRecommendation => {
+  tracks: MusicInfoTx[],
+): QQHomeRecommendation => {
   const shelves = getHomeShelves(payload)
   const featuredShelf = shelves.find(shelf => shelf.id == 301)
   const privateShelf = shelves.find(shelf => getShelfTitle(shelf, '').includes('私荐歌单')) ??
@@ -154,7 +156,7 @@ export const normalizeQQMusicHomeRecommendation = (
     shelves.find(shelf => shelf.id == 205) ??
     shelves.find(shelf => shelf.id == 276)
 
-  const trackById = new Map<string, LX.Music.MusicInfo_tx>()
+  const trackById = new Map<string, MusicInfoTx>()
   for (const track of tracks) {
     const id = track.meta.id
     if (id != null) trackById.set(String(id), track)
@@ -163,7 +165,7 @@ export const normalizeQQMusicHomeRecommendation = (
     .map(niche => (niche.v_card ?? [])
       .filter(card => card.type == 200)
       .map(card => trackById.get(String(card.id ?? '')))
-      .filter((track): track is LX.Music.MusicInfo_tx => track != null))
+      .filter((track): track is MusicInfoTx => track != null))
     .filter(group => group.length > 0)
 
   return {
@@ -208,13 +210,15 @@ export const createQQMusicHomeRecommendService = ({
         body: requestBody,
       })
       if (!response.ok) throw new Error(`${HOME_RECOMMEND_ERROR}: ${response.status}`)
-      return response.json()
+      // Await inside try so the timeout keeps covering (and can abort) the body read.
+      const payload = await response.json() as Record<string, any>
+      return payload
     } finally {
       clearTimeoutImpl(timer)
     }
   }
 
-  const getHomeRecommendation = async(): Promise<LX.QQMusic.HomeRecommendation> => {
+  const getHomeRecommendation = async(): Promise<QQHomeRecommendation> => {
     const cookie = getCookie()
     if (!cookie) throw new QQMusicAuthError('QQ Music account is not logged in')
     const qq = (getCookieValue(cookie, 'uin') || getCookieValue(cookie, 'qqmusic_uin')).replace(/^o/, '')
@@ -279,7 +283,7 @@ export const createQQMusicHomeRecommendService = ({
       const relatedShelf = shelves.find(shelf => getShelfTitle(shelf, '').includes('也会喜欢')) ??
         shelves.find(shelf => shelf.id == 207)
       const ids = getRelatedSongIds(relatedShelf)
-      let tracks: LX.Music.MusicInfo_tx[] = []
+      let tracks: MusicInfoTx[] = []
       if (ids.length) {
         const tracksPayload = await post(cookie, {
           comm,

@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { PlatformPlaylistKind, PlatformPlaylistSummary, QQProfile } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import { QQMusicAuthError } from './song'
 
@@ -23,13 +25,13 @@ const getCover = (value: unknown): string => {
 
 const normalizePlaylist = (
   playlist: any,
-  kind: LX.PlatformPlaylistKind,
+  kind: PlatformPlaylistKind,
   accountKey: string,
-): LX.PlatformPlaylistSummary | null => {
+): PlatformPlaylistSummary | null => {
   // dirid is an account-local folder number, not a playable global playlist ID.
   const id = getId(kind == 'created' ? playlist?.tid : playlist?.dissid)
   if (!id) return null
-  const summary: LX.PlatformPlaylistSummary = {
+  const summary: PlatformPlaylistSummary = {
     provider: 'qq_music',
     kind,
     id,
@@ -62,13 +64,13 @@ export const createQQMusicUserPlaylistService = ({
 }: {
   fetchImpl?: typeof fetch
   getCookie: () => string
-  getProfile: () => LX.QQMusic.Profile | null
+  getProfile: () => QQProfile | null
   setTimeoutImpl?: typeof setTimeout
   clearTimeoutImpl?: typeof clearTimeout
 }) => {
   const getUserPlaylists = async(
-    kinds: readonly LX.PlatformPlaylistKind[] = ['created', 'collected'],
-  ): Promise<LX.PlatformPlaylistSummary[]> => {
+    kinds: readonly PlatformPlaylistKind[] = ['created', 'collected'],
+  ): Promise<PlatformPlaylistSummary[]> => {
     const requestedKinds = (['created', 'collected'] as const).filter(kind => kinds.includes(kind))
     if (!requestedKinds.length) return []
     const cookie = getCookie()
@@ -83,7 +85,7 @@ export const createQQMusicUserPlaylistService = ({
       if (getCookie() != cookie || getProfile()?.uin != accountKey) throw new QQMusicAuthError()
     }
 
-    const requestPage = async(kind: LX.PlatformPlaylistKind, offset: number) => {
+    const requestPage = async(kind: PlatformPlaylistKind, offset: number) => {
       assertCurrentAccount()
       const url = new URL(kind == 'created' ? CREATED_URL : COLLECTED_URL)
       const params: Record<string, string> = {
@@ -121,7 +123,7 @@ export const createQQMusicUserPlaylistService = ({
         })
         if (response.status == 401 || response.status == 403) throw new QQMusicAuthError()
         if (!response.ok) throw new Error(USER_PLAYLIST_ERROR)
-        const payload = await response.json()
+        const payload = await response.json() as Record<string, any>
         if (payload?.code == 1000 || (payload?.code == -1 && payload?.subcode == -2)) {
           throw new QQMusicAuthError()
         }
@@ -139,7 +141,7 @@ export const createQQMusicUserPlaylistService = ({
     }
 
     try {
-      const playlists = new Map<string, LX.PlatformPlaylistSummary>()
+      const playlists = new Map<string, PlatformPlaylistSummary>()
       for (const kind of requestedKinds) {
         let offset = 0
         const pageSignatures = new Set<string>()

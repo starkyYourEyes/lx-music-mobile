@@ -1,16 +1,17 @@
+import './runtime'
 import { NativeModules } from 'react-native'
 import { createAccountSession, StaleAccountError, type PlatformProfile } from './session'
 import { credentialStorage } from './credentials'
 import { platformFetch } from './http'
-import { getQQMusicAccountUin, getCookieValue } from './qq/auth'
-import { createQQMusicSongService } from './qq/song'
-import { createQQMusicDailyRecommendService } from './qq/dailyRecommend'
-import { createQQMusicHomeRecommendService } from './qq/homeRecommend'
-import { createQQMusicPlaylistDetailService } from './qq/playlistDetail'
-import { createQQMusicUserPlaylistService } from './qq/userPlaylists'
-import { createQQMusicFeedbackService } from './qq/feedback'
-import { createQQMusicCredentialService } from './qq/credential'
-import { createQQMusicLikedSongService } from './qq/likedSongs'
+import { getQQMusicAccountUin, getCookieValue } from '@/shared/platform-api/qq/auth'
+import { createQQMusicSongService } from '@/shared/platform-api/qq/song'
+import { createQQMusicDailyRecommendService } from '@/shared/platform-api/qq/dailyRecommend'
+import { createQQMusicHomeRecommendService } from '@/shared/platform-api/qq/homeRecommend'
+import { createQQMusicPlaylistDetailService } from '@/shared/platform-api/qq/playlistDetail'
+import { createQQMusicUserPlaylistService } from '@/shared/platform-api/qq/userPlaylists'
+import { createQQMusicFeedbackService } from '@/shared/platform-api/qq/feedback'
+import { createQQMusicCredentialService } from '@/shared/platform-api/qq/credential'
+import { createQQMusicLikedSongService } from '@/shared/platform-api/qq/likedSongs'
 import type { QQLikedDeps } from './liked/qq'
 import { createKugouApiClient } from './kugou/api'
 import { createKugouRecommendationService, normalizeKugouSong } from './kugou/recommend'
@@ -60,7 +61,7 @@ const qqOptions = { fetchImpl: platformFetch, getCookie: () => sessions.qq_music
 const qqSongs = createQQMusicSongService(qqOptions)
 const qqDaily = createQQMusicDailyRecommendService(qqOptions)
 const qqHome = createQQMusicHomeRecommendService(qqOptions)
-const qqDetail = createQQMusicPlaylistDetailService(qqOptions)
+const qqDetail = createQQMusicPlaylistDetailService({ ...qqOptions, pageSize: 200 })
 const qqFeedback = createQQMusicFeedbackService(qqOptions)
 const qqCredentials = createQQMusicCredentialService({ fetchImpl: platformFetch })
 const qqPlaylists = createQQMusicUserPlaylistService({

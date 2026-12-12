@@ -67,6 +67,17 @@ module.exports = {
         project: './tsconfig.json',
       },
     },
+    {
+      // LX 全局声明使用内联 import()，避免顶层 import 把声明文件变成模块。
+      files: ['src/types/qq_music.d.ts', 'src/types/platform.d.ts'],
+      rules: {
+        '@typescript-eslint/consistent-type-imports': ['error', {
+          prefer: 'type-imports',
+          disallowTypeAnnotations: false,
+          fixStyle: 'inline-type-imports',
+        }],
+      },
+    },
   ],
   settings: {
     react: {
@@ -77,6 +88,7 @@ module.exports = {
   },
   ignorePatterns: [
     'node_modules',
+    'src/shared/platform-api',
     '*.min.js',
     'test.js',
     '*Test.ts',

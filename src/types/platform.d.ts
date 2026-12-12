@@ -1,14 +1,5 @@
 declare namespace LX {
-  type PlatformPlaylistProvider = 'netease' | 'qq_music' | 'kugou'
-  type PlatformPlaylistKind = 'created' | 'collected'
-  interface PlatformPlaylistSummary {
-    provider: PlatformPlaylistProvider
-    kind: PlatformPlaylistKind
-    id: string
-    sourceListId: string
-    name: string
-    coverUrl: string
-    accountKey: string
-    liked?: boolean
-  }
+  type PlatformPlaylistProvider = import('../shared/platform-api/types').PlatformPlaylistProvider
+  type PlatformPlaylistKind = import('../shared/platform-api/types').PlatformPlaylistKind
+  type PlatformPlaylistSummary = import('../shared/platform-api/types').PlatformPlaylistSummary
 }

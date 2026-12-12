@@ -1,0 +1,20 @@
+{
+  "source": "lx-platform-api",
+  "commit": "5d8529c987157e61161bdbec2d11b69c7e982052",
+  "dirty": false,
+  "files": {
+    "qq/auth.ts": "e5db30cc0bdc8852c9c7766d6f1d4157dbcd3dda4dbc88b2b25036c59247f532",
+    "qq/credential.ts": "9cc540771b2f0e7219d47dac496e92e8a8df51f738742b46d7a71a218c277ddf",
+    "qq/dailyRecommend.ts": "3814435361087b0cbb42cce91edcbc48652bd051561481998f47539ef283c776",
+    "qq/feedback.ts": "0112a60b299b1251c8867a3a5c7d6cada20e59d2863f314ce16f8d0120403296",
+    "qq/homeRecommend.ts": "b5704efebed4a47171e6833831d866285e64521b1aa09b967bbbb39a69e2b65e",
+    "qq/likedSongs.ts": "fded1a0400cfe61f912dd1637d61bb8f56e2cfa92149c66ff989d176ba2bc863",
+    "qq/playlistDetail.ts": "2985c0a62eb7b2747c7402fc16feb61681205d5a31dee0560a0565b1aca78e54",
+    "qq/request.ts": "9c1b268778124e019ac012858dc46b9c925bf0f5711d4c6481461fb40ba1f065",
+    "qq/song.ts": "7976228f4cc638a33b54f1b9ee38aac12951273ad0f59afff654b27ea8b391aa",
+    "qq/userPlaylists.ts": "e29998415d9e7b48a277cc15050f3f320b95d4c1fdea328d79761fb15b104b39",
+    "runtime.ts": "fcebb1a2c706a88f097103b244ae70a0c473748153bbc54b8d1d46c862ab1011",
+    "types.ts": "511d3a1d8891b61aa00040dff29e164a1d758e37bbcf3ef697604b44172b313d",
+    "utils.ts": "e8f7cc2602521404395b65db6bc8c4c53a6656670bd570bf8bf46fe0c090d2f5"
+  }
+}

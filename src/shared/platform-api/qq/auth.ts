@@ -1,9 +1,4 @@
-import { randomId } from '../crypto'
-export interface QQQrSession {
-  qrsig: string
-  ptqrtoken: number
-}
-
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 interface HeadersWithSetCookie {
   getSetCookie?: () => string[]
   get: (name: string) => string | null
@@ -20,8 +15,6 @@ export const getGtk = (value: string): number => {
   for (const char of value) hash += (hash << 5) + char.charCodeAt(0)
   return hash & 0x7fffffff
 }
-
-export const getGuid = (): string => randomId().toUpperCase()
 
 const splitCombinedSetCookie = (value: string): string[] => {
   return value.split(/,(?=\s*[!#$%&'*+.^_`|~0-9A-Za-z-]+=)/).map(item => item.trim()).filter(Boolean)
@@ -94,43 +87,3 @@ export const redactQQMusicSecret = (value: unknown): string => {
     .replace(/Cookie:\s*[^\r\n]*?(?=(?<![;\s])\s+(?:qrsig|ptqrtoken|code)=|[\r\n]|$)/gi, 'Cookie: [REDACTED]')
     .replace(/\b(qrsig|ptqrtoken|code)=([^\s&]+)/gi, '$1=[REDACTED]')
 }
-
-export const createQrSessionStore = ({
-  now = Date.now,
-  idFactory = () => randomId(),
-  ttlMs = 5 * 60 * 1000,
-}: {
-  now?: () => number
-  idFactory?: () => string
-  ttlMs?: number
-} = {}) => {
-  const entries = new Map<string, { value: QQQrSession, expiresAt: number }>()
-  const clearExpired = () => {
-    const current = now()
-    for (const [key, entry] of entries) {
-      if (entry.expiresAt <= current) entries.delete(key)
-    }
-  }
-  return {
-    create(value: QQQrSession) {
-      clearExpired()
-      const key = idFactory()
-      entries.set(key, { value, expiresAt: now() + ttlMs })
-      return key
-    },
-    get(key: string) {
-      clearExpired()
-      return entries.get(key)?.value ?? null
-    },
-    delete(key: string) {
-      entries.delete(key)
-    },
-    clearExpired,
-    size() {
-      clearExpired()
-      return entries.size
-    },
-  }
-}
-
-export type QQQrSessionStore = ReturnType<typeof createQrSessionStore>

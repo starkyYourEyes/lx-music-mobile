@@ -110,74 +110,11 @@ test('account-managed playlist identity separates providers, owners and categori
   assert.match(ids[0], /a%3Ab/)
 })
 
-const hashes = { md5: value => createHash('md5').update(value).digest('hex'), sha256Hex: value => createHash('sha256').update(value).digest('hex'), randomInt: () => 2, randomId: () => 'fixture-id' }
-const qqAuth = load('src/core/platform/qq/auth.ts', { '../crypto': hashes })
-const qqSign = load('src/core/platform/qq/request.ts', { '../crypto': hashes })
-const qqSong = load('src/core/platform/qq/song.ts', { './auth': qqAuth, './request': qqSign, '@/utils': { formatPlayTime: String, sizeFormate: String } })
-const qqList = load('src/core/platform/qq/userPlaylists.ts', { './auth': qqAuth, './song': qqSong })
+const hashes = { md5: value => createHash('md5').update(value).digest('hex'), sha256Hex: value => createHash('sha256').update(value).digest('hex'), randomInt: () => 2 }
+const qqAuth = load('src/shared/platform-api/qq/auth.ts')
+const qqSign = load('src/shared/platform-api/qq/request.ts', { '../runtime': { getPlatformRuntime: () => hashes } })
+const qqSong = load('src/shared/platform-api/qq/song.ts', { './auth': qqAuth, './request': qqSign, '../utils': { formatPlayTime: String, sizeFormate: String } })
 const cookie = 'uin=123; qqmusic_key=fixture'
-
-test('QQ created and collected directories follow actual offsets and do not use account-local dirid as playlist IDs', async() => {
-  const offsets = []
-  const service = qqList.createQQMusicUserPlaylistService({
-    getCookie: () => cookie,
-    getProfile: () => ({ uin: '123', nickname: 'Fixture' }),
-    fetchImpl: async raw => {
-      const url = new URL(raw)
-      const offset = Number(url.searchParams.get('sin'))
-      offsets.push(offset)
-      const created = url.pathname.includes('created')
-      return { ok: true, status: 200, json: async() => ({ code: 0, data: created ? { total: 102, disslist: Array.from({ length: offset ? 2 : 100 }, (_, index) => ({ tid: String(offset + index + 1000), dirid: index + 1, diss_name: 'Same name' })) } : { totaldiss: 1, cdlist: [{ dissid: '9876', dissname: 'Collected' }] } }) }
-    },
-  })
-  const list = await service.getUserPlaylists()
-  assert.equal(list.length, 103)
-  assert.deepEqual(offsets, [0, 100, 0])
-  assert.equal(list[0].id, '1000')
-  assert.equal(list[102].kind, 'collected')
-})
-
-test('QQ liked playlist cover "?n=1" is dropped, real covers are kept', async() => {
-  const service = qqList.createQQMusicUserPlaylistService({
-    getCookie: () => cookie,
-    getProfile: () => ({ uin: '123', nickname: 'Fixture' }),
-    fetchImpl: async() => ({ ok: true, status: 200, json: async() => ({ code: 0, data: { total: 2, disslist: [
-      { tid: '2705650415', dirid: 201, diss_name: '我喜欢', diss_cover: '?n=1' },
-      { tid: '9328068099', dirid: 2, diss_name: '不犯困', diss_cover: 'http://y.gtimg.cn/music/photo_new/T002R300x300M000003hV40T0sEuC6.jpg?n=1' },
-    ] } }) }),
-  })
-  const [liked, other] = await service.getUserPlaylists(['created'])
-  assert.equal(liked.liked, true)
-  assert.equal(liked.coverUrl, '')
-  assert.equal(other.coverUrl, 'http://y.gtimg.cn/music/photo_new/T002R300x300M000003hV40T0sEuC6.jpg?n=1')
-})
-
-test('QQ account switch mid-directory cannot return old account content', async() => {
-  let currentCookie = cookie
-  const service = qqList.createQQMusicUserPlaylistService({
-    getCookie: () => currentCookie,
-    getProfile: () => ({ uin: '123', nickname: '' }),
-    fetchImpl: async() => {
-      currentCookie = 'uin=456; qqmusic_key=changed'
-      return { ok: true, status: 200, json: async() => ({ code: 0, data: { total: 0, disslist: [] } }) }
-    },
-  })
-  await assert.rejects(service.getUserPlaylists(['created']))
-})
-
-test('QQ feedback only accepts a successful platform operation result', async() => {
-  const { createQQMusicFeedbackService } = load('src/core/platform/qq/feedback.ts', { './auth': qqAuth, './request': qqSign, './song': qqSong })
-  const requests = []
-  const service = createQQMusicFeedbackService({
-    getCookie: () => cookie,
-    fetchImpl: async(url, options) => {
-      requests.push(JSON.parse(options.body))
-      return { ok: true, json: async() => ({ code: 0, req_0: { code: 0, data: { retCode: 1 } } }) }
-    },
-  })
-  await assert.rejects(service.likeMusic({ source: 'tx', meta: { id: 1 } }))
-  assert.equal(requests.length, 1)
-})
 
 test('Kugou Android and Web signatures keep sorted query/body inputs and stable device identity', async() => {
   const device = { KUGOU_API_MID: '123456789', KUGOU_API_DEV: 'ABCDEF', KUGOU_API_GUID: 'abcdef', KUGOU_API_WEBGL: '42' }
@@ -373,19 +310,20 @@ test('late QQ continuous recommendations cannot append after leaving that accoun
 })
 
 const loadPlatform = (storage, native, options = {}) => load('src/core/platform/index.ts', {
+  './runtime': {},
   'react-native': { NativeModules: { PlatformLogin: native } },
   './session': { ...load('src/core/platform/session.ts') },
   './credentials': { credentialStorage: storage },
   './http': { platformFetch: async() => {} },
-  './qq/auth': qqAuth,
-  './qq/song': { createQQMusicSongService: () => ({}) },
-  './qq/dailyRecommend': { createQQMusicDailyRecommendService: () => ({}) },
-  './qq/homeRecommend': { createQQMusicHomeRecommendService: () => ({}) },
-  './qq/playlistDetail': { createQQMusicPlaylistDetailService: () => ({}) },
-  './qq/userPlaylists': { createQQMusicUserPlaylistService: () => ({ getUserPlaylists: async() => [] }) },
-  './qq/feedback': { createQQMusicFeedbackService: () => ({}) },
-  './qq/likedSongs': { createQQMusicLikedSongService: () => ({}) },
-  './qq/credential': { createQQMusicCredentialService: () => ({ getRefreshDueAt: () => null, refresh: options.refresh ?? (async cookie => cookie) }) },
+  '@/shared/platform-api/qq/auth': qqAuth,
+  '@/shared/platform-api/qq/song': { createQQMusicSongService: () => ({}) },
+  '@/shared/platform-api/qq/dailyRecommend': { createQQMusicDailyRecommendService: () => ({}) },
+  '@/shared/platform-api/qq/homeRecommend': { createQQMusicHomeRecommendService: () => ({}) },
+  '@/shared/platform-api/qq/playlistDetail': { createQQMusicPlaylistDetailService: () => ({}) },
+  '@/shared/platform-api/qq/userPlaylists': { createQQMusicUserPlaylistService: () => ({ getUserPlaylists: async() => [] }) },
+  '@/shared/platform-api/qq/feedback': { createQQMusicFeedbackService: () => ({}) },
+  '@/shared/platform-api/qq/likedSongs': { createQQMusicLikedSongService: () => ({}) },
+  '@/shared/platform-api/qq/credential': { createQQMusicCredentialService: () => ({ getRefreshDueAt: () => null, refresh: options.refresh ?? (async cookie => cookie) }) },
   './kugou/api': { createKugouApiClient: () => ({}) },
   './kugou/recommend': { createKugouRecommendationService: () => ({}) },
   './kugou/userPlaylists': { createKugouUserPlaylistService: () => ({}) },

@@ -1,3 +1,4 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import { getCookieValue, mergeCookieUpdates } from './auth'
 import { createQQMusicFallbackGuid } from './request'
 

@@ -1,4 +1,6 @@
-import { formatPlayTime, sizeFormate } from '@/utils'
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { Quality, MusicQualityType, MusicQualityTypeMap, MusicInfoTx, QQRadioMode, QQGuessLikeRequest } from '../types'
+import { formatPlayTime, sizeFormate } from '../utils'
 import { getCookieValue } from './auth'
 import {
   createQQMusicFallbackGuid,
@@ -42,9 +44,9 @@ const getArtwork = (song: any) => {
 }
 
 const createQualityInfo = (file: any) => {
-  const qualitys: LX.Music.MusicQualityType[] = []
-  const _qualitys: LX.Music._MusicQualityType = {}
-  const add = (type: LX.Quality, size: number) => {
+  const qualitys: MusicQualityType[] = []
+  const _qualitys: MusicQualityTypeMap = {}
+  const add = (type: Quality, size: number) => {
     if (!(size > 0)) return
     const value = sizeFormate(size)
     qualitys.push({ type, size: value })
@@ -57,10 +59,10 @@ const createQualityInfo = (file: any) => {
   return { qualitys, _qualitys }
 }
 
-export const normalizeQQMusicTracks = (tracks: unknown): LX.Music.MusicInfo_tx[] => {
+export const normalizeQQMusicTracks = (tracks: unknown): MusicInfoTx[] => {
   if (!Array.isArray(tracks)) throw new Error('Invalid QQ Music tracks response')
   const ids = new Set<string>()
-  const songs: LX.Music.MusicInfo_tx[] = []
+  const songs: MusicInfoTx[] = []
   for (const song of tracks) {
     const mid = String(song?.mid ?? '')
     const name = song?.name ?? song?.title ?? ''
@@ -91,7 +93,7 @@ export const normalizeQQMusicTracks = (tracks: unknown): LX.Music.MusicInfo_tx[]
   return songs
 }
 
-export const normalizeGuessLikeSongs = (payload: any): LX.Music.MusicInfo_tx[] => {
+export const normalizeGuessLikeSongs = (payload: any): MusicInfoTx[] => {
   const tracks = getTracks(payload)
   if (!tracks) throw new Error('Invalid QQ Music guess-like response')
   return normalizeQQMusicTracks(tracks)
@@ -121,7 +123,9 @@ export const createQQMusicSongService = ({
         body,
       })
       if (!response.ok) throw new Error(`${GUESS_LIKE_ERROR}: ${response.status}`)
-      return response.json()
+      // Await inside try so the timeout keeps covering (and can abort) the body read.
+      const payload = await response.json() as Record<string, any>
+      return payload
     } finally {
       clearTimeout(timer)
     }
@@ -131,8 +135,8 @@ export const createQQMusicSongService = ({
 
   const getNewGuessLikeSongs = async(
     cookie: string,
-    radioMode: LX.QQMusic.RadioMode,
-  ): Promise<LX.Music.MusicInfo_tx[]> => {
+    radioMode: QQRadioMode,
+  ): Promise<MusicInfoTx[]> => {
     const uin = (getCookieValue(cookie, 'qqmusic_uin') || getCookieValue(cookie, 'uin')).replace(/^o/, '')
     const key = getCookieValue(cookie, 'qqmusic_key') || getCookieValue(cookie, 'qm_keyst')
     if (!uin || !key) throw new QQMusicAuthError('QQ Music account is not logged in')
@@ -182,8 +186,8 @@ export const createQQMusicSongService = ({
   const getLegacyGuessLikeSongs = async(
     cookie: string,
     continuation: boolean,
-    radioMode: LX.QQMusic.RadioMode,
-  ): Promise<LX.Music.MusicInfo_tx[]> => {
+    radioMode: QQRadioMode,
+  ): Promise<MusicInfoTx[]> => {
     const loginUin = getCookieValue(cookie, 'uin') || getCookieValue(cookie, 'qqmusic_uin')
     const url = new URL(LEGACY_GUESS_LIKE_URL)
     url.searchParams.set('format', 'json')
@@ -207,7 +211,7 @@ export const createQQMusicSongService = ({
     continuation = false,
     apiVersion = 'new',
     radioMode = 'guessLike',
-  }: LX.QQMusic.GuessLikeRequest = {}): Promise<LX.Music.MusicInfo_tx[]> => {
+  }: QQGuessLikeRequest = {}): Promise<MusicInfoTx[]> => {
     const cookie = getCookie()
     if (!cookie) throw new QQMusicAuthError('QQ Music account is not logged in')
     try {

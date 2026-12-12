@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { MusicInfoTx } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import {
   createQQMusicFallbackGuid,
@@ -30,7 +32,7 @@ const hasValidUpdateTime = (value: unknown) => {
   return Number.isFinite(timestamp) && timestamp > 0
 }
 
-const getNumericSongId = (musicInfo: LX.Music.MusicInfo_tx) => {
+const getNumericSongId = (musicInfo: MusicInfoTx) => {
   const id = Number(musicInfo.meta.id)
   if (Number.isInteger(id) && id > 0) return id
   const legacyId = Number(musicInfo.meta.songId)
@@ -38,7 +40,7 @@ const getNumericSongId = (musicInfo: LX.Music.MusicInfo_tx) => {
   throw new Error(FEEDBACK_ERROR)
 }
 
-const getSongType = (musicInfo: LX.Music.MusicInfo_tx) => {
+const getSongType = (musicInfo: MusicInfoTx) => {
   return Number.isInteger(musicInfo.meta.songType) ? musicInfo.meta.songType! : 0
 }
 
@@ -133,7 +135,7 @@ export const createQQMusicFeedbackService = ({
         body,
       })
       if (!response.ok) throw new Error(FEEDBACK_ERROR)
-      const payload = await response.json()
+      const payload = await response.json() as Record<string, any>
       const result = payload?.[REQUEST_KEY]
       const data = result?.data
       const operationCode = data?.[requestData.resultCodeName]
@@ -173,11 +175,11 @@ export const createQQMusicFeedbackService = ({
   const addLiked = async(items: QQSongRef[]) => writeLiked('AddSonglist', items)
   const removeLiked = async(items: QQSongRef[]) => writeLiked('DelSonglist', items)
 
-  const likeMusic = async(musicInfo: LX.Music.MusicInfo_tx): Promise<void> => {
+  const likeMusic = async(musicInfo: MusicInfoTx): Promise<void> => {
     await addLiked([{ songId: getNumericSongId(musicInfo), songType: getSongType(musicInfo) }])
   }
 
-  const dislikeMusic = async(musicInfo: LX.Music.MusicInfo_tx): Promise<void> => {
+  const dislikeMusic = async(musicInfo: MusicInfoTx): Promise<void> => {
     const songId = getNumericSongId(musicInfo)
     await sendRequest({
       module: 'music.feedback.FeedbackBlack',

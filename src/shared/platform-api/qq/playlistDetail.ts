@@ -1,3 +1,5 @@
+// 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
+import type { QQPlaylistDetailInfo } from '../types'
 import { getCookieValue, getGtk } from './auth'
 import {
   createQQMusicFallbackGuid,
@@ -20,15 +22,17 @@ const formatPlayCount = (count: unknown): string => {
 export const createQQMusicPlaylistDetailService = ({
   fetchImpl = fetch,
   getCookie,
+  pageSize,
   setTimeoutImpl = setTimeout,
   clearTimeoutImpl = clearTimeout,
 }: {
   fetchImpl?: typeof fetch
   getCookie: () => string
+  pageSize?: number
   setTimeoutImpl?: typeof setTimeout
   clearTimeoutImpl?: typeof clearTimeout
 }) => {
-  const getPlaylistDetail = async(id: string, page = 1): Promise<LX.QQMusic.PlaylistDetailInfo> => {
+  const getPlaylistDetail = async(id: string, page = 1): Promise<QQPlaylistDetailInfo> => {
     if (!/^\d+$/.test(id) || id == '0') throw new Error(PLAYLIST_DETAIL_ERROR)
     const cookie = getCookie()
     if (!cookie) throw new QQMusicAuthError('QQ Music account is not logged in')
@@ -67,8 +71,10 @@ export const createQQMusicPlaylistDetailService = ({
           guid,
           enc_host_uin: uin,
           dirid: 0,
-          song_begin: (Math.max(1, page) - 1) * 200,
-          song_num: 200,
+          ...(pageSize === undefined ? {} : {
+            song_begin: (Math.max(1, page) - 1) * pageSize,
+            song_num: pageSize,
+          }),
         },
       },
     })
@@ -90,7 +96,7 @@ export const createQQMusicPlaylistDetailService = ({
         body,
       })
       if (!response.ok) throw new Error(PLAYLIST_DETAIL_ERROR)
-      const payload = await response.json()
+      const payload = await response.json() as Record<string, any>
       if (payload?.code == 1000 || payload?.req_1?.code == 1000) throw new QQMusicAuthError()
       const data = payload?.req_1?.data
       if (payload?.code != 0 || payload?.req_1?.code != 0 || data?.code != 0) {
@@ -103,7 +109,9 @@ export const createQQMusicPlaylistDetailService = ({
         list,
         source: 'tx',
         desc,
-        total: Number(info.songnum ?? data.total_song_num ?? data.songnum) || list.length,
+        total: pageSize === undefined
+          ? list.length
+          : Number(info.songnum ?? data.total_song_num ?? data.songnum) || list.length,
         page,
         limit: list.length,
         key: null,
