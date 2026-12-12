@@ -6,7 +6,7 @@ import listState from '@/store/list/state'
 import { LIST_IDS } from '@/config/constant'
 import { pause, play } from '@/core/player/player'
 import { playSonglist } from '@/core/init/deeplink/playSonglist'
-import { PRIVATE_RADAR_PLAYLIST_ID } from '@/core/netease/helpers'
+import { NETEASE_PRIVATE_RADAR_PLAYLIST_ID } from '@/shared/platform-api/netease/playlist'
 import { toast } from '@/utils/tools'
 import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 
@@ -21,7 +21,7 @@ export default function PlaylistItem({ item, full, onOpen }: Props) {
   const playing = useIsPlay()
   const info = usePlayInfo()
   const current = info.playerListId == LIST_IDS.TEMP && listState.tempListMeta.id == item.source + '__' + item.id
-  const radar = !item.platformDetail && item.source == 'wy' && item.id == PRIVATE_RADAR_PLAYLIST_ID
+  const radar = !item.platformDetail && item.source == 'wy' && item.id == NETEASE_PRIVATE_RADAR_PLAYLIST_ID
   const subtitle = item.author.length ? item.author : item.play_count ?? ''
   const open = () => { onOpen(item) }
   const toggle = () => {

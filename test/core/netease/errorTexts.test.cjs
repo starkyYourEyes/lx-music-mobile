@@ -232,6 +232,11 @@ test.describe('用户歌单的四句中文提示', () => {
     await assert.rejects(service.getUserPlaylists(), { name: 'Error', message: '网易云歌单缺少标识' })
   })
 
+  test('getUserPlaylists：原始行是 null 时提示网易云歌单缺少标识', async t => {
+    const { service } = withBodies(t, { code: 200, playlist: [null] })
+    await assert.rejects(service.getUserPlaylists(), { name: 'Error', message: '网易云歌单缺少标识' })
+  })
+
   test('getUserPlaylists：请求期间切换账号时提示账号已改变', async() => {
     const service = neteaseModule(async() => {
       service.cancelLoginQr()

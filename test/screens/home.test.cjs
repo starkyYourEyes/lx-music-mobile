@@ -87,7 +87,7 @@ test('daily picks stay cached when empty and discard a previous account’s late
   const { loadDailyRecommendSongs } = load('src/store/dailyRecommend/action.ts', {
     '@/core/netease': { getRecommendSongs: () => new Promise(resolve => { requests.push(resolve) }) },
     '@/store/netease/state': account, '@/core/list': {}, '@/core/player/player': {},
-    '@/core/netease/helpers': {}, '@/config/constant': {}, './state': state,
+    '@/shared/platform-api/netease/dailyCategory': {}, '@/config/constant': {}, './state': state,
   })
   const first = loadDailyRecommendSongs()
   account.accountStatus.profile = { userId: 2 }

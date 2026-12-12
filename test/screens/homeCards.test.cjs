@@ -128,7 +128,7 @@ test('only the private radar card offers independent play, pause and resume', ()
     '@/store/player/hook': { useIsPlay: () => playing, usePlayInfo: () => ({ playerListId: 'temp' }) },
     '@/core/player/player': { play: () => calls.push('resume'), pause: () => calls.push('pause') },
     '@/core/init/deeplink/playSonglist': { playSonglist: async(source, id) => calls.push([source, id]) },
-    '@/core/netease/helpers': { PRIVATE_RADAR_PLAYLIST_ID: 'radar' }, '@/utils/tools': {},
+    '@/shared/platform-api/netease/playlist': { NETEASE_PRIVATE_RADAR_PLAYLIST_ID: 'radar' }, '@/utils/tools': {},
   }).default
   const card = (id, source = 'wy') => render(Playlist, {
     item: { id, source, name: id, author: '' }, full: false, onOpen: item => calls.push(['open', item.id]),

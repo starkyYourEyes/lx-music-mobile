@@ -63,6 +63,7 @@ test('both QR login panels expose localized refresh and close actions', () => {
     '@/components/common/DialogActions': 'Actions', '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/utils/tools': { createStyle: value => value }, '@/store/theme/hook': { useTheme: () => ({}) },
     '@/lang': { useI18n: () => key => key }, '@/core/netease': {}, '@/store/netease/action': {}, '@/core/netease/helpers': {},
+    '@/shared/platform-api/netease/account': {},
   })
   assert.equal(typeof LoginQrPanel, 'function')
   const panel = LoginQrPanel({ visible: true, title: 'Login', message: 'Scan', onRefresh: () => calls.push('refresh'), onClose: () => calls.push('close') })

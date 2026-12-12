@@ -8,7 +8,8 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { cancelLoginQr, checkLoginQr, createLoginQr } from '@/core/netease'
 import { setNeteaseAccountStatus } from '@/store/netease/action'
-import { createLoginQrRenderSpec, shouldContinueLoginQrPolling } from '@/core/netease/helpers'
+import { createLoginQrRenderSpec } from '@/core/netease/helpers'
+import { isNeteaseQrAuthorized, shouldContinueNeteaseQrPolling } from '@/shared/platform-api/netease/account'
 
 interface Props {
   visible: boolean
@@ -117,7 +118,7 @@ export default memo(({ visible, onClose }: Props) => {
         void checkLoginQr(key).then(result => {
           if (canceled) return
           setMessage(result.message ?? t('netease_qr_waiting'))
-          if (result.code == 803) {
+          if (isNeteaseQrAuthorized(result.code)) {
             setNeteaseAccountStatus({
               isLoggedIn: result.isLoggedIn,
               profile: result.profile,
@@ -125,7 +126,7 @@ export default memo(({ visible, onClose }: Props) => {
             closeRef.current()
             return
           }
-          if (shouldContinueLoginQrPolling(result.code)) schedulePoll(key)
+          if (shouldContinueNeteaseQrPolling(result.code)) schedulePoll(key)
         }).catch((err: Error) => {
           if (canceled) return
           setMessage(getErrorMessage(err))

@@ -234,7 +234,7 @@ test('liked page plays through a platform queue', async() => {
   const { playDetailTrack } = load('src/screens/ListDetail/playback.ts', {
     './model': load('src/screens/ListDetail/model.ts'),
     '@/store/recommend/recentLists': { recordPlaylistPlay: async() => { throw new Error('unexpected record') } },
-    '@/store/recommend/recentPlaylists': load('src/store/recommend/recentPlaylists.ts', { '@/core/netease/helpers': {}, '@/store/dailyRecommend/action': {} }),
+    '@/store/recommend/recentPlaylists': load('src/store/recommend/recentPlaylists.ts', { '@/core/netease/helpers': {}, '@/shared/platform-api/netease/dailyCategory': {} }),
     '@/core/platform': { getPlatformStatus: () => ({ profile: { id: 'alice' } }) },
     '@/core/player/queue': require('../../src/core/player/queue.js'),
     '@/core/player/player': { playList: async(...args) => played.push(args) },

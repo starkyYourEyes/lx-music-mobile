@@ -69,7 +69,7 @@ module.exports = {
     },
     {
       // LX 全局声明使用内联 import()，避免顶层 import 把声明文件变成模块。
-      files: ['src/types/qq_music.d.ts', 'src/types/platform.d.ts'],
+      files: ['src/types/qq_music.d.ts', 'src/types/platform.d.ts', 'src/core/netease/types.d.ts'],
       rules: {
         '@typescript-eslint/consistent-type-imports': ['error', {
           prefer: 'type-imports',

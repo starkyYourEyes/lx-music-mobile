@@ -1,12 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { loadPlatformApi } = require('../../helpers/load-platform-api.cjs')
+const { NETEASE_PRIVATE_RADAR_PLAYLIST_ID } = loadPlatformApi('netease/playlist')
 
 const {
-  getDailySongCategoryTagKey,
-  parseDailySongCategoryTagKey,
-  getDailySongCategoryPlaylistId,
-  parseDailySongCategoryPlaylistId,
-  collectDailySongSeedCards,
   resolveDailySongCategoryTagKeys,
   normalizeRecommendHomeSectionOrder,
   moveRecommendHomeSection,
@@ -17,23 +14,9 @@ const {
   addListeningTime,
   createLoginQrImage,
   createLoginQrRenderSpec,
-  normalizeNeteaseSong,
-  normalizeHomepagePlaylistResource,
-  mergeNeteasePlaylists,
-  applyPlaylistSummary,
   buildRecommendSpecialCards,
-  shouldContinueLoginQrPolling,
-  PRIVATE_RADAR_PLAYLIST_ID,
   PRIVATE_FM_CARD_ID,
 } = require('../../../src/core/netease/helpers.js')
-
-test('daily song category tag and playlist IDs round trip', () => {
-  assert.equal(getDailySongCategoryTagKey('10', '20'), '10:20')
-  assert.deepEqual(parseDailySongCategoryTagKey('10:20'), { categoryId: '10', tagId: '20' })
-  assert.equal(getDailySongCategoryPlaylistId('10', '20'), 'daily_song_category__10__20')
-  assert.deepEqual(parseDailySongCategoryPlaylistId('daily_song_category__10__20'), { categoryId: '10', tagId: '20' })
-  assert.equal(parseDailySongCategoryPlaylistId('normal__10__20'), null)
-})
 
 test('daily song category tag keys resolve defaults explicit order and hidden state', () => {
   const categories = [
@@ -84,36 +67,6 @@ test('daily song category tag keys default to the first six desktop-style tags',
   ]
 
   assert.deepEqual(resolveDailySongCategoryTagKeys(categories, null), ['1:11', '1:12', '1:13', '1:14', '1:15', '1:16'])
-})
-
-test('daily song seed cards are collected from desktop homepage blocks', () => {
-  const seedMap = new Map()
-  collectDailySongSeedCards({
-    blocks: [
-      {
-        categoryId: 10,
-        tagId: 20,
-        songId: 100,
-      },
-      {
-        playBtnData: {
-          playOrpheus: 'orpheus://song?categoryId=10&tagId=20&songId=100,101,102',
-        },
-      },
-      {
-        resourceExtInfo: {
-          extData: {
-            categoryId: 30,
-            tagId: 40,
-            rcmdData: [{ id: 300 }, { songId: 301 }],
-          },
-        },
-      },
-    ],
-  }, seedMap)
-
-  assert.equal(seedMap.get('10:20'), '100,101,102')
-  assert.equal(seedMap.get('30:40'), '300,301')
 })
 
 test('recommend home section order is normalized and movable', () => {
@@ -201,62 +154,6 @@ test('desktop qr login creates scan-friendly qr artwork', () => {
   assert.equal(spec.modules.some(row => row.at(-1)), false)
 })
 
-test('homepage playlist resources use desktop block image and creator fields', () => {
-  const playlist = normalizeHomepagePlaylistResource({
-    resourceId: 3136952023,
-    uiElement: {
-      mainTitle: { title: '私人雷达' },
-      image: { imageWithoutTextUrl: 'https://img.example/radar.jpg' },
-      subTitle: { title: '为你更新' },
-    },
-    resourceExtInfo: {
-      playCount: 123456,
-      trackCount: 42,
-      creator: { nickname: '网易云音乐' },
-    },
-  }, count => `plays:${count}`)
-
-  assert.deepEqual(playlist, {
-    id: PRIVATE_RADAR_PLAYLIST_ID,
-    name: '私人雷达',
-    img: 'https://img.example/radar.jpg',
-    author: '网易云音乐',
-    play_count: 'plays:123456',
-    desc: '为你更新',
-    source: 'wy',
-    total: '42',
-  })
-})
-
-test('playlist merge and summary hydration keep desktop order and fill missing covers', () => {
-  const merged = mergeNeteasePlaylists([
-    { id: '1', name: 'First', img: '', author: '', play_count: '', desc: null, source: 'wy' },
-    { id: '2', name: 'Second', img: 'two.jpg', author: '', play_count: '', desc: null, source: 'wy' },
-    { id: '1', name: 'Duplicate', img: 'duplicate.jpg', author: '', play_count: '', desc: null, source: 'wy' },
-  ])
-  assert.deepEqual(merged.map(item => item.id), ['1', '2'])
-
-  assert.deepEqual(applyPlaylistSummary(merged[0], {
-    id: '1',
-    name: 'Filled',
-    img: 'one.jpg',
-    author: 'Author',
-    play_count: '1万',
-    desc: 'desc',
-    source: 'wy',
-    total: '10',
-  }), {
-    id: '1',
-    name: 'First',
-    img: 'one.jpg',
-    author: 'Author',
-    play_count: '1万',
-    desc: 'desc',
-    source: 'wy',
-    total: '10',
-  })
-})
-
 test('recommend special cards mirror desktop daily fm and radar data', () => {
   const dailySong = {
     id: 'wy_1',
@@ -275,7 +172,7 @@ test('recommend special cards mirror desktop daily fm and radar data', () => {
     meta: { picUrl: 'fm.jpg' },
   }
   const radar = {
-    id: PRIVATE_RADAR_PLAYLIST_ID,
+    id: NETEASE_PRIVATE_RADAR_PLAYLIST_ID,
     name: '私人雷达',
     img: 'radar.jpg',
     author: '网易云音乐',
@@ -290,46 +187,10 @@ test('recommend special cards mirror desktop daily fm and radar data', () => {
     recommendPlaylists: [radar],
   })
 
-  assert.deepEqual(cards.map(item => item.id), ['wy_daily_recommend', PRIVATE_FM_CARD_ID, PRIVATE_RADAR_PLAYLIST_ID])
+  assert.deepEqual(cards.map(item => item.id), ['wy_daily_recommend', PRIVATE_FM_CARD_ID, NETEASE_PRIVATE_RADAR_PLAYLIST_ID])
   assert.equal(cards[0].img, 'daily.jpg')
   assert.equal(cards[0].desc, '从《Daily Song》开始')
   assert.equal(cards[1].img, 'fm.jpg')
   assert.equal(cards[1].isPrivateFm, true)
   assert.equal(cards[2].isPrivateRadar, true)
-})
-
-test('WY song normalization creates LX online music info', () => {
-  const song = {
-    id: 123,
-    name: 'Song',
-    dt: 245000,
-    ar: [{ name: 'Singer A' }, { name: 'Singer B' }],
-    al: { id: 456, name: 'Album', picUrl: 'https://img.example/a.jpg' },
-    h: { size: 1000 },
-    l: { size: 500 },
-  }
-  const privilege = { maxbr: 320000 }
-  assert.deepEqual(normalizeNeteaseSong(song, privilege), {
-    id: 'wy_123',
-    name: 'Song',
-    singer: 'Singer A\u3001Singer B',
-    source: 'wy',
-    interval: '04:05',
-    meta: {
-      songId: 123,
-      albumName: 'Album',
-      albumId: 456,
-      picUrl: 'https://img.example/a.jpg',
-      qualitys: [{ type: '128k', size: '500.00B' }, { type: '320k', size: '1000.00B' }],
-      _qualitys: { '128k': { size: '500.00B' }, '320k': { size: '1000.00B' } },
-    },
-  })
-})
-
-test('login QR polling continues only for waiting and scanned states', () => {
-  assert.equal(shouldContinueLoginQrPolling(801), true)
-  assert.equal(shouldContinueLoginQrPolling(802), true)
-  assert.equal(shouldContinueLoginQrPolling(800), false)
-  assert.equal(shouldContinueLoginQrPolling(803), false)
-  assert.equal(shouldContinueLoginQrPolling(0), false)
 })

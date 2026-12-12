@@ -66,6 +66,7 @@ function setup(provider, loggedIn = true) {
     '@/components/ui': { space: {}, radius: {}, font: {} }, '@/components/ui/Text': 'Text',
     '@/config/constant': { LIST_IDS: { TEMP: 'temp', LOVE: 'love' } }, '@/core/list': { getListMusics: async() => [] },
     '@/core/netease/helpers': { normalizeRecommendHomeSectionOrder }, '@/core/platform': service, '@/lang': lang,
+    '@/shared/platform-api/netease/dailyCategory': {},
     '@/core/platform/catalog': {
       cachedPlatformPlaylists: async() => cached,
       cachedLikedSongs: async() => likedSongs,

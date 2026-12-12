@@ -1,9 +1,27 @@
 import { log } from '@/utils/log'
 import { getNeteaseAccountData, saveNeteaseAccountData } from '@/utils/data'
-import { formatPlayCount } from '@/utils'
+import { formatPlayCount as formatCount } from '@/utils'
 import settingState from '@/store/setting/state'
 import { mergeSetCookie, parseCookie, serializeCookie } from '@/shared/platform-api/cookie'
-import { createNeteaseLoginQrUrl, parseNeteaseQrCheck, parseNeteaseQrKey } from '@/shared/platform-api/netease/account'
+import {
+  createNeteaseLoginQrUrl,
+  isNeteaseQrAuthorized,
+  parseNeteaseLoginStatus,
+  parseNeteaseQrCheck,
+  parseNeteaseQrKey,
+} from '@/shared/platform-api/netease/account'
+import { parseNeteaseToplist } from '@/shared/platform-api/netease/charts'
+import {
+  createNeteaseDailyCategoryPlaylist,
+  getDailySongCategoryPlaylistId,
+  getDailySongCategoryTagKey,
+  isNeteaseDailyCategoryDemoted,
+  parseDailySongCategoryTagKey,
+  parseNeteaseDailyCategorySongs,
+  parseNeteaseDailySongCategories,
+  parseNeteaseDailySongSeeds,
+} from '@/shared/platform-api/netease/dailyCategory'
+import { parseNeteaseDailySongs } from '@/shared/platform-api/netease/dailyRecommend'
 import {
   checkNeteaseLoginQr,
   createNeteaseHomepageBlockPageBatchEntry,
@@ -37,26 +55,38 @@ import {
   saveNeteaseDailySongCategoryTag,
   trashNeteasePersonalFmSong,
 } from '@/shared/platform-api/netease/endpoints'
-import { assertNeteaseOk, getNeteaseResponseMessage } from '@/shared/platform-api/netease/response'
-import { callNetease, neteaseClient } from './client'
+import { neteaseFormatCompact, type NeteasePlayCountFormat } from '@/shared/platform-api/netease/format'
 import {
-  createLoginQrImage,
-  DAILY_RECOMMEND_CARD_ID,
-  collectDailySongSeedCards,
-  getDailySongCategoryPlaylistId,
-  getDailySongCategoryTagKey,
-  normalizeHomepagePlaylistResource,
-  normalizeNeteaseSong,
+  collectNeteaseHomeSongs,
+  findNeteaseHomeBlock,
+  getNeteaseHomeBlockTitle,
+  NETEASE_HOME_BLOCK_CODES as HOME_BLOCK_CODES,
+  parseNeteaseBatchBlocks,
+  parseNeteaseHomeBlocks,
+  parseNeteaseHomePlaylistBlock,
+} from '@/shared/platform-api/netease/homeBlocks'
+import {
+  applyNeteasePlaylistSummary,
+  excludeNeteasePrivateRadar,
   mergeNeteasePlaylists,
-  applyPlaylistSummary,
-  parseDailySongCategoryTagKey,
-  PRIVATE_RADAR_PLAYLIST_ID,
-  resolveDailySongCategoryTagKeys,
-} from './helpers'
+  NETEASE_FALLBACK_RADAR_PLAYLIST_IDS,
+  NETEASE_SPECIAL_PLAYLIST_IDS,
+  overrideNeteasePlaylistFromSummary,
+  parseNeteasePersonalizedPlaylists,
+  parseNeteasePlaylistSummary,
+  parseNeteaseRecommendResource,
+} from '@/shared/platform-api/netease/playlist'
+import { parseNeteasePlaylistDetail } from '@/shared/platform-api/netease/playlistDetail'
+import { parseNeteasePrivateFm } from '@/shared/platform-api/netease/privateFm'
+import { assertNeteaseOk, getNeteaseResponseMessage } from '@/shared/platform-api/netease/response'
+import { normalizeNeteaseSongs, parseNeteaseNewSongs, parseNeteaseSongDetail } from '@/shared/platform-api/netease/song'
+import { parseNeteaseUserPlaylistPage } from '@/shared/platform-api/netease/userPlaylists'
+import { asObject, asObjectArray } from '@/shared/platform-api/netease/value'
+import { callNetease, getLoginErrorDiagnostics, neteaseClient } from './client'
+import { createLoginQrImage, DAILY_RECOMMEND_CARD_ID, resolveDailySongCategoryTagKeys } from './helpers'
 
 type AnyObject = Record<string, any>
 
-const successCode = 200
 let accountGeneration = 0
 let accountWriteTail: Promise<unknown> = Promise.resolve()
 const loginQrGenerations = new Map<string, number>()
@@ -64,43 +94,8 @@ export const getNeteaseAccountGeneration = () => accountGeneration
 export const cancelLoginQr = () => { accountGeneration++; loginQrGenerations.clear() }
 const playlistDetailLimit = 1000
 const playlistDetailPageLimit = 30
-const HOME_BLOCK_CODES = {
-  radarPlaylists: 'PC_CUSTOMIZE_PLAYLIST_SLIDE_PAPE',
-  styleSongs: 'HOMEPAGE_BLOCK_STYLE_RCMD',
-  similarSongs: 'HOMEPAGE_BLOCK_RED_SIMILAR_SONG',
-  legacyRadarPlaylists: 'HOMEPAGE_BLOCK_MGC_PLAYLIST',
-  legacyRecommendPlaylists: 'HOMEPAGE_BLOCK_PLAYLIST_RCMD',
-}
-const fallbackRadarPlaylistIds = ['2829883282', '5320167908', '5362359247', '5327906368', '5300458264']
-const specialPlaylistIds = new Set([PRIVATE_RADAR_PLAYLIST_ID, ...fallbackRadarPlaylistIds])
-const publicPrivateRadarPlaylistIds = new Set([PRIVATE_RADAR_PLAYLIST_ID])
-
-const asOptionalObject = (value: unknown): AnyObject | null => {
-  return typeof value == 'object' && value != null && !Array.isArray(value)
-    ? value as AnyObject
-    : null
-}
-
-const asObject = (value: unknown): AnyObject => {
-  return asOptionalObject(value) ?? {}
-}
-
-const asObjectArray = (value: unknown): AnyObject[] => {
-  return Array.isArray(value)
-    ? value.filter((item): item is AnyObject => typeof item == 'object' && item != null)
-    : []
-}
-
-const normalizeProfile = (profile: any): LX.Netease.Profile | null => {
-  if (!profile?.userId) return null
-  return {
-    userId: Number(profile.userId),
-    nickname: profile.nickname ?? '',
-    avatarUrl: profile.avatarUrl ?? '',
-    backgroundUrl: profile.backgroundUrl,
-    signature: profile.signature,
-  }
-}
+// 保留播放次数的原始值，由手机端格式化函数处理，避免先转成数字改变回退结果。
+const formatPlayCount = formatCount as NeteasePlayCountFormat
 
 const createEmptyAccount = (): LX.Netease.NeteaseAccountData => ({
   cookie: '',
@@ -144,10 +139,9 @@ export class TransientLoginStatusError extends Error {
   readonly kind = 'transient'
 }
 
-const transientLoginError = (status?: number, body: AnyObject | null = null) => {
-  const code = body?.code
-  const safeCode = typeof code == 'number' ? code : code === undefined ? 'unknown' : 'invalid'
-  log.warn(`Netease login status: status=${status ?? 'unknown'} code=${safeCode} bodyIsObject=${body != null}`)
+const transientLoginError = (status?: number, body?: unknown, plainOnly = true) => {
+  const { safeCode, bodyIsObject } = getLoginErrorDiagnostics(body, plainOnly)
+  log.warn(`Netease login status: status=${status ?? 'unknown'} code=${safeCode} bodyIsObject=${bodyIsObject}`)
   return new TransientLoginStatusError(global.i18n.t('netease_login_status_retry'))
 }
 
@@ -160,16 +154,9 @@ export const refreshLoginStatus = async(cookie: string, expected = accountGenera
   if (!cookie) return { isLoggedIn: false, profile: null }
 
   const response = await callNetease(async() => getNeteaseLoginStatus(neteaseClient, cookie)).catch(() => { throw transientLoginError() })
-  const { status: statusCode } = response
-  const object = asOptionalObject(response.body)
-  const prototype: unknown = object && Object.getPrototypeOf(object)
-  const body = prototype == null || prototype === Object.prototype ? object : null
-  if (!body || statusCode < 200 || statusCode >= 300 || (body.code !== undefined && body.code !== successCode)) {
-    throw transientLoginError(statusCode, body)
-  }
-  const rawProfile = body.profile ?? body.data?.profile
-  const profile = normalizeProfile(rawProfile)
-  if (rawProfile != null && !profile) throw transientLoginError(statusCode, body)
+  const result = parseNeteaseLoginStatus(response)
+  if (result.kind == 'unknown' || result.kind == 'invalidProfile') throw transientLoginError(response.status, response.body)
+  const profile = result.kind == 'loggedIn' ? result.profile : null
   const nextCookie = mergeSetCookie(cookie, response.setCookie)
   const status = {
     isLoggedIn: !!profile,
@@ -218,9 +205,8 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
   if (expected == null || expected != accountGeneration) throw new Error('登录已取消')
   const response = await callNetease(async() => checkNeteaseLoginQr(neteaseClient, key))
   if (expected != accountGeneration) throw new Error('登录已取消')
-  const body = asObject(response.body)
-  const { code, message } = parseNeteaseQrCheck(body)
-  if (code != 803) {
+  const { code, message } = parseNeteaseQrCheck(response.body)
+  if (!isNeteaseQrAuthorized(code)) {
     return {
       code,
       message,
@@ -230,7 +216,7 @@ export const checkLoginQr = async(key: string): Promise<LX.Netease.LoginQrCheck>
   }
 
   const cookie = mergeSetCookie('', response.setCookie)
-  if (!cookie) throw transientLoginError(undefined, body)
+  if (!cookie) throw transientLoginError(undefined, response.body, false)
   const status = await refreshLoginStatus(cookie, expected)
   if (expected != accountGeneration) throw new Error('登录已取消')
   if (status.isLoggedIn) cancelLoginQr()
@@ -268,20 +254,17 @@ export const getUserPlaylists = async(kinds: readonly LX.PlatformPlaylistKind[] 
     const body = asObject(response.body)
     if (expected != accountGeneration) throw new Error('账号已改变')
     assertOk(body, '网易云歌单读取失败')
-    if (!Array.isArray(body.playlist)) throw new Error('网易云歌单响应无效')
+    const { rows, more } = parseNeteaseUserPlaylistPage(body, accountKey)
+    if (!rows) throw new Error('网易云歌单响应无效')
     const before = seen.size
-    for (const row of body.playlist) {
-      const id = String(row.id ?? '')
-      if (!id) throw new Error('网易云歌单缺少标识')
+    for (const summary of rows) {
+      if (!summary) throw new Error('网易云歌单缺少标识')
+      const { id, kind } = summary
       seen.add(id)
-      const kind = String(row.creator?.userId) == accountKey ? 'created' : 'collected'
       if (!kinds.includes(kind)) continue
-      const summary: LX.PlatformPlaylistSummary = { provider: 'netease', accountKey, kind, id, sourceListId: id, name: String(row.name ?? ''), coverUrl: String(row.coverImgUrl ?? '') }
-      // 我喜欢的音乐：自己创建且 specialType == 5
-      if (kind == 'created' && Number(row.specialType) == 5) summary.liked = true
       result.set(`${kind}:${id}`, summary)
     }
-    if (!body.more) return [...result.values()]
+    if (!more) return [...result.values()]
     if (before == seen.size) throw new Error('网易云歌单分页未完整返回，已保留上次内容')
   }
   throw new Error('网易云歌单分页超过上限')
@@ -299,48 +282,13 @@ const getSongId = (musicInfo: LX.Music.MusicInfo | AnyObject) => {
   return String(rawId).replace(/^wy_/, '')
 }
 
-const normalizeSongs = (songs: AnyObject[] = [], privileges: AnyObject[] = [], extraMeta?: (song: AnyObject, index: number) => AnyObject) => {
-  return songs.map((song, index) => normalizeNeteaseSong(song, privileges[index], extraMeta?.(song, index)) as LX.Music.MusicInfoOnline)
+const getHomeBlockTitle = (blocks: readonly unknown[], blockCode: string) => {
+  return getNeteaseHomeBlockTitle(findNeteaseHomeBlock(blocks, blockCode))
 }
 
-const normalizePlaylist = (playlist: AnyObject): LX.Netease.Playlist | null => {
-  return normalizeHomepagePlaylistResource(playlist, formatPlayCount) as LX.Netease.Playlist | null
-}
-
-const normalizePlaylistList = (playlists: AnyObject[] = []): LX.Netease.Playlist[] => {
-  return mergeNeteasePlaylists(playlists
-    .map(normalizePlaylist)
-    .filter((playlist): playlist is LX.Netease.Playlist => !!playlist)) as LX.Netease.Playlist[]
-}
-
-const getHomeBlock = (blocks: AnyObject[], blockCode: string) => {
-  return blocks.find(block => block?.blockCode == blockCode) ?? null
-}
-
-const getHomeBlockTitle = (blocks: AnyObject[], blockCode: string) => {
-  return getHomeBlock(blocks, blockCode)?.uiElement?.subTitle?.title ?? ''
-}
-
-const getHomeBlockResources = (blocks: AnyObject[], blockCode: string): AnyObject[] => {
-  const block = getHomeBlock(blocks, blockCode)
-  return asObjectArray(block?.creatives).flatMap(creative => {
-    const resources = asObjectArray(creative.resources)
-    return resources.length ? resources : [creative]
-  })
-}
-
-const parseHomepagePlaylistBlock = (blocks: AnyObject[], blockCode: string, limit: number): LX.Netease.Playlist[] => {
-  return (mergeNeteasePlaylists(
-    getHomeBlockResources(blocks, blockCode)
-      .map(resource => normalizeHomepagePlaylistResource(resource, formatPlayCount) as LX.Netease.Playlist | null)
-      .filter((playlist): playlist is LX.Netease.Playlist => !!playlist && !!playlist.name && !!playlist.img),
-  ) as LX.Netease.Playlist[]).slice(0, limit)
-}
-
-const parseBatchBlocks = (result: AnyObject, apiPath: string, errorMessage: string): AnyObject[] => {
-  const body = asObject(result?.[apiPath] ?? result)
-  assertOk(body, errorMessage)
-  return asObjectArray(body.data?.blocks)
+const parseHomepagePlaylistBlock = (blocks: readonly unknown[], blockCode: string, limit: number): LX.Netease.Playlist[] => {
+  const block = findNeteaseHomeBlock(blocks, blockCode)
+  return parseNeteaseHomePlaylistBlock(block, formatPlayCount, { requireImage: true }).slice(0, limit)
 }
 
 const requestBatch = async(query: Record<string, string>, cookie: string) => {
@@ -352,21 +300,21 @@ const getHomepageBlocks = async(cookie: string, forceRefresh = false, blockCodes
   const response = await callNetease(async() => getNeteaseHomepageBlockPage(neteaseClient, { refresh: forceRefresh, blockCodes }, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load homepage blocks')
-  return asObjectArray(body.data?.blocks)
+  return parseNeteaseHomeBlocks(body)
 }
 
 const getHomepageBatchBlocks = async(cookie: string, forceRefresh = false, blockCodes: string[] = []) => {
   const result = await requestBatch({
     [HOMEPAGE_BATCH_API]: createNeteaseHomepageBlockPageBatchEntry(blockCodes, forceRefresh),
   }, cookie)
-  return parseBatchBlocks(result, HOMEPAGE_BATCH_API, 'Failed to load homepage batch blocks')
+  return parseNeteaseBatchBlocks(result, HOMEPAGE_BATCH_API, 'Failed to load homepage batch blocks')
 }
 
 const getPcCustomizeBatchBlocks = async(cookie: string, forceRefresh = false, showType?: string) => {
   const result = await requestBatch({
     [PC_CUSTOMIZE_BATCH_API]: createNeteasePcCustomizeBlockPageBatchEntry(forceRefresh, showType),
   }, cookie)
-  return parseBatchBlocks(result, PC_CUSTOMIZE_BATCH_API, 'Failed to load pc customize batch blocks')
+  return parseNeteaseBatchBlocks(result, PC_CUSTOMIZE_BATCH_API, 'Failed to load pc customize batch blocks')
 }
 
 const getHomeBatchBlocks = async(
@@ -383,7 +331,7 @@ const getHomeBatchBlocks = async(
     homepageBlocks: blockCodes.length
       ? (() => {
           try {
-            return parseBatchBlocks(result, HOMEPAGE_BATCH_API, 'Failed to load homepage batch blocks')
+            return parseNeteaseBatchBlocks(result, HOMEPAGE_BATCH_API, 'Failed to load homepage batch blocks')
           } catch {
             return []
           }
@@ -392,7 +340,7 @@ const getHomeBatchBlocks = async(
     pcCustomizeBlocks: includePcCustomize
       ? (() => {
           try {
-            return parseBatchBlocks(result, PC_CUSTOMIZE_BATCH_API, 'Failed to load pc customize batch blocks')
+            return parseNeteaseBatchBlocks(result, PC_CUSTOMIZE_BATCH_API, 'Failed to load pc customize batch blocks')
           } catch {
             return []
           }
@@ -406,11 +354,7 @@ export const getRecommendSongs = async(): Promise<LX.Music.MusicInfoOnline[]> =>
   const response = await callNetease(async() => getNeteaseRecommendSongs(neteaseClient, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load daily recommendations')
-  const songs = asObjectArray(body.data?.dailySongs ?? body.recommend)
-  const privileges = asObjectArray(body.data?.privileges ?? body.privileges)
-  return normalizeSongs(songs, privileges, song => ({
-    recommendTag: song.reason ?? song.recommendReason ?? null,
-  }))
+  return parseNeteaseDailySongs(body, neteaseFormatCompact)
 }
 
 export const getPrivateFm = async(params: LX.Netease.PrivateFmParams = {}): Promise<LX.Music.MusicInfoOnline[]> => {
@@ -421,7 +365,7 @@ export const getPrivateFm = async(params: LX.Netease.PrivateFmParams = {}): Prom
     : getNeteasePersonalFmByMode(neteaseClient, { mode, limit: params.limit ?? 3 }, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load private FM')
-  return normalizeSongs(asObjectArray(body.data ?? body.songs), asObjectArray(body.privileges))
+  return parseNeteasePrivateFm(body, neteaseFormatCompact)
 }
 
 export const getPrivateFmSongs = getPrivateFm
@@ -431,42 +375,25 @@ export const getDailySongCategories = async(): Promise<LX.Netease.DailySongCateg
   const response = await callNetease(async() => getNeteaseDailySongCategoryConfig(neteaseClient, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load daily song categories')
-  const categories = asObjectArray(body.data?.categorys ?? body.data?.categories ?? body.categorys)
-  return categories.map(category => {
-    const categoryId = String(category.categoryId ?? category.id ?? '')
-    const categoryName = category.categoryName ?? category.name ?? ''
-    const tags = asObjectArray(category.tagVOList ?? category.tags).map(tag => ({
-      categoryId,
-      categoryName,
-      tagId: String(tag.tagId ?? tag.id ?? ''),
-      tagName: tag.tagName ?? tag.name ?? '',
-    })).filter((tag: LX.Netease.DailySongTag) => tag.categoryId && tag.tagId)
-    return { categoryId, categoryName, tags }
-  }).filter((category: LX.Netease.DailySongCategory) => category.categoryId && category.tags.length)
+  return parseNeteaseDailySongCategories(body)
 }
 
 const getDailySongCategorySeedMap = async(cookie: string): Promise<Map<string, string>> => {
-  const seedMap = new Map<string, string>()
   const response = await callNetease(async() => getNeteaseDailyRcmdBlock(neteaseClient, formatNeteaseClientTime(new Date()), cookie))
   const body = asObject(response.body)
-  collectDailySongSeedCards(body.data ?? body, seedMap)
-  return seedMap
+  return parseNeteaseDailySongSeeds(body)
 }
 
 const normalizeDailySongCategorySongBody = (body: AnyObject, message = 'Failed to load daily song category') => {
   assertOk(body, message)
-  if (body.data?.demote) throw new Error('Daily song category returned demoted songs')
-  const songs = asObjectArray(body.data?.dailySongs ?? body.data?.songs ?? body.songs)
-  const privileges = asObjectArray(body.data?.privileges ?? body.privileges)
-  return normalizeSongs(songs, privileges, () => ({
-    recommendTag: body.data?.title ?? null,
-  }))
+  if (isNeteaseDailyCategoryDemoted(body)) throw new Error('Daily song category returned demoted songs')
+  return parseNeteaseDailyCategorySongs(body, neteaseFormatCompact)
 }
 
 const getSavedDailySongCategorySongs = async(
   tag: Pick<LX.Netease.DailySongTag, 'categoryId' | 'tagId'>,
   cookie: string,
-): Promise<LX.Music.MusicInfoOnline[]> => {
+) => {
   await callNetease(async() => saveNeteaseDailySongCategoryTag(neteaseClient, tag, cookie))
   const response = await callNetease(async() => getNeteaseDailySongCategorySongs(neteaseClient, undefined, cookie))
   const body = asObject(response.body)
@@ -477,14 +404,14 @@ const getDailySongCategorySongsByTag = async(
   tag: LX.Netease.DailySongTag | Pick<LX.Netease.DailySongTag, 'categoryId' | 'tagId'>,
   cookie: string,
   seedMap?: Map<string, string>,
-): Promise<LX.Music.MusicInfoOnline[]> => {
+) => {
   const songId = seedMap?.get(getDailySongCategoryTagKey(tag.categoryId, tag.tagId)) ?? ''
   if (!songId) return getSavedDailySongCategorySongs(tag, cookie)
 
   const seed = { categoryId: tag.categoryId, tagId: tag.tagId, songId }
   const response = await callNetease(async() => getNeteaseDailySongCategorySongs(neteaseClient, seed, cookie))
   const body = asObject(response.body)
-  if (body.data?.demote) return getSavedDailySongCategorySongs(tag, cookie)
+  if (isNeteaseDailyCategoryDemoted(body)) return getSavedDailySongCategorySongs(tag, cookie)
   return normalizeDailySongCategorySongBody(body)
 }
 
@@ -515,17 +442,12 @@ export const getDailySongCategoryPlaylists = async(): Promise<LX.Netease.Playlis
     const tag = tagMap.get(key)
     if (!tag) continue
     const songs = await getDailySongCategorySongsByTag(tag, cookie, seedMap).catch(() => [])
-    if (!songs.length) continue
-    list.push({
-      id: getDailySongCategoryPlaylistId(parsed.categoryId, parsed.tagId),
-      name: `${tag.tagName}日推`,
-      img: songs[0]?.meta.picUrl ?? '',
-      author: tag.categoryName,
-      play_count: '每日更新',
-      desc: tag.categoryName,
-      source: 'wy',
-      total: songs.length ? String(songs.length) : undefined,
-    })
+    const playlist = createNeteaseDailyCategoryPlaylist(
+      { categoryId: parsed.categoryId, categoryName: tag.categoryName },
+      { tagId: parsed.tagId, tagName: tag.tagName },
+      songs,
+    )
+    if (playlist) list.push(playlist)
   }
 
   return list
@@ -533,9 +455,7 @@ export const getDailySongCategoryPlaylists = async(): Promise<LX.Netease.Playlis
 
 const getPlaylistSummary = async(id: string, cookie: string): Promise<LX.Netease.Playlist | null> => {
   const response = await callNetease(async() => getNeteasePlaylistSummaryV3(neteaseClient, id, cookie)).catch(() => null)
-  const body = asObject(response?.body)
-  const playlist = asOptionalObject(body?.playlist)
-  return normalizePlaylistList(playlist ? [playlist] : [])[0] ?? null
+  return parseNeteasePlaylistSummary(response?.body, formatPlayCount)
 }
 
 const hydratePlaylistCovers = async(playlists: LX.Netease.Playlist[], cookie: string): Promise<LX.Netease.Playlist[]> => {
@@ -543,30 +463,27 @@ const hydratePlaylistCovers = async(playlists: LX.Netease.Playlist[], cookie: st
     if (playlist.name && playlist.img) return null
     return getPlaylistSummary(playlist.id, cookie)
   }))
-  return playlists.map((playlist, index) => applyPlaylistSummary(playlist, details[index]))
+  return playlists.map((playlist, index) => applyNeteasePlaylistSummary(playlist, details[index]))
 }
 
 const parsePcCustomizePlaylistBlock = async(
-  blocks: AnyObject[],
+  blocks: readonly unknown[],
   blockCode: string,
   limit: number,
   cookie: string,
 ): Promise<LX.Netease.Playlist[]> => {
-  const playlists = (mergeNeteasePlaylists(
-    getHomeBlockResources(blocks, blockCode)
-      .map(resource => normalizeHomepagePlaylistResource(resource, formatPlayCount) as LX.Netease.Playlist | null)
-      .filter((playlist): playlist is LX.Netease.Playlist => !!playlist && !!playlist.name),
-  ) as LX.Netease.Playlist[]).slice(0, limit)
+  const block = findNeteaseHomeBlock(blocks, blockCode)
+  const playlists = parseNeteaseHomePlaylistBlock(block, formatPlayCount, { requireImage: false }).slice(0, limit)
   return hydratePlaylistCovers(playlists, cookie)
 }
 
 const getFallbackRadarPlaylists = async(cookie: string): Promise<LX.Netease.Playlist[]> => {
-  const playlists = await Promise.all(fallbackRadarPlaylistIds.map(async id => getPlaylistSummary(id, cookie)))
+  const playlists = await Promise.all(NETEASE_FALLBACK_RADAR_PLAYLIST_IDS.map(async id => getPlaylistSummary(id, cookie)))
   return playlists.filter((playlist): playlist is LX.Netease.Playlist => !!playlist)
 }
 
 const getHomeRadarPlaylists = async(
-  blocks: AnyObject[],
+  blocks: readonly unknown[],
   cookie: string,
   limit: number,
   forceRefresh = false,
@@ -584,92 +501,12 @@ const getHomeRadarPlaylists = async(
   return radarPlaylists
 }
 
-const addHomeSong = (
-  songs: LX.Music.MusicInfoOnline[],
-  ids: Set<string>,
-  song: AnyObject,
-  privilege?: AnyObject,
-  recommendTag?: string | null,
-) => {
-  if (!song?.id || !song?.name || ids.has(String(song.id))) return false
-  ids.add(String(song.id))
-  songs.push(normalizeNeteaseSong(song, privilege, {
-    recommendTag: recommendTag ?? null,
-  }) as LX.Music.MusicInfoOnline)
-  return true
-}
-
-const isHomepageSongData = (value: AnyObject) => {
-  return !!(
-    value?.id != null &&
-    value.name &&
-    !value.resourceId &&
-    !value.resourceType &&
-    (Array.isArray(value.ar) || Array.isArray(value.artists)) &&
-    (value.al || value.album)
-  )
-}
-
-const getHomeSongRecommendTag = (value: AnyObject): string | null => {
-  const subTitle = value?.uiElement?.subTitle ?? value?.subTitle ?? value?.resourceExtInfo?.uiElement?.subTitle
-  if (!subTitle?.title) return null
-  return subTitle.titleType == 'songRcmdTag' ? subTitle.title : null
-}
-
-const collectHomeSongs = (
-  value: unknown,
-  songs: LX.Music.MusicInfoOnline[],
-  ids: Set<string>,
-) => {
-  if (!value || typeof value != 'object') return
-  if (Array.isArray(value)) {
-    for (const item of value) collectHomeSongs(item, songs, ids)
-    return
-  }
-
-  const data = value as AnyObject
-  const recommendTag = getHomeSongRecommendTag(data)
-  const embeddedSongs = data.songDatas ?? data.songs ?? data.resourceExtInfo?.songDatas ?? data.resourceExtInfo?.songs
-  if (Array.isArray(embeddedSongs) && embeddedSongs.length) {
-    const privileges = asObjectArray(data.privileges ?? data.songPrivileges ?? data.resourceExtInfo?.songPrivileges ?? data.resourceExtInfo?.privileges)
-    const addedCount = asObjectArray(embeddedSongs).reduce((count: number, song: AnyObject, index: number) => {
-      return addHomeSong(songs, ids, song, privileges[index], recommendTag) ? count + 1 : count
-    }, 0)
-    if (addedCount) return
-  }
-
-  const embeddedSong = asOptionalObject(data.songData ?? data.song ?? data.resourceExtInfo?.songData ?? data.resourceExtInfo?.song)
-  if (embeddedSong) {
-    addHomeSong(
-      songs,
-      ids,
-      embeddedSong,
-      asOptionalObject(data.privilege ?? data.resourceExtInfo?.songPrivilege ?? data.resourceExtInfo?.privilege) ?? undefined,
-      recommendTag,
-    )
-    return
-  }
-
-  if (isHomepageSongData(data)) {
-    addHomeSong(songs, ids, data, asOptionalObject(data.privilege) ?? undefined, recommendTag)
-    return
-  }
-
-  for (const child of Object.values(data)) collectHomeSongs(child, songs, ids)
-}
-
-const parseHomepageSongBlock = (blocks: AnyObject[], blockCode: string, limit: number): LX.Music.MusicInfoOnline[] => {
-  const songs: LX.Music.MusicInfoOnline[] = []
-  const ids = new Set<string>()
-  for (const resource of getHomeBlockResources(blocks, blockCode)) {
-    collectHomeSongs(resource, songs, ids)
-    if (songs.length >= limit) break
-  }
-  return songs.slice(0, limit)
+const parseHomepageSongBlock = (blocks: readonly unknown[], blockCode: string, limit: number): LX.Music.MusicInfoOnline[] => {
+  return collectNeteaseHomeSongs(findNeteaseHomeBlock(blocks, blockCode), neteaseFormatCompact, { limit })
 }
 
 const getHomeStyleSongs = async(
-  blocks: AnyObject[],
+  blocks: readonly unknown[],
   cookie: string,
   limit: number,
   forceRefresh = false,
@@ -692,7 +529,7 @@ const getHomeStyleSongs = async(
   }
 }
 
-const getHomeSimilarSongs = async(blocks: AnyObject[], cookie: string, limit: number, forceRefresh = false): Promise<LX.Music.MusicInfoOnline[]> => {
+const getHomeSimilarSongs = async(blocks: readonly unknown[], cookie: string, limit: number, forceRefresh = false): Promise<LX.Music.MusicInfoOnline[]> => {
   let songs = parseHomepageSongBlock(blocks, HOME_BLOCK_CODES.similarSongs, limit)
   if (!songs.length) {
     const similarBlocks = await getHomepageBatchBlocks(cookie, forceRefresh, [HOME_BLOCK_CODES.similarSongs]).catch(() => [])
@@ -711,21 +548,15 @@ const getHomeSimilarSongs = async(blocks: AnyObject[], cookie: string, limit: nu
 }
 
 const replaceSpecialRecommendResult = async(playlists: LX.Netease.Playlist[], cookie: string) => {
-  await Promise.all(playlists.map(async playlist => {
-    if (!specialPlaylistIds.has(playlist.id)) return
+  return Promise.all(playlists.map(async playlist => {
+    if (!NETEASE_SPECIAL_PLAYLIST_IDS.has(playlist.id)) return playlist
     const detail = await getPlaylistSummary(playlist.id, cookie)
-    if (!detail) return
-    if (detail.name) playlist.name = detail.name
-    if (detail.img) playlist.img = detail.img
+    return overrideNeteasePlaylistFromSummary(playlist, detail)
   }))
 }
 
-const filterPublicRecommendPlaylists = (playlists: LX.Netease.Playlist[]) => {
-  return playlists.filter(playlist => !publicPrivateRadarPlaylistIds.has(playlist.id))
-}
-
 const getHomeRecommendPlaylists = async(
-  blocks: AnyObject[],
+  blocks: readonly unknown[],
   cookie: string,
   limit: number,
   forceRefresh = false,
@@ -748,21 +579,21 @@ export const getRecommendPlaylists = async(limit = 12, removePrivateRecommend = 
   const personalizedPromise = callNetease(async() => getNeteasePersonalizedPlaylists(neteaseClient, limit, cookie)).catch(() => null)
   if (!cookie) {
     const personalized = asObject((await personalizedPromise)?.body)
-    return normalizePlaylistList(asObjectArray(personalized?.result ?? personalized?.playlists)).slice(0, limit)
+    return parseNeteasePersonalizedPlaylists(personalized, formatPlayCount).slice(0, limit)
   }
   const response = await callNetease(async() => getNeteaseRecommendResource(neteaseClient, Date.now(), cookie)).catch(() => null)
   const privateList = asObject(response?.body)
   const personalized = asObject((await personalizedPromise)?.body)
-  let privateRecommend = normalizePlaylistList(asObjectArray(privateList?.recommend))
+  let privateRecommend = parseNeteaseRecommendResource(privateList, formatPlayCount)
   if (privateRecommend.length) {
     if (removePrivateRecommend) privateRecommend = privateRecommend.slice(1)
-    await replaceSpecialRecommendResult(privateRecommend, cookie)
+    privateRecommend = await replaceSpecialRecommendResult(privateRecommend, cookie)
   }
 
-  return (mergeNeteasePlaylists([
-    ...privateRecommend,
-    ...filterPublicRecommendPlaylists(normalizePlaylistList(asObjectArray(personalized?.result ?? personalized?.playlists))),
-  ]) as LX.Netease.Playlist[]).slice(0, limit)
+  return mergeNeteasePlaylists(
+    privateRecommend,
+    excludeNeteasePrivateRadar(parseNeteasePersonalizedPlaylists(personalized, formatPlayCount)),
+  ).slice(0, limit)
 }
 
 export const getNewSongs = async(limit = 12): Promise<LX.Music.MusicInfoOnline[]> => {
@@ -770,8 +601,7 @@ export const getNewSongs = async(limit = 12): Promise<LX.Music.MusicInfoOnline[]
   const response = await callNetease(async() => getNeteasePersonalizedNewSongs(neteaseClient, limit, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load new songs')
-  const songs = asObjectArray(body.result).map(item => asOptionalObject(item.song) ?? item)
-  return normalizeSongs(songs, [])
+  return parseNeteaseNewSongs(body, neteaseFormatCompact)
 }
 
 export const getCharts = async(limit = 8): Promise<LX.Netease.HomeChart[]> => {
@@ -779,19 +609,7 @@ export const getCharts = async(limit = 8): Promise<LX.Netease.HomeChart[]> => {
   const response = await callNetease(async() => getNeteaseToplistDetail(neteaseClient, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load charts')
-  return asObjectArray(body.list).slice(0, limit).map(item => ({
-    id: String(item.id),
-    name: item.name ?? '',
-    img: item.coverImgUrl ?? '',
-    desc: item.description ?? item.updateFrequency ?? null,
-    play_count: formatPlayCount(Number(item.playCount ?? 0)),
-    updateFrequency: item.updateFrequency ?? '',
-    source: 'wy',
-    songs: asObjectArray(item.tracks).map(track => ({
-      name: track.first ?? '',
-      singer: track.second ?? '',
-    })),
-  }))
+  return parseNeteaseToplist(body, formatPlayCount, limit)
 }
 
 export const getHomeRecommendation = async(params: LX.Netease.HomeRecommendationParams = {}): Promise<LX.Netease.HomeRecommendation> => {
@@ -845,16 +663,17 @@ export const getHomeRecommendation = async(params: LX.Netease.HomeRecommendation
   }
 }
 
-const getSongDetailList = async(ids: string[], cookie: string): Promise<{ songs: AnyObject[], privileges: AnyObject[] }> => {
-  const songs: AnyObject[] = []
-  const privileges: AnyObject[] = []
+const getSongDetailList = async(ids: string[], cookie: string) => {
+  const songs: unknown[] = []
+  const privileges: unknown[] = []
   for (let index = 0; index < ids.length; index += NETEASE_SONG_DETAIL_LIMIT) {
     const chunkIds = ids.slice(index, index + NETEASE_SONG_DETAIL_LIMIT)
     const response = await callNetease(async() => getNeteaseSongDetail(neteaseClient, chunkIds, cookie))
     const body = asObject(response.body)
     assertOk(body, 'Failed to load song details')
-    songs.push(...asObjectArray(body.songs))
-    privileges.push(...asObjectArray(body.privileges))
+    const detail: { songs: unknown[], privileges: unknown[] } = parseNeteaseSongDetail(body)
+    songs.push(...detail.songs)
+    privileges.push(...detail.privileges)
   }
   return { songs, privileges }
 }
@@ -866,29 +685,26 @@ const requestPlaylistDetail = async(id: string, cookie: string, trackCount: 0 | 
     : getNeteasePlaylistTracksV3(neteaseClient, id, cookie))
   const body = asObject(response.body)
   assertOk(body, 'Failed to load playlist detail')
-  const playlist = asObject(body.playlist)
-  const trackIds: string[] = asObjectArray(playlist.trackIds)
-    .map(track => String(track.id))
-    .filter(id => /^\d+$/.test(id))
-  return { body, playlist, trackIds }
+  return { body, detail: parseNeteasePlaylistDetail(body) }
 }
 
 // 只要歌单里全部歌曲的数字 ID：n: 0 时 playlist.trackIds 仍一次给全、不带完整歌曲（实测 1760 首 284 KB，n=1000 为 2.5 MB），不再请求歌曲详情
-export const getPlaylistTrackIds = async(id: string): Promise<string[]> => (await requestPlaylistDetail(id, await getCookie(), 0)).trackIds
+export const getPlaylistTrackIds = async(id: string): Promise<string[]> => (await requestPlaylistDetail(id, await getCookie(), 0)).detail.trackIds
 
 export const getPlaylistDetail = async(id: string, page = 1, pageLimit = playlistDetailPageLimit): Promise<LX.Netease.PlaylistDetailInfo> => {
   page = Math.max(1, Math.floor(Number(page) || 1))
   pageLimit = Math.max(1, Math.min(playlistDetailLimit, Math.floor(Number(pageLimit) || playlistDetailPageLimit)))
   const cookie = await getCookie()
-  const { body, playlist, trackIds } = await requestPlaylistDetail(id, cookie)
+  const { body, detail: playlist } = await requestPlaylistDetail(id, cookie)
+  const { trackIds } = playlist
   const pageIds = trackIds.slice((page - 1) * pageLimit, page * pageLimit)
-  const detail: { songs: AnyObject[], privileges: AnyObject[] } = pageIds.length
+  const detail = pageIds.length
     ? await getSongDetailList(pageIds, cookie)
-    : { songs: asObjectArray(playlist.tracks), privileges: asObjectArray(body.privileges) }
-  const normalizedPlaylist = normalizePlaylist(playlist)
+    : { songs: asObjectArray(playlist.tracks), privileges: asObjectArray(playlist.privileges) }
+  const playCount = parseNeteasePlaylistSummary(body, formatPlayCount)?.play_count
 
   return {
-    list: normalizeSongs(detail.songs, detail.privileges),
+    list: normalizeNeteaseSongs(detail.songs, detail.privileges, neteaseFormatCompact),
     source: 'wy',
     desc: playlist.description ?? null,
     total: trackIds.length || playlist.trackCount || detail.songs.length,
@@ -900,8 +716,8 @@ export const getPlaylistDetail = async(id: string, page = 1, pageLimit = playlis
       name: playlist.name,
       img: playlist.coverImgUrl,
       desc: playlist.description,
-      author: playlist.creator?.nickname,
-      play_count: normalizedPlaylist?.play_count,
+      author: playlist.creatorNickname,
+      play_count: playCount,
     },
     noItemLabel: '',
   }

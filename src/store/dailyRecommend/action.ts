@@ -1,7 +1,7 @@
 import { getDailyRecommendPlaylistDetail, getDailySongCategoryPlaylistDetail, getRecommendSongs } from '@/core/netease'
 import { setTempList } from '@/core/list'
 import { playList } from '@/core/player/player'
-import { parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
+import { parseDailySongCategoryPlaylistId } from '@/shared/platform-api/netease/dailyCategory'
 import neteaseState from '@/store/netease/state'
 import state from './state'
 import { LIST_IDS } from '@/config/constant'

@@ -3,6 +3,7 @@ import { getDeviceProfile } from '@/core/platform/credentials'
 import { isPlatformRequestError } from '@/shared/platform-api/errors'
 import { deriveNeteaseDevice } from '@/shared/platform-api/netease/device'
 import { createNeteaseClient, type NeteaseClient } from '@/shared/platform-api/netease/request'
+import { asOptionalObject } from '@/shared/platform-api/netease/value'
 import { requestMsg } from '@/utils/message'
 
 export const neteaseClient: NeteaseClient = createNeteaseClient({
@@ -19,5 +20,17 @@ export const callNetease = async<T>(call: () => Promise<T>): Promise<T> => {
     if (isPlatformRequestError(error, 'timeout')) throw new Error(requestMsg.timeout)
     if (isPlatformRequestError(error, 'network')) throw new Error(requestMsg.notConnectNetwork)
     throw error
+  }
+}
+
+// 登录日志区分缺少 code 和非数字 code，后者不能把原值写进日志。
+export const getLoginErrorDiagnostics = (value: unknown, plainOnly: boolean) => {
+  const object = asOptionalObject(value)
+  const prototype: unknown = plainOnly && object ? Object.getPrototypeOf(object) : null
+  const body = prototype == null || prototype === Object.prototype ? object : null
+  const code = body?.code
+  return {
+    safeCode: typeof code == 'number' ? code : code === undefined ? 'unknown' : 'invalid',
+    bodyIsObject: body != null,
   }
 }

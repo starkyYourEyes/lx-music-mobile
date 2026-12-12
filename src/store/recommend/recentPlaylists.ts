@@ -1,4 +1,5 @@
-import { DAILY_RECOMMEND_CARD_ID, parseDailySongCategoryPlaylistId } from '@/core/netease/helpers'
+import { DAILY_RECOMMEND_CARD_ID } from '@/core/netease/helpers'
+import { parseDailySongCategoryPlaylistId } from '@/shared/platform-api/netease/dailyCategory'
 import type { ListDetailParams } from '@/screens/ListDetail/model'
 import type { ListInfoItem } from '@/store/songlist/state'
 

@@ -1,9 +1,8 @@
 const qrcode = require('qrcode-generator')
 
-const DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR = ':'
-const DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX = 'daily_song_category'
 const DAILY_RECOMMEND_CARD_ID = 'wy_daily_recommend'
 const PRIVATE_FM_CARD_ID = 'wy_private_fm_card'
+// 仅供 buildRecommendSpecialCards 使用。此文件要能由 Node 直接 require，不能加载 TypeScript 副本。
 const PRIVATE_RADAR_PLAYLIST_ID = '3136952023'
 
 const RECOMMEND_HOME_SECTION_IDS = [
@@ -15,27 +14,7 @@ const RECOMMEND_HOME_SECTION_IDS = [
   'charts',
 ]
 
-const shouldContinueLoginQrPolling = code => code == 801 || code == 802
-
-const getDailySongCategoryTagKey = (categoryId, tagId) => {
-  return `${categoryId}${DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR}${tagId}`
-}
-
-const parseDailySongCategoryTagKey = key => {
-  const [categoryId, tagId] = String(key).split(DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR)
-  if (!categoryId || !tagId) return null
-  return { categoryId, tagId }
-}
-
-const getDailySongCategoryPlaylistId = (categoryId, tagId) => {
-  return `${DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX}__${categoryId}__${tagId}`
-}
-
-const parseDailySongCategoryPlaylistId = id => {
-  const [prefix, categoryId, tagId] = String(id).split('__')
-  if (prefix != DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX || !categoryId || !tagId) return null
-  return { categoryId, tagId }
-}
+const getDailySongCategoryTagKey = (categoryId, tagId) => `${categoryId}:${tagId}`
 
 const getDailySongCategoryTagKeySet = categories => {
   const keys = new Set()
@@ -75,72 +54,6 @@ const resolveDailySongCategoryTagKeys = (categories, rawKeys, defaultLimit = 6) 
     keys.push(key)
   }
   return keys
-}
-
-const normalizeSongIdSeed = value => {
-  if (Array.isArray(value)) {
-    return value.map(item => {
-      if (typeof item == 'object' && item) return item.id ?? item.songId ?? item.itemId
-      return item
-    }).filter(Boolean).join(',')
-  }
-  if (typeof value == 'object' && value) return normalizeSongIdSeed(value.id ?? value.songId ?? value.itemId)
-  return value == null ? '' : String(value)
-}
-
-const getSeedWeight = songId => String(songId).split(',').filter(Boolean).length
-
-const setDailySongSeed = (seedMap, categoryId, tagId, songId) => {
-  if (!categoryId || !tagId || !songId) return
-  const key = getDailySongCategoryTagKey(String(categoryId), String(tagId))
-  const oldSongId = seedMap.get(key)
-  if (!oldSongId || getSeedWeight(songId) > getSeedWeight(oldSongId)) seedMap.set(key, songId)
-}
-
-const parseUrlQueryParams = value => {
-  if (typeof value != 'string' || !value.includes('?')) return {}
-  const params = new URLSearchParams(value.slice(value.indexOf('?') + 1))
-  return {
-    categoryId: params.get('categoryId') ?? '',
-    tagId: params.get('tagId') ?? '',
-    songId: params.get('songId') ?? '',
-  }
-}
-
-const collectDailySongSeedCards = (value, seedMap) => {
-  if (!value || typeof value != 'object') return
-  if (Array.isArray(value)) {
-    for (const item of value) collectDailySongSeedCards(item, seedMap)
-    return
-  }
-
-  const extData = value.extData ?? value.resourceExtInfo?.extData ?? {}
-  const urlParams = parseUrlQueryParams(value.playBtnData?.playOrpheus ?? value.targetUrl ?? value.resourceUrl)
-  const categoryId = value.categoryId ??
-    extData?.categoryId ??
-    value.resourceExtInfo?.categoryId ??
-    value.uiElement?.categoryId ??
-    urlParams.categoryId
-  const tagId = value.tagId ??
-    extData?.tagId ??
-    value.resourceExtInfo?.tagId ??
-    value.uiElement?.tagId ??
-    urlParams.tagId
-  const songId = normalizeSongIdSeed(
-    value.songId ??
-    value.songIds ??
-    value.seedSongId ??
-    value.seedSongIds ??
-    extData?.songId ??
-    extData?.songIds ??
-    extData?.rcmdData ??
-    value.resourceExtInfo?.songId ??
-    value.resourceExtInfo?.songIds ??
-    urlParams.songId,
-  )
-  setDailySongSeed(seedMap, categoryId, tagId, songId)
-
-  for (const item of Object.values(value)) collectDailySongSeedCards(item, seedMap)
 }
 
 const normalizeRecommendHomeSectionOrder = rawOrder => {
@@ -363,72 +276,6 @@ const createLoginQrRenderSpec = (value, rawOptions) => {
   }
 }
 
-const getHomepagePlaylistImage = resource => {
-  const uiElement = resource?.uiElement ?? {}
-  const firstImage = Array.isArray(uiElement.images) ? uiElement.images[0] : null
-  return uiElement.image?.imageUrl ??
-    uiElement.image?.imageWithoutTextUrl ??
-    firstImage?.imageUrl ??
-    firstImage?.imageWithoutTextUrl ??
-    resource?.picUrl ??
-    resource?.coverImgUrl ??
-    resource?.coverUrl ??
-    ''
-}
-
-const defaultFormatPlayCount = count => {
-  const value = Number(count)
-  return Number.isFinite(value) && value > 0 ? String(Math.floor(value)) : ''
-}
-
-const normalizeHomepagePlaylistResource = (resource, formatPlayCount = defaultFormatPlayCount) => {
-  const id = resource?.resourceId ?? resource?.creativeId ?? resource?.id ?? resource?.playlistId
-  if (id == null || Number(id) < 0) return null
-
-  const uiElement = resource?.uiElement ?? {}
-  const creator = resource?.resourceExtInfo?.creator ??
-    resource?.resourceExtInfo?.users?.[0] ??
-    resource?.creator ??
-    resource?.user ??
-    {}
-  const trackCount = resource?.resourceExtInfo?.trackCount ?? resource?.trackCount
-
-  return {
-    id: String(id),
-    name: uiElement?.mainTitle?.title ?? resource?.name ?? '',
-    img: getHomepagePlaylistImage(resource),
-    author: creator?.nickname ?? resource?.copywriter ?? '',
-    play_count: formatPlayCount(resource?.resourceExtInfo?.playCount ?? resource?.playCount),
-    desc: uiElement?.subTitle?.title ?? uiElement?.subTitles?.[0]?.title ?? resource?.copywriter ?? resource?.description ?? null,
-    source: 'wy',
-    total: trackCount == null ? undefined : String(trackCount),
-  }
-}
-
-const mergeNeteasePlaylists = playlists => {
-  const ids = new Set()
-  const list = []
-  for (const playlist of Array.isArray(playlists) ? playlists : []) {
-    if (!playlist?.id || ids.has(playlist.id)) continue
-    ids.add(playlist.id)
-    list.push(playlist)
-  }
-  return list
-}
-
-const applyPlaylistSummary = (playlist, summary) => {
-  if (!summary) return playlist
-  return {
-    ...playlist,
-    name: playlist.name || summary.name,
-    img: playlist.img || summary.img,
-    author: playlist.author || summary.author,
-    play_count: playlist.play_count || summary.play_count,
-    desc: playlist.desc ?? summary.desc,
-    total: playlist.total ?? summary.total,
-  }
-}
-
 const buildRecommendSpecialCards = ({
   dailySongs = [],
   privateFmSongs = [],
@@ -473,81 +320,10 @@ const buildRecommendSpecialCards = ({
   return result
 }
 
-const formatPlayTime = seconds => {
-  const time = Math.max(0, Math.floor(Number(seconds) || 0))
-  const m = Math.floor(time / 60)
-  const s = time % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
-const sizeFormate = size => {
-  const value = Number(size) || 0
-  if (value >= 1024 * 1024 * 1024) return `${(value / 1024 / 1024 / 1024).toFixed(2)}GB`
-  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(2)}MB`
-  if (value >= 1024) return `${(value / 1024).toFixed(2)}KB`
-  return `${value.toFixed(2)}B`
-}
-
-const getSinger = singers => singers?.map(s => s.name).filter(Boolean).join('\u3001') ?? ''
-
-const pushQuality = (qualitys, _qualitys, type, size) => {
-  const formattedSize = size ? sizeFormate(size) : null
-  qualitys.push({ type, size: formattedSize })
-  _qualitys[type] = { size: formattedSize }
-}
-
-const createQualityInfo = (song, privilege) => {
-  const qualitys = []
-  const _qualitys = {}
-  if (privilege?.maxBrLevel == 'hires' || song.hr) pushQuality(qualitys, _qualitys, 'flac24bit', song.hr?.size)
-  switch (privilege?.maxbr ?? 320000) {
-    case 999000:
-      pushQuality(qualitys, _qualitys, 'flac', song.sq?.size)
-    case 320000:
-      pushQuality(qualitys, _qualitys, '320k', song.h?.size)
-    case 192000:
-    case 128000:
-      pushQuality(qualitys, _qualitys, '128k', song.l?.size)
-      break
-    default:
-      pushQuality(qualitys, _qualitys, '128k', song.l?.size)
-  }
-  return { qualitys: qualitys.reverse(), _qualitys }
-}
-
-const normalizeNeteaseSong = (song, privilege, extraMeta = {}) => {
-  const { qualitys, _qualitys } = createQualityInfo(song, privilege)
-  return {
-    id: `wy_${song.id}`,
-    name: song.name ?? '',
-    singer: getSinger(song.ar ?? song.artists),
-    source: 'wy',
-    interval: typeof song.dt == 'number' ? formatPlayTime(song.dt / 1000) : null,
-    meta: {
-      songId: song.id,
-      albumName: song.al?.name ?? song.album?.name ?? '',
-      albumId: song.al?.id ?? song.album?.id,
-      picUrl: song.al?.picUrl ?? song.album?.picUrl ?? song.album?.blurPicUrl ?? song.picUrl ?? '',
-      qualitys,
-      _qualitys,
-      ...extraMeta,
-    },
-  }
-}
-
 module.exports = {
-  DAILY_SONG_CATEGORY_TAG_KEY_SEPARATOR,
-  DAILY_SONG_CATEGORY_PLAYLIST_ID_PREFIX,
   DAILY_RECOMMEND_CARD_ID,
   PRIVATE_FM_CARD_ID,
-  PRIVATE_RADAR_PLAYLIST_ID,
   RECOMMEND_HOME_SECTION_IDS,
-  shouldContinueLoginQrPolling,
-  getDailySongCategoryTagKey,
-  parseDailySongCategoryTagKey,
-  getDailySongCategoryPlaylistId,
-  parseDailySongCategoryPlaylistId,
-  collectDailySongSeedCards,
   resolveDailySongCategoryTagKeys,
   normalizeRecommendHomeSectionOrder,
   moveRecommendHomeSection,
@@ -562,11 +338,5 @@ module.exports = {
   addListeningTime,
   createLoginQrImage,
   createLoginQrRenderSpec,
-  normalizeHomepagePlaylistResource,
-  mergeNeteasePlaylists,
-  applyPlaylistSummary,
   buildRecommendSpecialCards,
-  formatPlayTime,
-  sizeFormate,
-  normalizeNeteaseSong,
 }

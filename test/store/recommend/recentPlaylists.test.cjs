@@ -1,8 +1,10 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
+const { loadPlatformApi, loadWithPlatformApi } = require('../../helpers/load-platform-api.cjs')
+const { getDailySongCategoryPlaylistId } = loadPlatformApi('netease/dailyCategory')
 const helpers = require('../../../src/core/netease/helpers.js')
-const logic = () => load('src/store/recommend/recentPlaylists.ts', { '@/core/netease/helpers': helpers })
+const logic = () => loadWithPlatformApi('src/store/recommend/recentPlaylists.ts', { '@/core/netease/helpers': helpers })
 const playlist = (id, source = 'tx', platformDetail = false) => ({ id, source, name: id, author: '', platformDetail })
 
 test('重播同一歌单更新资料和时间并移到最前', () => {
@@ -47,7 +49,7 @@ test('详情记录覆盖四类歌单并排除本地和虚拟歌曲队列', () =>
     { kind: 'my', listId: 'local' }, ...['love', 'recent', 'daily', 'guess'].map(id => ({ kind: 'virtual', id, provider: 'qq_music' })),
     { kind: 'online', id: helpers.DAILY_RECOMMEND_CARD_ID, source: 'wy' },
   ]) assert.equal(playlistFromDetail(params, display), null)
-  const category = helpers.getDailySongCategoryPlaylistId('1', '2')
+  const category = getDailySongCategoryPlaylistId('1', '2')
   for (const params of [
     { kind: 'online', id: 'a', source: 'wy' }, { kind: 'virtual', id: category, source: 'wy' },
     { kind: 'leaderboard', boardId: 'wy__12', source: 'wy' },

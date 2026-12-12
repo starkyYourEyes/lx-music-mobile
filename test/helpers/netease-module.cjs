@@ -2,7 +2,7 @@ const load = require('./load-ts-module.cjs')
 const { loadPlatformApi, loadWithPlatformApi } = require('./load-platform-api.cjs')
 
 const { splitSetCookie } = loadPlatformApi('cookie')
-const { callNetease } = loadWithPlatformApi('src/core/netease/client.ts', {
+const client = loadWithPlatformApi('src/core/netease/client.ts', {
   '@/utils/message': load('src/utils/message.ts'),
   '@/core/platform/credentials': { getDeviceProfile: async() => ({ KUGOU_API_GUID: 'fixture-device' }) },
   'react-native-background-timer': { setTimeout, clearTimeout },
@@ -27,6 +27,6 @@ module.exports = (respond, persisted = { value: null }, warn = () => {}) => load
   '@/utils/data': { getNeteaseAccountData: async() => persisted.value, saveNeteaseAccountData: async value => { if (persisted.write) await persisted.write(value); else persisted.value = value } },
   '@/utils': { formatPlayCount: String },
   '@/store/setting/state': { default: { setting: {} } },
-  './client': { neteaseClient: createClient(respond), callNetease },
+  './client': { ...client, neteaseClient: createClient(respond) },
   './helpers': require('../../src/core/netease/helpers.js'),
 })

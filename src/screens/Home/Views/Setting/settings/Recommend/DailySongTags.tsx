@@ -8,7 +8,8 @@ import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
 import { getDailySongCategories } from '@/core/netease'
-import { getDailySongCategoryTagKey, resolveDailySongCategoryTagKeys } from '@/core/netease/helpers'
+import { resolveDailySongCategoryTagKeys } from '@/core/netease/helpers'
+import { getDailySongCategoryTagKey } from '@/shared/platform-api/netease/dailyCategory'
 
 type TagRow =
   | { kind: 'reset' | 'clear' | 'heading', id: string, title: string }

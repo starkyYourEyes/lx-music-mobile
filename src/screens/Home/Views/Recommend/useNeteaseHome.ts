@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { PRIVATE_RADAR_PLAYLIST_ID } from '@/core/netease/helpers'
+import { NETEASE_PRIVATE_RADAR_PLAYLIST_ID } from '@/shared/platform-api/netease/playlist'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
 import { loadRecommendHome, refreshRecommendHomeSection, selectRecommendAccount } from '@/store/recommend/action'
@@ -43,7 +43,7 @@ export function useNeteaseHome(active: boolean, account: string, loggedIn: boole
       default: {
         let lists = home?.[id == 'dailySongCategories' ? 'dailySongCategoryPlaylists' : id] ?? []
         if (id == 'radarPlaylists') {
-          const radar = home?.recommendPlaylists.find(item => item.id == PRIVATE_RADAR_PLAYLIST_ID)
+          const radar = home?.recommendPlaylists.find(item => item.id == NETEASE_PRIVATE_RADAR_PLAYLIST_ID)
           if (radar && !lists.some(item => item.id == radar.id)) lists = [radar, ...lists]
         }
         section.playlists = lists.map(item => ({ ...item, desc: item.desc ?? undefined }))
