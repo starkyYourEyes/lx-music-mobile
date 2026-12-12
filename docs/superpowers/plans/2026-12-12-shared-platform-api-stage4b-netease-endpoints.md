@@ -279,8 +279,8 @@ export const createNeteaseDailyCategoryPlaylist: (category: { categoryId: string
 export const parseNeteaseToplist: (body: unknown, formatPlayCount: NeteasePlayCountFormat, limit: number) => NeteaseHomeChart[]
 //   手机端的做法：榜单总表的前 limit 个（M-idx 第 924–936 行）
 export const NETEASE_HOME_CHART_CONFIGS: ReadonlyArray<{ id: string, name: string }>   // 桌面端的 4 个固定榜单（D-ne 第 1113–1118 行附近，逐字）
-export const buildNeteasePlaylistChart: (config: { id: string, name: string }, toplistRow: any, songs: readonly MusicInfoWy[], playlist: NeteasePlaylist | null, formatPlayCount: NeteasePlayCountFormat) => NeteaseHomeChart
-//   桌面端从歌单详情拼一个榜单（D-ne 第 1120–1155 行里纯拼装的部分；取详情的请求留在桌面端）
+export const buildNeteasePlaylistChart: (input: { config: { id: string, name: string }, toplistRow?: any, playlist?: NeteasePlaylist | null, playlistUpdateFrequency?: unknown, songs?: readonly MusicInfoWy[] }, formatPlayCount: NeteasePlayCountFormat) => NeteaseHomeChart | null
+//   桌面端从歌单详情拼一个榜单（D-ne 第 1120–1155 行里纯拼装的部分；取详情的请求留在桌面端）；歌单和总表的那一行都没有时返回 null；只取前 3 首
 export const parseNeteaseSalesChart: (body: unknown) => NeteaseHomeChart | null         // D-ne 第 1157–1180 行，固定的 id 和文字逐字照抄
 
 // src/netease/account.ts
