@@ -1,14 +1,14 @@
 {
   "source": "lx-platform-api",
-  "commit": "956b838064c7b9255483bb70f41ac24dd043e5a0",
+  "commit": "332bc615d1f1fc0286c313bf5c1e5afe2b19b11e",
   "dirty": false,
   "files": {
     "README.md": "1135c4a67037ac7fcece2befe480d92ea0921591c20c04e91b64298fc77c6c93",
     "liked/errorMessage.ts": "7e1d06eba063ae380c72f09a9e6666d9f21ae7cb1f5046629ce7f259f6e89196",
     "liked/keys.ts": "88cc52c98afa0c789acd4a9c23028dd0db0b2ca78b8dc2c839938256b18ef6f4",
     "liked/netease.ts": "541e2209183fcb87038d1714c7d48743c7ceadb53fd912e02a209b0c30775499",
-    "liked/qq.ts": "167fcf2f21e4443ce1361e33c75ecaeaf2246a1b24d6eca34f69163b3190c4f3",
-    "liked/sync.ts": "8a25ba4336711d31b4e02860970fa52583f3ae3a718d7b373d8eb1dcc046ad72",
+    "liked/qq.ts": "af1023b4f33e4160d495292334500b8a055b0a30eb6e27f3f0b06eca4bfd10c6",
+    "liked/sync.ts": "6aa36b2acfa3a54a0459745f43054e0aa1d918a5667089d8b3e2f654ea41d78b",
     "liked/types.ts": "345d9d01046119d580c9eb9582b408bc5142082c07ece1b38152fee7bee24028",
     "qq/auth.ts": "e5db30cc0bdc8852c9c7766d6f1d4157dbcd3dda4dbc88b2b25036c59247f532",
     "qq/credential.ts": "a49961ca26c171270a0acc00a731e49b7991a03f52ef85a6242157e268ce8c24",

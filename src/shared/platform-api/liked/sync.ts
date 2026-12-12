@@ -11,6 +11,7 @@ export interface LikedSyncDeps<S extends LikedSong = LikedSong> {
   accountToken?: (p: Provider) => string | number // 账号标识或代数
   onSynced?: (p: Provider) => void // 该平台有 done 时调用
   onApplied?: (p: Provider, action: LikedAction, songs: S[]) => void // 平台已是目标状态的歌（done + skipped）
+  onError?: (error: unknown) => void // 由宿主记录兜底异常
 }
 
 export const isStaleAccount = (error: unknown) => (error as Error | null)?.name == 'StaleAccountError'
@@ -49,14 +50,25 @@ export const indexSongs = <S extends LikedSong>(songs: S[]) => {
   }
 }
 
-export const createLikedSync = <S extends LikedSong>({ isLoggedIn, service, run, report, accountToken, onSynced, onApplied }: LikedSyncDeps<S>) => {
+export const createLikedSync = <S extends LikedSong>({ isLoggedIn, service, run, report, accountToken, onSynced, onApplied, onError }: LikedSyncDeps<S>) => {
   // 每个平台一条链，按到达顺序执行，不同平台互不阻塞。
   const tails = new Map<Provider, Promise<void>>()
+
+  const notifyError = (error: unknown) => {
+    try {
+      onError?.(error)
+    } catch {
+      // 宿主记录异常失败也不能打断队列。
+    }
+  }
 
   const enqueue = async<T>(provider: Provider, task: () => Promise<T>): Promise<T | null> => {
     const next = (tails.get(provider) ?? Promise.resolve()).then(task)
     tails.set(provider, next.then(() => {}, () => {}))
-    return next.catch(() => null)
+    return next.catch(error => {
+      notifyError(error)
+      return null
+    })
   }
 
   const loggedIn = async(provider: Provider) => {
@@ -109,7 +121,9 @@ export const createLikedSync = <S extends LikedSong>({ isLoggedIn, service, run,
   const added = async(songs: S[]) => {
     try {
       await dispatch('add', songs)
-    } catch {}
+    } catch (error) {
+      notifyError(error)
+    }
   }
 
   // 本地删除之后的“我喜欢”里还有同一首的歌，不从平台移除。
@@ -117,7 +131,9 @@ export const createLikedSync = <S extends LikedSong>({ isLoggedIn, service, run,
     try {
       const kept = indexSongs(remaining)
       await dispatch('remove', songs.filter(song => !kept(song)))
-    } catch {}
+    } catch (error) {
+      notifyError(error)
+    }
   }
 
   return { added, removed }

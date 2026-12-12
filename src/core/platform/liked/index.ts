@@ -67,6 +67,7 @@ export const likedSync = createLikedSync<LX.Music.MusicInfo>({
   // 同一批报告同步交给 reporter，落在同一个合并窗口里，只弹一个框
   report: reports => { for (const item of reports) reportLiked(item) },
   onApplied: (provider, action, songs) => { void patchLikedCache(provider, action, songs) },
+  onError: error => { console.log(error) },
 })
 
 // 平台"我喜欢"第一次打开时完整拉取并存起来，之后直接读缓存；只有用户手动刷新（refresh）才重新拉

@@ -5,7 +5,7 @@ const load = require('../../helpers/load-ts-module.cjs')
 const keys = load('src/shared/platform-api/liked/keys.ts')
 const deps = { './keys': keys, './errorMessage': load('src/shared/platform-api/liked/errorMessage.ts') }
 const netease = load('src/shared/platform-api/liked/netease.ts', deps)
-const qq = load('src/shared/platform-api/liked/qq.ts', { './keys': keys })
+const qq = load('src/shared/platform-api/liked/qq.ts', deps)
 const sync = load('src/shared/platform-api/liked/sync.ts', deps)
 const { createLikedReporter } = load('src/core/platform/liked/report.ts')
 const zhCn = require('../../../src/lang/zh-cn.json')
@@ -13,7 +13,7 @@ const zhCn = require('../../../src/lang/zh-cn.json')
 const song = (source, id, meta = {}) => ({ id: `${source}_${id}`, name: `${source}-${id}`, singer: 's', source, interval: null, meta: { songId: String(id), albumName: '', ...meta } })
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-const loadLiked = ({ generation = () => 0, likeMusic, getLikedSongs }) => {
+const loadLiked = ({ generation = () => 0, likeMusic, getLikedSongs, createLikedSync = sync.createLikedSync }) => {
   const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => Object.hasOwn(vars, name) ? String(vars[name]) : match)
   const t = (key, vars) => fill(zhCn[key], vars)
   const shown = []
@@ -38,12 +38,23 @@ const loadLiked = ({ generation = () => 0, likeMusic, getLikedSongs }) => {
     '@/shared/platform-api/liked/keys': keys,
     '@/shared/platform-api/liked/netease': netease,
     '@/shared/platform-api/liked/qq': qq,
-    '@/shared/platform-api/liked/sync': sync,
+    '@/shared/platform-api/liked/sync': { createLikedSync },
     '@/utils/tools': { tipDialog: async options => { shown.push(options) } },
     './report': { createLikedReporter: show => createLikedReporter(show, t, 10) },
   })
   return { likedSync, shown, cache }
 }
+
+test('createLikedSync 的 accountToken 就是账号代数', () => {
+  const generation = provider => provider == 'qq_music' ? 7319 : 0
+  let options
+  loadLiked({
+    generation,
+    createLikedSync: input => { options = input; return {} },
+  })
+  assert.equal(options.accountToken('qq_music'), generation('qq_music'))
+  assert.equal(typeof options.onError, 'function')
+})
 
 test('a platform that finishes long after another still ends up in the same dialog', async() => {
   const { likedSync, shown } = loadLiked({

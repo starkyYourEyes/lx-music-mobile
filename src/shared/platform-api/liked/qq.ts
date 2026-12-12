@@ -1,5 +1,6 @@
 // 由 lx-platform-api 同步生成，请勿手改。到 lx-platform-api 仓库修改后运行 npm run sync。
 import type { PlatformPlaylistSummary } from '../types'
+import { errorMessage } from './errorMessage'
 import { likedKeys, likedProvider } from './keys'
 import type { LikedEntry, LikedFailure, LikedResult, LikedService, LikedSong } from './types'
 
@@ -20,13 +21,6 @@ export const qqSongType = (type?: number): number => {
   if (type == null || !Number.isInteger(type)) return 0
   if (type == 0 || type == 1) return 0
   return KEPT_SONG_TYPES.has(type) ? type : 1
-}
-
-const errorMessage = (error: unknown) => {
-  if (error instanceof Error) return error.message
-  // 保留 QQ 普通对象的原有提示，不调用错误对象的字符串转换方法。
-  if (error !== null && (typeof error == 'object' || typeof error == 'function')) return '[object Object]'
-  return String(error)
 }
 
 // 登录失效要交给外层 accountCall 刷新凭据并重试，不能算作单首失败
