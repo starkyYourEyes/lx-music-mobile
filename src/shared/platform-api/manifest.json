@@ -1,9 +1,10 @@
 {
   "source": "lx-platform-api",
-  "commit": "57dfa3a4489fe7afe1a0ef20b107c2d2d2e7291f",
+  "commit": "994a20a2995d02903bca89711a29a162723204df",
   "dirty": false,
   "files": {
     "LICENSE-kugou.md": "7cb8fdc992071b0375e1bc12c505e77b72fa392460fc1bfda475b1966b7ebcac",
+    "LICENSE-netease.md": "d84cc41871b64fb19806aeaf1c97a810cec2a1c593c38b9baf07454cce871905",
     "README.md": "1135c4a67037ac7fcece2befe480d92ea0921591c20c04e91b64298fc77c6c93",
     "cookie.ts": "818e829b60e24f3e230ed74a6658b4d51097a3c0b45c19ec49683fa1642dff72",
     "crypto/aes.ts": "06e1bcbc232978392dad332b61da7cf8df405d04b3b3fa97f18af83184fd7038",
