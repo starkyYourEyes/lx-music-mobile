@@ -355,18 +355,8 @@ test('酷狗二维码状态只读 body.data，缺失时不回退到顶层状态'
   assert.equal(request.mock.callCount(), 2)
 })
 
-test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据与资料', async t => {
-  const storage = makeStorage()
-  const platform = loadPlatform(storage)
+const mockKugouQrLogin = (t, responses) => {
   const auth = { status: 4, userid: 7, token: 'fixture' }
-  const profile = { status: 1, data: { userInfo: { userid: 7, user_name: 'ignored', avatarUrl: 'ignored', pic: 'portrait' } } }
-  const responses = [
-    Response.json({ status: 0, data: { userid: 7 } }),
-    Response.json({ status: 1, data: {} }),
-    Response.json({ status: 1, data: { userid: 8 } }),
-    Response.json(profile, { status: 403 }),
-    Response.json(profile, { headers: { 'Set-Cookie': 'extra=ignored' } }),
-  ]
   t.mock.method(global, 'fetch', async url => {
     switch (new URL(url).pathname) {
       case '/v2/qrcode': return Response.json({ data: { qrcode: 'fixture' } })
@@ -375,8 +365,20 @@ test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据�
       default: throw new Error('unexpected request')
     }
   })
+}
+
+test('酷狗扫码拒绝资料请求失败或账号不符，资料缺少账号时使用扫码账号', async t => {
+  const storage = makeStorage()
+  const platform = loadPlatform(storage)
+  const profile = { status: 1, error_code: 0, data: { nickname: 'fixture-name', k_nickname: 'k', pic: 'portrait', gender: 1, vip_type: 0 } }
+  mockKugouQrLogin(t, [
+    Response.json({ status: 0, data: { nickname: 'n' } }),
+    Response.json({ status: 1, data: { userid: 8, nickname: 'n' } }),
+    Response.json(profile, { status: 403 }),
+    Response.json(profile, { headers: { 'Set-Cookie': 'extra=ignored' } }),
+  ])
   await platform.createKugouLoginQr()
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await assert.rejects(platform.checkKugouLoginQr(), /酷狗账号校验失败/)
     assert.equal(storage.values.has('kugou'), false)
   }
@@ -384,8 +386,22 @@ test('酷狗扫码只在资料状态和账号都匹配后保存手机端凭据�
   assert.equal(storage.values.has('kugou'), false)
   assert.equal(await platform.checkKugouLoginQr(), 'success')
   const saved = JSON.parse(storage.values.get('kugou'))
-  assert.ok(saved.cookie === `userid=${auth.userid};token=${auth.token}`)
-  assert.deepEqual(saved.profile, { id: '7', nickname: '7', avatarUrl: 'portrait' })
+  assert.equal(saved.cookie, 'userid=7;token=fixture')
+  assert.deepEqual(saved.profile, { id: '7', nickname: 'fixture-name', avatarUrl: 'portrait' })
+})
+
+test('酷狗扫码接受账号匹配的 userInfo 和空资料，缺少昵称时使用扫码账号', async t => {
+  mockKugouQrLogin(t, [
+    Response.json({ status: 1, data: { userInfo: { userid: 7, pic: 'portrait' } } }),
+    Response.json({ status: 1, data: {} }),
+  ])
+  for (const avatarUrl of ['portrait', '']) {
+    const storage = makeStorage()
+    const platform = loadPlatform(storage)
+    await platform.createKugouLoginQr()
+    assert.equal(await platform.checkKugouLoginQr(), 'success')
+    assert.deepEqual(JSON.parse(storage.values.get('kugou')).profile, { id: '7', nickname: '7', avatarUrl })
+  }
 })
 
 const loadLoggedInKugou = async() => {

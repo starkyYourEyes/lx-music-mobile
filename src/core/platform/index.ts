@@ -210,7 +210,7 @@ export const checkKugouLoginQr = async(): Promise<'waiting' | 'scanned' | 'expir
   sessions.kugou.assertCurrent(session.generation)
   const profileData = kugouProfileDataOf(info.body?.data)
   const resultId = kugouProfileUserId(profileData)
-  if (Number(info.body?.status) != 1 || !resultId || resultId != id) throw new Error('酷狗账号校验失败，请重新扫码')
+  if (Number(info.body?.status) != 1 || (resultId && resultId != id)) throw new Error('酷狗账号校验失败，请重新扫码')
   await sessions.kugou.save({ cookie, profile: { id, nickname: String(profileData?.nickname ?? profileData?.username ?? id), avatarUrl: String(profileData?.pic ?? '') }, updatedAt: Date.now() }, session.generation)
   // The save validates the generation before committing; a replacement QR cannot reach here.
   // eslint-disable-next-line require-atomic-updates
