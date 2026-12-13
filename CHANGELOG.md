@@ -6,6 +6,19 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 3.2.0 - 2026-12-13
+
+### 修复
+
+- 酷狗扫码登录：二维码扫不出来，扫码后又总是提示「酷狗账号校验失败」
+- 网易云的请求偶尔无故失败（大约每 14 次 1 次）
+- 酷狗请求出错时，推荐模块和「我的歌单」显示英文提示：现在显示中文
+
+### 优化
+
+- QQ 音乐、网易云、酷狗的接口代码改为与桌面版共用同一套，平台接口变动后两端可以一起修复
+- 网易云加载上千首歌的歌单时不再卡顿
+
 ## 3.1.1 - 2026-12-11
 
 ### 修复
