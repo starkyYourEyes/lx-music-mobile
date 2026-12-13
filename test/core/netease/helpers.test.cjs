@@ -149,3 +149,34 @@ test('desktop qr login creates scan-friendly qr artwork', () => {
   assert.equal(spec.modules.some(row => row[0]), false)
   assert.equal(spec.modules.some(row => row.at(-1)), false)
 })
+
+const loginQrUrl = `https://example.com/login?key=${'a'.repeat(50)}`
+
+test('a 45-cell login qr uses 12 physical pixels per cell at 2.625 px/dp', () => {
+  const { size, cellSize, renderSize } = createLoginQrRenderSpec(loginQrUrl, { maxSize: 220, margin: 4, pixelRatio: 2.625 })
+  assert.equal(size, 45)
+  assert.equal(Math.round(cellSize * 2.625), 12)
+  assert.ok(Math.abs(cellSize * 2.625 - 12) < 1e-9)
+  assert.ok(renderSize <= 220)
+  assert.equal(renderSize, size * cellSize)
+})
+
+test('login qr cells occupy whole physical pixels across screen densities', () => {
+  for (const pixelRatio of [1, 1.5, 2, 2.625, 2.75, 3, 3.5]) {
+    const { cellSize, renderSize } = createLoginQrRenderSpec(loginQrUrl, { maxSize: 220, margin: 4, pixelRatio })
+    const cellPx = cellSize * pixelRatio
+    assert.ok(Math.round(cellPx) >= 1)
+    assert.ok(Math.abs(cellPx - Math.round(cellPx)) < 1e-9, `pixelRatio ${pixelRatio}`)
+    assert.ok(renderSize <= 220)
+  }
+})
+
+test('login qr keeps whole-dp sizing when pixelRatio is missing or invalid', () => {
+  const options = { maxSize: 220, margin: 4 }
+  const spec = createLoginQrRenderSpec(loginQrUrl, options)
+  assert.equal(spec.cellSize, Math.floor(220 / spec.size))
+  assert.equal(spec.renderSize, 180)
+  for (const pixelRatio of [0, -1, NaN, Infinity, 'x', '2.625']) {
+    assert.deepEqual(createLoginQrRenderSpec(loginQrUrl, { ...options, pixelRatio }), spec)
+  }
+})

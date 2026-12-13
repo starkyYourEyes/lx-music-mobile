@@ -251,7 +251,9 @@ const createLoginQrRenderSpec = (value, rawOptions) => {
   const qr = createQr(value, options.errorCorrectionLevel)
   const moduleCount = qr.getModuleCount()
   const size = moduleCount + margin * 2
-  const cellSize = Math.max(1, Math.floor(maxSize / size))
+  const pixelRatio = Number.isFinite(options.pixelRatio) && options.pixelRatio > 0 ? options.pixelRatio : 1
+  const cellPx = Math.max(1, Math.floor(maxSize * pixelRatio / size))
+  const cellSize = cellPx / pixelRatio
   const renderSize = size * cellSize
   const modules = Array.from({ length: size }, (_, row) => {
     return Array.from({ length: size }, (_, col) => {

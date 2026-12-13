@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/ui/Text'
 import DialogActions from '@/components/common/DialogActions'
@@ -29,7 +29,7 @@ export const QrCodeMatrix = memo(({ value }: { value: string }) => {
   const qrDarkColor = theme[theme.isDark ? 'c-bg' : 'c-text']
   const spec = useMemo(() => {
     try {
-      return createLoginQrRenderSpec(value, { maxSize: qrSize, margin: 4 })
+      return createLoginQrRenderSpec(value, { maxSize: qrSize, margin: 4, pixelRatio: PixelRatio.get() })
     } catch {
       return { modules: [], renderSize: 0, cellSize: 0 }
     }
@@ -58,6 +58,15 @@ export const QrCodeMatrix = memo(({ value }: { value: string }) => {
     </View>
   )
 })
+
+export function LoginQrCode({ value, image }: { value: string, image?: string }) {
+  const [imageError, setImageError] = useState(false)
+  useEffect(() => { setImageError(false) }, [image])
+
+  return image && !imageError
+    ? <Image url={image} cache={false} style={styles.qr} resizeMode="contain" onError={() => { setImageError(true) }} />
+    : <QrCodeMatrix value={value} />
+}
 
 export function LoginQrPanel({ visible, title, message, children, onClose, onRefresh }: Props & {
   title: string
@@ -90,7 +99,6 @@ export default memo(({ visible, onClose }: Props) => {
   const timerRef = useRef<number | null>(null)
   const [qr, setQr] = useState<LX.Netease.LoginQr | null>(null)
   const [message, setMessage] = useState('')
-  const [qrImageError, setQrImageError] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -99,7 +107,6 @@ export default memo(({ visible, onClose }: Props) => {
     if (visible) return
     setQr(null)
     setMessage('')
-    setQrImageError(false)
   }, [visible])
 
   useEffect(() => {
@@ -138,7 +145,6 @@ export default memo(({ visible, onClose }: Props) => {
     const start = async() => {
       clearTimer()
       setQr(null)
-      setQrImageError(false)
       setMessage(t('netease_qr_loading'))
       const nextQr = await createLoginQr()
       if (canceled) return
@@ -160,9 +166,7 @@ export default memo(({ visible, onClose }: Props) => {
 
   return <LoginQrPanel visible={visible} title={t('netease_login')} message={message} onClose={onClose}
     onRefresh={() => { setRefreshKey(value => value + 1) }}>
-    {qr?.qrimg && !qrImageError
-      ? <Image url={qr.qrimg} cache={false} style={styles.qr} resizeMode="contain" onError={() => { setQrImageError(true) }} />
-      : <QrCodeMatrix value={qr?.qrurl ?? ''} />}
+    <LoginQrCode value={qr?.qrurl ?? ''} image={qr?.qrimg} />
   </LoginQrPanel>
 })
 

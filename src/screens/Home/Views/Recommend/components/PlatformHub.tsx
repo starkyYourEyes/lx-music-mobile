@@ -19,7 +19,7 @@ import { applyListProfiles } from '@/core/listProfile'
 import { exitPlatformRadio } from '@/store/privateFm/action'
 import { PlatformSwitcher } from './AccountHeader'
 import { playDetailTrack } from '@/screens/ListDetail/playback'
-import LoginQrModal, { LoginQrPanel, QrCodeMatrix } from './LoginQrModal'
+import LoginQrModal, { LoginQrCode, LoginQrPanel } from './LoginQrModal'
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
 const isPlayable = (song: LX.Music.MusicInfo) => song.source != 'kg' || !!song.meta.hash
@@ -81,7 +81,7 @@ export const PlatformLogin = ({ provider, onDone, buttonInset }: { provider: Pro
     {provider == 'netease' ? <LoginQrModal visible={visible} onClose={close} /> : null}
     {provider == 'kugou' ? <LoginQrPanel visible={visible} title={t('ui_login_platform', { platform: t('ui_kugou') })}
       message={message} onRefresh={() => { setRefresh(value => value + 1) }} onClose={close}>
-      <QrCodeMatrix value={qr?.url ?? ''} />
+      <LoginQrCode value={qr?.url ?? ''} image={qr?.image} />
     </LoginQrPanel> : null}
   </View>
 }
