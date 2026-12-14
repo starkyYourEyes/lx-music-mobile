@@ -6,6 +6,15 @@ Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Commit convention is based on [Conventional Commits](http://conventionalcommits.org).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 3.2.1 - 2026-12-13
+
+### 修复
+
+- 修复了网易云音乐、QQ 音乐和酷狗音乐的账号歌单同步后在手机普通列表里重复出现的问题。这些歌单由各设备从对应平台加载，不再参与跨设备同步。
+- 升级后，手机会将以前同步过来的重复副本移出普通列表，并在本机保留备份。手机上的平台歌单不受影响。
+
+自行创建、手动导入或收藏的普通歌单仍会正常同步。
+
 ## 3.2.0 - 2026-12-13
 
 ### 修复
