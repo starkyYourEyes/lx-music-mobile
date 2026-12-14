@@ -1,3 +1,4 @@
+import { isPlatformList } from '../core/listSyncScope'
 import type { PlaylistPlay } from '@/store/recommend/recentPlaylists'
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
@@ -118,7 +119,7 @@ const saveListPrevSelectIdThrottle = throttle((id: string) => {
 }, 200)
 export const getListPrevSelectId = async() => {
   listPrevSelectId = await listPrevSelectIdValue.get()
-  return listPrevSelectId || LIST_IDS.DEFAULT
+  return listPrevSelectId && !isPlatformList(listPrevSelectId) ? listPrevSelectId : LIST_IDS.DEFAULT
 }
 export const saveListPrevSelectId = (id: string) => {
   listPrevSelectId = id
@@ -331,7 +332,18 @@ export const getUserLists = async(): Promise<LX.List.UserListInfo[]> => {
       info.sourceListId = info.sourceListId.replace(idFixRxp, '')
     }
   }
-  return list
+  const legacy = list.filter(item => isPlatformList(item.id))
+  if (!legacy.length) return list
+
+  // Old desktop sync copies are separate from the mobile account catalog.
+  // Archive only their directory in the same SQLite write. Songs and profiles
+  // remain under their existing keys and can be recovered by ID.
+  const archiveKey = '@legacy_platform_list_index_v1'
+  const archive = await getData<LX.List.UserListInfo[]>(archiveKey) ?? []
+  const archived = new Map([...archive, ...legacy].map(item => [item.id, item]))
+  const shared = list.filter(item => !isPlatformList(item.id))
+  await saveDataMultiple([[archiveKey, [...archived.values()]], [userListKey, shared]], true)
+  return shared
 }
 
 /**

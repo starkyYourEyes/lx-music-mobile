@@ -1,3 +1,4 @@
+import { isPlatformList, syncListAction, syncListData } from '@/core/listSyncScope'
 import { LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { userLists } from '@/utils/listManage'
@@ -15,26 +16,31 @@ export const buildUserListInfoFull = ({ id, name, source, sourceListId, list, lo
 }
 
 export const getLocalListData = async(): Promise<LX.Sync.List.ListData> => {
+  const shared = userLists.filter(list => !isPlatformList(list.id))
   return Promise.all([
     getListMusics(LIST_IDS.DEFAULT),
     getListMusics(LIST_IDS.LOVE),
     // eslint-disable-next-line @typescript-eslint/promise-function-async
-    ...userLists.map(l => getListMusics(l.id)),
+    ...shared.map(l => getListMusics(l.id)),
   ]).then(([defaultList, loveList, ...userList]) => {
     return {
       defaultList,
       loveList,
-      userList: userLists.map((l, i) => buildUserListInfoFull({ ...l, list: userList[i] })),
+      userList: shared.map((l, i) => buildUserListInfoFull({ ...l, list: userList[i] })),
     }
   })
 }
 
 export const setLocalListData = async(listData: LX.Sync.List.ListData) => {
-  await global.list_event.list_data_overwrite(listData, true)
+  await global.list_event.list_data_overwrite(syncListData(listData), true)
 }
 
 
-export const registerListActionEvent = (sendListAction: (action: LX.Sync.List.ActionList) => (void | Promise<void>)) => {
+export const registerListActionEvent = (send: (action: LX.Sync.List.ActionList) => (void | Promise<void>)) => {
+  const sendListAction = async(message: LX.Sync.List.ActionList) => {
+    const action = syncListAction(message)
+    if (action) await send(action)
+  }
   const list_data_overwrite = async(listData: MakeOptional<LX.List.ListDataFull, 'tempList'>, isRemote: boolean = false) => {
     if (isRemote) return
     await sendListAction({ action: 'list_data_overwrite', data: listData })
@@ -112,8 +118,10 @@ export const registerListActionEvent = (sendListAction: (action: LX.Sync.List.Ac
   }
 }
 
-export const handleRemoteListAction = async({ action, data }: LX.Sync.List.ActionList) => {
-  // console.log('handleRemoteListAction', action)
+export const handleRemoteListAction = async(message: LX.Sync.List.ActionList) => {
+  const shared = syncListAction(message)
+  if (!shared) return
+  const { action, data } = shared
 
   switch (action) {
     case 'list_data_overwrite':

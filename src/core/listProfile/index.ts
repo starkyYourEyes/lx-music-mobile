@@ -1,3 +1,4 @@
+import { isPlatformList } from '../listSyncScope'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createAtomicSnapshot } from '@/utils/atomicSnapshot'
 import { normalizeProfile } from './helpers'
@@ -70,6 +71,9 @@ export const setGroupCollapsed = async(group: LX.List.UserListGroup, collapsed: 
 export const applyProfileSnapshot = async(base: ProfileSnapshot, incoming: ProfileSnapshot, getListIds: () => string[]) => {
   await mutate(current => {
     const next = rebaseSnapshot({ version: 1, listIds: getListIds(), profiles: current.profiles }, incoming, base)
+    for (const [id, profile] of Object.entries(current.profiles)) {
+      if (isPlatformList(id)) next.profiles[id] = profile
+    }
     return { ...current, profiles: next.profiles }
   }, true, true)
 }
