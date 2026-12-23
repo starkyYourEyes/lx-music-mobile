@@ -26,24 +26,26 @@ import {
   BROWSE_SCREEN,
   RECENT_PLAY_SCREEN,
 } from './screenNames'
+import ScreenContent, { releaseClosedScreens } from './ScreenContent'
 import PactModal from './components/PactModal'
 import SyncModeModal from './components/SyncModeModal'
 
 function WrappedComponent(Component: any) {
   return function inject(props: Record<string, any>) {
-    const EnhancedComponent = () => (
-      <Provider>
-        <Component
-          {...props}
-        />
-      </Provider>
+    return (
+      <ScreenContent>
+        <Provider>
+          <Component
+            {...props}
+          />
+        </Provider>
+      </ScreenContent>
     )
-
-    return <EnhancedComponent />
   }
 }
 
 export default () => {
+  releaseClosedScreens()
   Navigation.registerComponent(HOME_SCREEN, () => WrappedComponent(Home))
   Navigation.registerComponent(PLAY_DETAIL_SCREEN, () => WrappedComponent(PlayDetail))
   Navigation.registerComponent(LIST_DETAIL_SCREEN, () => WrappedComponent(ListDetail))
