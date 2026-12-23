@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, StyleSheet, type ScrollViewProps } from 'react-native'
-import { useNavigationComponentDidAppear, useNavigationComponentDidDisappear } from '@/navigation'
+import { pop, useNavigationComponentDidAppear, useNavigationComponentDidDisappear } from '@/navigation'
 import { useHorizontalMode } from '@/utils/hooks'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import PageContent from '@/components/PageContent'
@@ -81,12 +81,12 @@ export default ({ componentId }: { componentId: string }) => {
     <PageContent>
       <StatusBar />
       <Backdrop color={color} />
-      <Layer shown={!lyricsOpen} style={pageStyle}>
+      <Layer shown={!lyricsOpen} onPullDown={() => { void pop(componentId) }} style={pageStyle}>
         {horizontal
           ? <Horizontal {...layoutProps} statusHeight={statusHeight} />
           : <Vertical {...layoutProps} onOpenLyrics={() => { setLyricsOpen(true) }} />}
       </Layer>
-      {lyricsOpen && <Layer entering style={[StyleSheet.absoluteFill, pageStyle]}>
+      {lyricsOpen && <Layer entering onPullDown={closeLyrics} style={[StyleSheet.absoluteFill, pageStyle]}>
         <Lyric visible={visible} direction={direction} onClose={closeLyrics} />
       </Layer>}
     </PageContent>

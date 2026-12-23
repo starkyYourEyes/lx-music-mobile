@@ -9,7 +9,8 @@ export function resolveMiniDrag({ dx, dy, fromBottom, canSeek, canSwipe }: {
   fromBottom: number
   canSeek: boolean
   canSwipe: boolean
-}): 'seek' | 'swipe' | null {
+}): 'open' | 'seek' | 'swipe' | null {
+  if (dy < -16 && -dy > Math.abs(dx) * 1.5) return 'open'
   if (Math.abs(dx) <= 8 || Math.abs(dx) <= Math.abs(dy) * 1.5) return null
   if (canSeek && fromBottom <= seekEdge) return 'seek'
   return canSwipe ? 'swipe' : null

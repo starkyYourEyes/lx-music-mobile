@@ -12,7 +12,7 @@ import java.util.List;
 public class UiPackage implements ReactPackage {
   @Override
   public List<ViewManager> createViewManagers(ReactApplicationContext context) {
-    return Arrays.asList(new GradientViewManager(), new TurntableViewManager(), new BehindBarsViewManager());
+    return Arrays.asList(new GradientViewManager(), new TurntableViewManager(), new BehindBarsViewManager(), new PullViewManager());
   }
 
   @Override

@@ -49,10 +49,11 @@ test('rotating the open player preserves full-screen lyrics and each layout’s 
   const renderer = require('react-shallow-renderer').createRenderer()
   let horizontal = false
   let hardwareBack
+  const closed = []
   const Screen = load('src/screens/PlayDetail/index.tsx', {
     'react-native': { AppState: { currentState: 'active' }, View: 'View', StyleSheet: { create: styles => styles } },
     '@/utils/hooks': { useHorizontalMode: () => horizontal }, '@/utils/hooks/useBackHandler': { useBackHandler: handler => { hardwareBack = handler } },
-    '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {} },
+    '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {}, pop: async id => { closed.push(id) } },
     '@/core/common': {}, '@/config/constant': {}, '@/components/PageContent': 'Page', '@/components/common/StatusBar': 'Bar',
     '@/components/ui': { Backdrop: 'Backdrop' }, './components/Layer': 'Layer', '@/core/player/helpers': {}, '@/lang': { useI18n: () => key => key },
     '@/store/common/hook': { useStatusbarHeight: () => 0 }, '@/store/theme/hook': { useTheme: () => ({}) },
@@ -62,10 +63,11 @@ test('rotating the open player preserves full-screen lyrics and each layout’s 
     './Vertical': 'Vertical', './Horizontal': 'Horizontal', './Vertical/Lyric': 'Lyrics',
   }).default
   const render = () => renderer.render(React.createElement(Screen, { componentId: 'player' }))
-  function find(type, element = renderer.getRenderOutput()) {
-    if (element.type == type) return element.props
-    return React.Children.toArray(element.props.children).map(child => find(type, child)).find(Boolean)
+  function findAll(type, element = renderer.getRenderOutput()) {
+    if (element.type == type) return [element.props, ...React.Children.toArray(element.props.children).flatMap(child => findAll(type, child))]
+    return React.Children.toArray(element.props.children).flatMap(child => findAll(type, child))
   }
+  const find = type => findAll(type)[0]
   const scroll = y => ({ nativeEvent: { contentOffset: { x: 0, y } } })
 
   render()
@@ -76,6 +78,12 @@ test('rotating the open player preserves full-screen lyrics and each layout’s 
   portrait.onOpenLyrics()
   assert.ok(find('Lyrics'))
   assert.equal(find('Layer').shown, false, 'the player below the lyrics is hidden')
+  findAll('Layer')[1].onPullDown()
+  assert.equal(find('Lyrics'), undefined, 'pulling the lyrics down leads back to the player')
+  assert.deepEqual(closed, [])
+  find('Layer').onPullDown()
+  assert.deepEqual(closed, ['player'], 'pulling the player down closes the page')
+  find('Vertical').onOpenLyrics()
   horizontal = true
   render()
   assert.equal(find('Lyrics').direction, 'horizontal')

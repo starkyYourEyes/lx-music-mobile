@@ -19,7 +19,7 @@ export default function DislikeEditModal({ rules, onSave, onClose }: DislikeEdit
   const [text, setText] = useState(rules.length ? rules + '\n' : rules)
 
   // Leaving by accident must not lose what was typed: then only the buttons close the panel.
-  return <Sheet height={0.85} title={t('setting__other_dislike_list')} onClose={() => { if (text.trim() == rules.trim()) onClose() }}>
+  return <Sheet form height={0.85} title={t('setting__other_dislike_list')} onClose={() => { if (text.trim() == rules.trim()) onClose() }}>
     <View style={styles.content}>
       <Input value={text} onChangeText={setText} multiline textAlignVertical="top" placeholder={t('setting_dislike_list_input_tip')}
         accessibilityLabel={t('setting__other_dislike_list')} style={[styles.input, { backgroundColor: theme['c-surface-2'] }]} />

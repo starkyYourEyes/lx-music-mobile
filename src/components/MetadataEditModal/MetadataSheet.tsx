@@ -177,7 +177,7 @@ export default function MetadataSheet({ path, onUpdate, onClose }: { path: strin
     </View>
   </>
 
-  return <Sheet title={t('metadata_edit_modal_title')} height={0.9} onClose={onClose}
+  return <Sheet form title={t('metadata_edit_modal_title')} height={0.9} onClose={onClose}
     header={<Text numberOfLines={2} size={font.secondary} color={theme['c-text-sub']} style={styles.file}>{fileName}</Text>}>
     {data ? renderForm(data) : failed ? <EmptyState icon="warning" title={t('ui_load_failed')} /> : <Skeleton variant="row" />}
     <FileSelect ref={fileSelect} />

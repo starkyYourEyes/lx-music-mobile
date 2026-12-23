@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Animated, PanResponder, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useKeyboard, useHorizontalMode } from '@/utils/hooks'
 import { useCoverColor } from '@/utils/useCoverColor'
@@ -44,6 +44,12 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
       if (width) frame.current = { left: pageX, bottom: pageY + height, width }
     })
   }
+  const open = useCallback(() => {
+    const { home, playDetail } = commonState.componentIds
+    const from = componentId ?? home
+    if (playDetail) void popTo(playDetail)
+    else if (from) navigations.pushPlayDetailScreen(from)
+  }, [componentId])
   const pan = useMemo(() => {
     let startX = 0
     let startY = 0
@@ -64,24 +70,28 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
       },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => {
         if (longPressed.current) return false
-        drag = resolveMiniDrag({
+        const next = resolveMiniDrag({
           dx,
           dy,
           fromBottom: frame.current.bottom - startY,
           canSeek: settingState.setting['common.allowProgressBarSeek'] && playerState.progress.maxPlayTime > 0 && frame.current.width > 0,
           canSwipe: !horizontal,
         })
+        drag = next == 'open' && !playerState.musicInfo.id ? null : next
         return drag != null
       },
-      onPanResponderGrant: () => { if (drag == 'swipe') offset.stopAnimation() },
+      onPanResponderGrant: () => {
+        if (drag == 'swipe') offset.stopAnimation()
+        if (drag == 'open') open()
+      },
       // PanResponder resets dx and dy at grant, after the track's press has been cancelled.
       onPanResponderMove: ({ nativeEvent }) => {
         if (drag == 'seek') setSeeking(position(nativeEvent.pageX))
-        else offset.setValue(nativeEvent.pageX - startX)
+        else if (drag == 'swipe') offset.setValue(nativeEvent.pageX - startX)
       },
       onPanResponderRelease: ({ nativeEvent: { pageX, pageY } }, { vx }) => {
         if (drag == 'seek') global.app_event.setProgress(position(pageX) * playerState.progress.maxPlayTime)
-        else {
+        else if (drag == 'swipe') {
           const action = resolveSwipeAction({ dx: pageX - startX, dy: pageY - startY, vx, width: frame.current.width })
           if (action == 'next') void playNext()
           if (action == 'prev') void playPrev()
@@ -90,14 +100,8 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
       },
       onPanResponderTerminate: reset,
     })
-  }, [offset, horizontal])
+  }, [offset, horizontal, open])
 
-  const open = () => {
-    const { home, playDetail } = commonState.componentIds
-    const from = componentId ?? home
-    if (playDetail) void popTo(playDetail)
-    else if (from) navigations.pushPlayDetailScreen(from)
-  }
   const locate = async() => {
     longPressed.current = true
     const { listId } = playerState.playMusicInfo

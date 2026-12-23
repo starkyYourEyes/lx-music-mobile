@@ -105,7 +105,35 @@ test('only a drag that starts on the bottom edge seeks, the rest of the bar chan
   assert.equal(drag({ fromBottom: 4, canSeek: false }), 'swipe')
   assert.equal(drag({ canSwipe: false }), null, 'landscape has buttons for the previous and next song')
   assert.equal(drag({ fromBottom: 4, canSwipe: false }), 'seek')
-  for (const [dx, dy] of [[8, 0], [-8, 0], [20, 14], [0, 40]]) assert.equal(drag({ dx, dy }), null, 'taps and vertical moves stay with the buttons')
+  for (const [dx, dy] of [[8, 0], [-8, 0], [20, 14], [0, 40], [0, -12], [20, -24]]) assert.equal(drag({ dx, dy }), null, 'taps and slanting moves stay with the buttons')
+})
+
+test('swiping the mini player upwards opens the player, wherever the finger starts', () => {
+  const { resolveMiniDrag } = miniDrag
+  for (const canSwipe of [true, false]) {
+    for (const fromBottom of [4, 30]) {
+      assert.equal(resolveMiniDrag({ dx: 4, dy: -20, fromBottom, canSeek: true, canSwipe }), 'open')
+    }
+  }
+
+  const { render, calls, getResponder, opened } = miniPlayerFixture()
+  render()
+  const responder = getResponder()
+  const touch = (pageX, pageY) => ({ nativeEvent: { pageX, pageY } })
+  const swipe = () => {
+    responder.onStartShouldSetPanResponderCapture(touch(200, 690))
+    if (!responder.onMoveShouldSetPanResponderCapture(touch(202, 670), { dx: 2, dy: -20 })) return
+    responder.onPanResponderGrant(touch(202, 670), { dx: 0 })
+    responder.onPanResponderMove(touch(260, 500), { dx: 58 })
+    responder.onPanResponderRelease(touch(20, 400), { dx: -182, vx: -2 })
+  }
+  swipe()
+  assert.deepEqual(opened, ['home'], 'it opens while the finger is still moving, and only once')
+  assert.deepEqual(calls, [], 'neither the song nor the progress changes')
+  playerInfo.id = null
+  swipe()
+  assert.deepEqual(opened, ['home'], 'there is nothing to open without a song')
+  playerInfo.id = 'song'
 })
 
 test('locating a song selects its library tab and preserves the request until the list mounts', async() => {
@@ -131,15 +159,17 @@ test('locating a song selects its library tab and preserves the request until th
   assert.equal(requests, 2)
 })
 
+const playerInfo = { id: 'song' }
 function miniPlayerFixture() {
   const defaults = load('src/config/defaultSetting.ts', { './constant': constants }).default
   const settings = { ...defaults }
   const calls = []
+  const opened = []
   const layout = { horizontal: false }
   const progress = { maxPlayTime: 200 }
   let responder
   const { MiniPlayer } = load('src/components/player/PlayerBar/index.tsx', {
-    react: { useMemo: create => create(), useRef: current => ({ current }), useState: value => [value, next => { calls.push(['preview', next]) }] },
+    react: { useCallback: callback => callback, useMemo: create => create(), useRef: current => ({ current }), useState: value => [value, next => { calls.push(['preview', next]) }] },
     'react-native': {
       Animated: { Value: class { stopAnimation() {} setValue() {} }, spring: () => ({ start() {} }), View: 'Row' },
       PanResponder: { create: options => { responder = options; return { panHandlers: {} } } },
@@ -151,7 +181,8 @@ function miniPlayerFixture() {
     '@/utils/useCoverColor': { useCoverColor: (url, _visible, fallback) => url ? 'rgb(65, 80, 90)' : fallback },
     '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: 'song', pic: layout.pic }) },
     '@/store/setting/hook': { useSettingValue: key => settings[key] },
-    '@/store/player/state': { progress }, '@/store/common/state': {}, '@/config/constant': constants, '@/navigation': {},
+    '@/store/player/state': { progress, musicInfo: playerInfo }, '@/store/common/state': { componentIds: { home: 'home' } }, '@/config/constant': constants,
+    '@/navigation': { navigations: { pushPlayDetailScreen: from => { opened.push(from) } } },
     '@/lang': { useI18n: () => key => key },
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next') },
@@ -166,7 +197,7 @@ function miniPlayerFixture() {
     card.current = { measure: done => { done(0, 0, 300, 58, 10, 642) } }
     return tree
   }
-  return { render, settings, layout, calls, getResponder: () => responder }
+  return { render, settings, layout, calls, opened, getResponder: () => responder }
 }
 
 test('mini player counts the movement before PanResponder takes over a press', () => {

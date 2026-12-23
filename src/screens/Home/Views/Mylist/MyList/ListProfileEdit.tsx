@@ -42,7 +42,7 @@ function ProfileSheet({ list, initial, onClose }: Props) {
     } catch (error) { report(error) } finally { setBusy(false) }
   }
 
-  return <Sheet title={t('phase1_profile_edit')} onClose={onClose}
+  return <Sheet form title={t('phase1_profile_edit')} onClose={onClose}
     header={<Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.name}>{list.name}</Text>}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <View style={styles.cover}>
