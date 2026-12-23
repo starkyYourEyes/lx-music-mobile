@@ -57,9 +57,10 @@ test('vertical settings renders every declared listening-time destination', () =
   const sections = load(base + '/sections.ts')
   const mocks = {
     '../sections': sections,
-    'react-native': { FlatList: 'List', ScrollView: 'Scroll', View: 'View' },
-    '@/components/ui': { size: { row: 64, touch: 44 }, SectionHeader: 'Header', SettingRow: 'Row' },
-    '@/lang': { useI18n: () => key => key },
+    'react-native': { ScrollView: 'Scroll', StyleSheet: { create: value => value }, TouchableOpacity: 'Button', View: 'View' },
+    '@/components/common/Icon': { Icon: 'Icon' }, '@/components/ui/Text': 'Text', '../components/Section': 'Group',
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'Row' },
+    '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
   }
   for (const section of sections.SETTING_SECTIONS) {
     for (const block of section.blocks) mocks['../settings/' + block.replace(/\/index$/, '')] = block
@@ -67,11 +68,12 @@ test('vertical settings renders every declared listening-time destination', () =
   const Settings = load(base + '/Vertical/Main.tsx', mocks).default
   let opened
   const onOpen = page => { opened = page }
-  const home = Settings({ onOpen }).props
-  assert.equal(home.data.length, 13)
-  for (const item of home.data) {
-    const row = home.renderItem({ item }).props.children[1]
-    row.props.control.onPress()
+  const groups = Settings({ onOpen }).props.children
+  assert.ok(groups.every(group => group.type === 'Group' && group.props.title))
+  const entries = groups.flatMap(group => group.props.children)
+  assert.equal(entries.length, 13)
+  for (const entry of entries) {
+    entry.props.onPress()
     const section = sections.SETTING_SECTIONS.find(page => page.id === opened)
     const page = Settings({ section, onOpen })
     if (opened === 'listening_time') {
@@ -79,8 +81,8 @@ test('vertical settings renders every declared listening-time destination', () =
       continue
     }
     const modules = page.props.children.map(element => {
-      if (element.type !== 'Row') return element.type
-      element.props.control.onPress()
+      if (element.type !== 'Group') return element.type
+      element.props.children.props.control.onPress()
       assert.equal(opened, 'diagnostics')
       return 'Other/Log'
     })

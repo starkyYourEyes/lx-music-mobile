@@ -1,5 +1,4 @@
 import { memo, useEffect, useState } from 'react'
-import { SectionHeader } from '@/components/ui/SectionHeader'
 import { SettingRow } from '@/components/ui/SettingRow'
 import { updateSetting } from '@/core/common'
 import { recoverArchiveFolder } from '@/core/music/audioArchive'
@@ -8,6 +7,7 @@ import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { selectManagedFolder, stat } from '@/utils/fs'
 import { toast } from '@/utils/tools'
+import SettingGroup from '../../components/Section'
 
 const sizeOptions = AUDIO_CACHE_SIZE_TIERS_MB.map(tier => ({ id: String(tier), label: `${tier / 1024} GB` }))
 
@@ -45,14 +45,13 @@ export default memo(() => {
     }
   }
 
-  return <>
-    <SectionHeader title={t('setting__play_audio_cache')} />
+  return <SettingGroup title={t('setting__play_audio_cache')}>
     <SettingRow title={t('setting__play_audio_cache_enable')} control={{
       type: 'switch', value: enabled, onChange: enable => { updateSetting({ 'player.audioCache.enable': enable }) },
     }} />
     <SettingRow title={t('setting__play_audio_cache_max_size')} description={t('setting__play_audio_cache_max_size_tip')}
       disabled={!enabled} control={{
-        type: 'segmented',
+        type: 'select',
         value: String(size),
         options: sizeOptions,
         onChange: value => {
@@ -67,5 +66,5 @@ export default memo(() => {
     <SettingRow title={t('setting__play_audio_cache_auto_archive')} disabled={!enabled || !dir} control={{
       type: 'switch', value: !!dir && autoArchive, onChange: value => { updateSetting({ 'player.audioCache.autoArchive': value }) },
     }} />
-  </>
+  </SettingGroup>
 })

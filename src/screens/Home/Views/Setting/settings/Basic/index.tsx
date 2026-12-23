@@ -1,5 +1,6 @@
 import { memo } from 'react'
 
+import SettingGroup from '../../components/Section'
 import ShareType from './ShareType'
 import IsStartupPushPlayDetailScreen from './IsStartupPushPlayDetailScreen'
 import IsHomePageScroll from './IsHomePageScroll'
@@ -12,14 +13,18 @@ import DrawerLayoutPosition from './DrawerLayoutPosition'
 export default memo(() => {
   return (
     <>
-      <IsStartupPushPlayDetailScreen />
-      <IsShowBackBtn />
-      <IsShowExitBtn />
-      <IsHomePageScroll />
-      <IsUseSystemFileSelector />
-      <IsAlwaysKeepStatusbarHeight />
-      <DrawerLayoutPosition />
-      <ShareType />
+      <SettingGroup>
+        <IsStartupPushPlayDetailScreen />
+        <IsHomePageScroll />
+        <DrawerLayoutPosition />
+        <IsShowBackBtn />
+        <IsShowExitBtn />
+      </SettingGroup>
+      <SettingGroup>
+        <ShareType />
+        <IsUseSystemFileSelector />
+        <IsAlwaysKeepStatusbarHeight />
+      </SettingGroup>
     </>
   )
 })

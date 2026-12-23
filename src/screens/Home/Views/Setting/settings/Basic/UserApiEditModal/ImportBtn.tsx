@@ -1,5 +1,8 @@
 import { useRef } from 'react'
-import { SettingRow } from '@/components/ui/SettingRow'
+import { StyleSheet, View } from 'react-native'
+import { ActionSheet } from '@/components/ui/ActionSheet'
+import { PillButton } from '@/components/ui/PillButton'
+import { space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { state } from '@/store/userApi'
 import { tipDialog } from '@/utils/tools'
@@ -20,18 +23,24 @@ export default ({ disabled }: { disabled: boolean }) => {
     if (action === 'local') local.current?.import()
     else online.current?.show()
   }
-
-  return <>
-    <SettingRow title={t('user_api_btn_import')} disabled={disabled} control={{
-      type: 'select',
-      value: '',
-      options: [
-        { id: 'local', label: t('user_api_btn_import_local') },
-        { id: 'online', label: t('user_api_btn_import_online') },
+  const choose = () => {
+    void ActionSheet.show({
+      header: { title: t('user_api_btn_import') },
+      items: [
+        { id: 'local', icon: 'music-folder', label: t('user_api_btn_import_local') },
+        { id: 'online', icon: 'link', label: t('user_api_btn_import_online') },
       ],
-      onChange: handleAction,
-    }} />
+      onSelect: handleAction,
+    })
+  }
+
+  return <View style={styles.footer}>
+    <PillButton primary icon="import" label={t('user_api_btn_import')} disabled={disabled} onPress={choose} />
     <ScriptImportExport ref={local} />
     <ScriptImportOnline ref={online} />
-  </>
+  </View>
 }
+
+const styles = StyleSheet.create({
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.gutter, paddingVertical: space.medium },
+})

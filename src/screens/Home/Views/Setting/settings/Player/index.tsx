@@ -1,5 +1,8 @@
 import { memo } from 'react'
 
+import { useI18n } from '@/lang'
+import SettingGroup from '../../components/Section'
+import IsStartupAutoPlay from '../Basic/IsStartupAutoPlay'
 import IsSavePlayTime from './IsSavePlayTime'
 import PlayHighQuality from './PlayHighQuality'
 import IsHandleAudioFocus from './IsHandleAudioFocus'
@@ -11,17 +14,23 @@ import MaxCache from './MaxCache'
 import PreloadNext from './PreloadNext'
 
 export default memo(() => {
+  const t = useI18n()
   return (
     <>
-      <IsSavePlayTime />
-      <IsAutoCleanPlayedList />
-      <IsHandleAudioFocus />
-      <IsEnableAudioOffload />
-      <IsShowBluetoothLyric />
-      <IsShowNotificationImage />
-      <PreloadNext />
+      <SettingGroup>
+        <PlayHighQuality />
+        <IsStartupAutoPlay />
+        <IsSavePlayTime />
+        <IsAutoCleanPlayedList />
+        <PreloadNext />
+      </SettingGroup>
+      <SettingGroup title={t('setting_play_group_output')}>
+        <IsHandleAudioFocus />
+        <IsEnableAudioOffload />
+        <IsShowBluetoothLyric />
+        <IsShowNotificationImage />
+      </SettingGroup>
       <MaxCache />
-      <PlayHighQuality />
     </>
   )
 })

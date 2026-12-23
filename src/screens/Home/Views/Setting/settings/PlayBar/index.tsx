@@ -1,15 +1,16 @@
 import { memo } from 'react'
 
-import { SectionHeader } from '@/components/ui'
 import { useI18n } from '@/lang'
+import SettingGroup from '../../components/Section'
+import IsAllowProgressBarSeek from '../Basic/IsAllowProgressBarSeek'
+import IsAutoHidePlayBar from '../Basic/IsAutoHidePlayBar'
 import SliderItem from './SliderItem'
 
 export default memo(() => {
   const t = useI18n()
 
   return (
-    <>
-      <SectionHeader title={t('setting_play_bar')} />
+    <SettingGroup title={t('setting_play_bar')}>
       <SliderItem
         title={t('setting_play_bar_bg_opacity')}
         settingKey="playBar.backgroundOpacity"
@@ -30,6 +31,8 @@ export default memo(() => {
         maximumValue={20}
         unit="%"
       />
-    </>
+      <IsAllowProgressBarSeek />
+      <IsAutoHidePlayBar />
+    </SettingGroup>
   )
 })

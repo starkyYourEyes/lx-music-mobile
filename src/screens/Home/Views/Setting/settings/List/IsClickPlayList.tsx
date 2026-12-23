@@ -12,5 +12,5 @@ export default memo(() => {
     updateSetting({ 'list.isClickPlayList': isClickPlayList })
   }
 
-  return <CheckBoxItem check={isClickPlayList} onChange={setClickPlayList} label={t('setting_list_click_action')} />
+  return <CheckBoxItem check={isClickPlayList} onChange={setClickPlayList} label={t('setting_list_click_action')} description={t('setting_list_click_action_tip')} />
 })

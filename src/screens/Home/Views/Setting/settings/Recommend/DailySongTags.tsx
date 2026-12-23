@@ -1,7 +1,7 @@
 import { memo, useEffect, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import Text from '@/components/ui/Text'
-import { SectionHeader, SettingRow, font, size, space } from '@/components/ui'
+import { ChipBar, EmptyState, PillButton, Sheet, Skeleton, font, size, space } from '@/components/ui'
 import { OrderRow } from './SectionOrder'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
@@ -11,27 +11,25 @@ import { getDailySongCategories } from '@/core/netease'
 import { resolveDailySongCategoryTagKeys } from '@/core/netease/helpers'
 import { getDailySongCategoryTagKey } from '@/shared/platform-api/netease/dailyCategory'
 
-type TagRow =
-  | { kind: 'reset' | 'clear' | 'heading', id: string, title: string }
-  | { kind: 'order', id: string, title: string, index: number }
-  | { kind: 'tag', id: string, title: string, tagKey: string }
+const save = (keys: string[] | null) => { updateSetting({ 'recommend.dailySongCategoryTagKeys': keys }) }
 
-export default memo(() => {
+/** Two views of one choice: which styles to show, and in which order. */
+export default memo(({ onClose }: { onClose: () => void }) => {
   const t = useI18n()
   const theme = useTheme()
   const selectedKeys = useSettingValue('recommend.dailySongCategoryTagKeys')
   const [categories, setCategories] = useState<LX.Netease.DailySongCategory[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
-  const selected = resolveDailySongCategoryTagKeys(categories, selectedKeys) as string[]
-  const defaultSelected = resolveDailySongCategoryTagKeys(categories, null) as string[]
-  const tagMap = new Map<string, LX.Netease.DailySongTag>()
-
-  for (const category of categories) {
-    for (const tag of category.tags) {
-      tagMap.set(getDailySongCategoryTagKey(tag.categoryId, tag.tagId), tag)
-    }
-  }
+  const [attempt, setAttempt] = useState(0)
+  const [view, setView] = useState<'choose' | 'order'>('choose')
+  const groups = categories.map(category => ({
+    id: String(category.categoryId),
+    name: category.categoryName,
+    tags: category.tags.map(tag => ({ id: getDailySongCategoryTagKey(tag.categoryId, tag.tagId), label: tag.tagName })),
+  }))
+  const names = new Map(groups.flatMap(group => group.tags.map(tag => [tag.id, tag.label] as const)))
+  const selected = (resolveDailySongCategoryTagKeys(categories, selectedKeys) as string[]).filter(key => names.has(key))
 
   useEffect(() => {
     let mounted = true
@@ -39,8 +37,7 @@ export default memo(() => {
     setLoadFailed(false)
     void getDailySongCategories()
       .then((list) => {
-        if (!mounted) return
-        setCategories(list)
+        if (mounted) setCategories(list)
       })
       .catch((err) => {
         console.log(err)
@@ -52,70 +49,52 @@ export default memo(() => {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [attempt])
 
   const toggle = (key: string) => {
-    const base = selectedKeys == null ? defaultSelected : selected
-    const next = base.includes(key)
-      ? base.filter(item => item != key)
-      : [...base, key]
-    updateSetting({ 'recommend.dailySongCategoryTagKeys': next })
+    save(selected.includes(key) ? selected.filter(item => item != key) : [...selected, key])
   }
   const move = (index: number, direction: number) => {
-    const targetIndex = index + direction
-    if (targetIndex < 0 || targetIndex >= selected.length) return
+    const target = index + direction
+    if (target < 0 || target >= selected.length) return
     const next = [...selected]
-    const target = next[targetIndex]
-    next[targetIndex] = next[index]
-    next[index] = target
-    updateSetting({ 'recommend.dailySongCategoryTagKeys': next })
+    next[target] = selected[index]
+    next[index] = selected[target]
+    save(next)
   }
 
-  if (isLoading || loadFailed || !categories.length) {
-    const message = isLoading ? 'recommend_daily_tag_loading' : loadFailed ? 'recommend_daily_tag_failed' : 'recommend_daily_tag_empty'
-    return <Text size={font.secondary} color={theme['c-text-sub']} style={styles.message}>{t(message)}</Text>
-  }
-  const rows: TagRow[] = [
-    { kind: 'reset', id: 'reset', title: t('recommend_reset') },
-    { kind: 'clear', id: 'clear', title: t('recommend_clear') },
-  ]
-  if (selected.length) rows.push({ kind: 'heading', id: 'selected', title: t('recommend_selected_tags') })
-  selected.forEach((key, index) => {
-    const tag = tagMap.get(key)
-    if (tag) rows.push({ kind: 'order', id: 'order:' + key, title: tag.tagName, index })
-  })
-  for (const category of categories) {
-    rows.push({ kind: 'heading', id: 'category:' + category.categoryId, title: category.categoryName })
-    for (const tag of category.tags) {
-      const key = getDailySongCategoryTagKey(tag.categoryId, tag.tagId)
-      rows.push({ kind: 'tag', id: 'tag:' + key, title: tag.tagName, tagKey: key })
-    }
-  }
-
-  const renderRow = (item: TagRow) => {
-    switch (item.kind) {
-      case 'heading':
-        return <SectionHeader title={item.title} />
-      case 'order':
-        return <OrderRow title={item.title} index={item.index} count={selected.length} onMove={direction => { move(item.index, direction) }} />
-      case 'tag':
-        return <SettingRow title={item.title} control={{ type: 'switch', value: selected.includes(item.tagKey), onChange: () => { toggle(item.tagKey) } }} />
-      case 'clear':
-      case 'reset':
-        return <SettingRow title={item.title} disabled={item.kind == 'clear' && !selected.length} control={{
-          type: 'link',
-          onPress() {
-            updateSetting({ 'recommend.dailySongCategoryTagKeys': item.kind == 'reset' ? null : [] })
-          },
-        }} />
-    }
-  }
-  return <FlatList data={rows} keyExtractor={item => item.id}
-    getItemLayout={(_, index) => ({ index, length: size.row, offset: index * size.row })}
-    renderItem={({ item }) => <View style={styles.row}>{renderRow(item)}</View>} />
+  return <Sheet height={0.85} onClose={onClose} title={t('setting_recommend_styles')}>
+    {isLoading
+      ? <Skeleton variant="row" />
+      : !groups.length
+          ? <EmptyState icon={loadFailed ? 'warning' : 'compass'} title={t(loadFailed ? 'recommend_daily_tag_failed' : 'recommend_daily_tag_empty')}
+              action={loadFailed ? { label: t('ui_retry'), onPress: () => { setAttempt(attempt + 1) } } : undefined} />
+          : <>
+              <ChipBar raised value={view} onChange={id => { setView(id == 'order' || id == 'choose' ? id : view) }}
+                items={[{ id: 'choose', label: t('recommend_tags_choose') }, { id: 'order', label: t('recommend_tags_order', { count: selected.length }) }]} />
+              {view == 'choose'
+                ? <FlatList key="choose" data={groups} keyExtractor={group => group.id} initialNumToRender={4} windowSize={5} style={styles.list} contentContainerStyle={styles.content}
+                    renderItem={({ item }) => <View style={styles.group}>
+                      <Text size={font.secondary} color={theme['c-text-sub']} style={styles.heading}>{item.name}</Text>
+                      <ChipBar wrap raised items={item.tags} value={selected} onChange={key => { if (key) toggle(key) }} />
+                    </View>} />
+                : <FlatList key="order" data={selected} keyExtractor={key => key} style={styles.list} contentContainerStyle={styles.content}
+                    getItemLayout={(_, index) => ({ index, length: size.action, offset: size.action * index })}
+                    ListEmptyComponent={<EmptyState icon="compass" title={t('recommend_tags_none')} />}
+                    renderItem={({ item, index }) => <OrderRow title={names.get(item) ?? item} index={index} count={selected.length}
+                      onMove={direction => { move(index, direction) }} onRemove={() => { toggle(item) }} />} />}
+              <View style={styles.footer}>
+                <PillButton label={t('recommend_reset')} onPress={() => { save(null) }} />
+                <PillButton label={t('recommend_clear')} disabled={!selected.length} onPress={() => { save([]) }} />
+              </View>
+            </>}
+  </Sheet>
 })
 
 const styles = StyleSheet.create({
-  row: { height: size.row, justifyContent: 'center' },
-  message: { padding: space.gutter },
+  list: { flex: 1 },
+  content: { paddingBottom: space.medium },
+  group: { paddingHorizontal: space.gutter, paddingTop: space.small },
+  heading: { paddingVertical: space.tiny, fontWeight: font.medium },
+  footer: { flexDirection: 'row', gap: space.small, paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })

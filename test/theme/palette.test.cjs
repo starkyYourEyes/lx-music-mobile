@@ -121,7 +121,7 @@ test('adjusted theme accents keep their swatch selected', () => {
   const { default: ColorSwatches } = load('src/screens/Home/Views/Setting/components/ColorSwatches.tsx', {
     'react-native': { View: 'View', TouchableOpacity: 'TouchableOpacity', StyleSheet: { create: styles => styles } },
     '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'SettingRow' },
-    '@/store/theme/hook': { useTheme: () => theme },
+    '@/components/common/Icon': { Icon: 'Icon' }, '@/store/theme/hook': { useTheme: () => theme }, '@/utils/color': load('src/utils/color.ts'),
   })
   const { default: Theme } = load('src/screens/Home/Views/Setting/settings/Theme/Theme.tsx', {
     react: { memo: component => component },
@@ -138,6 +138,7 @@ test('adjusted theme accents keep their swatch selected', () => {
     const row = swatches.type(swatches.props)
     const checked = row.props.control.content.props.children.filter(item => item.props.accessibilityState.checked)
     assert.deepEqual(checked.map(item => item.props.accessibilityLabel), [`theme_${id}`])
+    assert.equal(row.props.control.detail, `theme_${id}`)
   }
 })
 

@@ -1,15 +1,47 @@
 import { memo, useMemo, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { EmptyState, SettingRow, font, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { useListeningTimeStats } from '@/store/listeningTime/hook'
 import { getLocalDateKey } from '@/core/netease/helpers'
+import { durationText } from '@/utils/durationText'
 
-const formatDuration = (seconds: number) => {
-  const minutes = Math.floor(seconds / 60)
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+interface Day { key: string, seconds: number }
+
+const plotHeight = 96
+
+/** One bar per day. The chosen day, at first today, is written out above. */
+export function WeekChart({ days }: { days: Day[] }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const [chosen, setChosen] = useState<string | null>(null)
+  const today = days[days.length - 1]
+  const current = days.find(day => day.key == chosen) ?? today
+  const highest = Math.max(1, ...days.map(day => day.seconds))
+  const label = (day: Day) => day.key == today.key ? t('listening_time_today') : day.key.slice(5).replace('-', '/')
+  return <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
+    <View style={styles.chartHeader}>
+      <View style={styles.grow}>
+        <Text size={font.secondary} color={theme['c-text-sub']}>{t('listening_time_week')}</Text>
+        <Text size={font.sectionTitle} style={styles.bold}>{durationText(t, days.reduce((total, day) => total + day.seconds, 0))}</Text>
+      </View>
+      <Text size={font.secondary} color={theme['c-text-sub']}>{label(current) + ' · ' + durationText(t, current.seconds)}</Text>
+    </View>
+    <View style={styles.days}>
+      {days.map(day => {
+        const selected = day.key == current.key
+        return <TouchableOpacity key={day.key} style={styles.day} accessibilityRole="button" accessibilityState={{ selected }}
+          accessibilityLabel={label(day) + ' · ' + durationText(t, day.seconds)} onPress={() => { setChosen(day.key) }}>
+          <View style={[styles.plot, { borderBottomColor: theme['c-divider'] }]}>
+            <View style={[styles.bar, { height: Math.round(plotHeight * day.seconds / highest), backgroundColor: theme[selected ? 'c-accent' : 'c-text-sub'] }, !selected && styles.quiet]} />
+          </View>
+          <Text numberOfLines={1} size={font.caption} color={theme[selected ? 'c-text' : 'c-text-sub']}>{label(day)}</Text>
+        </TouchableOpacity>
+      })}
+    </View>
+  </View>
 }
 
 export default memo(() => {
@@ -24,37 +56,29 @@ export default memo(() => {
     const key = getLocalDateKey(date)
     return { key, seconds: stats.daily[key] ?? 0 }
   })
-  const week = days.reduce((total, day) => total + day.seconds, 0)
-  const maxDay = Math.max(1, ...days.map(day => day.seconds))
   const topSongs = useMemo(() => Object.values(stats.songs)
     .filter(song => !rankByCount || song.playCount > 0)
     .sort((a, b) => rankByCount ? b.playCount - a.playCount || b.seconds - a.seconds : b.seconds - a.seconds)
     .slice(0, 100), [stats, rankByCount])
   const metrics = [
-    { title: t('listening_time_total'), value: formatDuration(stats.totalSeconds) },
-    { title: t('listening_time_today'), value: formatDuration(days[6].seconds) },
-    { title: t('listening_time_week'), value: formatDuration(week) },
+    { title: t('listening_time_today'), value: durationText(t, days[6].seconds) },
     { title: t('listening_time_song_count'), value: String(Object.keys(stats.songs).length) },
   ]
 
-  return <FlatList style={styles.list} data={topSongs} keyExtractor={song => song.source + ':' + song.id}
+  return <FlatList style={styles.list} contentContainerStyle={styles.page} data={topSongs} keyExtractor={song => song.source + ':' + song.id}
     getItemLayout={(_, index) => ({ index, length: size.row, offset: headerHeight + size.row * index })}
     ListHeaderComponent={<View onLayout={({ nativeEvent }) => { setHeaderHeight(nativeEvent.layout.height) }}>
-      <View style={styles.metrics}>
-        {metrics.map(metric => <View key={metric.title} style={[styles.metric, { backgroundColor: theme['c-surface-1'] }]}>
-          <Text size={font.secondary} color={theme['c-text-sub']}>{metric.title}</Text>
-          <Text size={font.sectionTitle} style={styles.bold} color={theme['c-text']}>{metric.value}</Text>
-        </View>)}
+      <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
+        <Text size={font.secondary} color={theme['c-text-sub']}>{t('listening_time_total')}</Text>
+        <Text size={font.largeTitle} style={styles.bold}>{durationText(t, stats.totalSeconds)}</Text>
+        <View style={styles.metrics}>
+          {metrics.map(metric => <View key={metric.title} style={styles.grow}>
+            <Text size={font.caption} color={theme['c-text-sub']}>{metric.title}</Text>
+            <Text size={font.title} style={styles.medium}>{metric.value}</Text>
+          </View>)}
+        </View>
       </View>
-      <View style={styles.chart}>
-        {days.map(day => <View key={day.key} style={styles.day}>
-          <Text size={font.caption} color={theme['c-text-sub']} style={styles.dayLabel}>{day.key.slice(5)}</Text>
-          <View style={[styles.track, { backgroundColor: theme['c-surface-2'] }]}>
-            <View style={[styles.fill, { width: `${day.seconds / maxDay * 100}%`, backgroundColor: theme['c-accent'] }]} />
-          </View>
-          <Text size={font.caption} color={theme['c-text-sub']} style={styles.dayValue}>{formatDuration(day.seconds)}</Text>
-        </View>)}
-      </View>
+      <WeekChart days={days} />
       <SettingRow title={t('listening_time_ranking')} description={t('listening_time_record', { count: stats.totalPlayCount, date: new Date(stats.countStartedAt).toLocaleDateString() })}
         control={{
           type: 'segmented',
@@ -64,28 +88,30 @@ export default memo(() => {
         }} />
     </View>}
     ListEmptyComponent={<EmptyState icon="music_time" title={t('listening_time_empty')} />}
-    renderItem={({ item, index }) => <View style={[styles.song, { borderBottomColor: theme['c-divider'] }]}>
-      <Text size={font.secondary} color={theme['c-text-sub']} style={styles.rank}>{index + 1}</Text>
-      <View style={styles.songTitle}>
+    renderItem={({ item, index }) => <View style={styles.song}>
+      <Text size={font.title} color={theme[index < 3 ? 'c-accent' : 'c-text-sub']} style={[styles.rank, styles.medium]}>{index + 1}</Text>
+      <View style={styles.grow}>
         <Text size={font.title} color={theme['c-text']} numberOfLines={1}>{item.name}</Text>
         {!!item.singer && <Text size={font.secondary} color={theme['c-text-sub']} numberOfLines={1}>{item.singer}</Text>}
       </View>
-      <Text size={font.secondary} color={theme['c-text-sub']}>{rankByCount ? item.playCount : formatDuration(item.seconds)}</Text>
+      <Text size={font.secondary} color={theme['c-text-sub']}>{rankByCount ? t('listening_time_plays', { count: item.playCount }) : durationText(t, item.seconds)}</Text>
     </View>} />
 })
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small, padding: space.gutter },
-  metric: { flexBasis: '46%', flexGrow: 1, borderRadius: radius.card, padding: space.medium, gap: space.tiny },
+  page: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingTop: space.small, paddingBottom: space.large },
+  card: { marginHorizontal: space.gutter, marginBottom: space.medium, borderRadius: radius.card, padding: space.gutter },
+  metrics: { flexDirection: 'row', gap: space.medium, paddingTop: space.medium },
+  grow: { flex: 1 },
   bold: { fontWeight: font.bold },
-  chart: { paddingHorizontal: space.gutter, paddingBottom: space.medium },
-  day: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: space.small },
-  dayLabel: { minWidth: size.touch },
-  track: { flex: 1, height: space.small, borderRadius: radius.pill, overflow: 'hidden' },
-  fill: { height: '100%' },
-  dayValue: { minWidth: size.play, textAlign: 'right' },
-  song: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, gap: space.medium, borderBottomWidth: StyleSheet.hairlineWidth },
-  rank: { width: 28 },
-  songTitle: { flex: 1 },
+  medium: { fontWeight: font.medium },
+  chartHeader: { flexDirection: 'row', alignItems: 'flex-end', gap: space.medium, paddingBottom: space.medium },
+  days: { flexDirection: 'row' },
+  day: { flex: 1, alignItems: 'center', gap: space.tiny },
+  plot: { alignSelf: 'stretch', height: plotHeight, alignItems: 'center', justifyContent: 'flex-end', borderBottomWidth: StyleSheet.hairlineWidth },
+  bar: { width: 20, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  quiet: { opacity: 0.6 },
+  song: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, gap: space.medium },
+  rank: { width: 28, textAlign: 'center' },
 })

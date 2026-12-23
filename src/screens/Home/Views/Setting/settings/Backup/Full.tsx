@@ -26,7 +26,7 @@ export default () => {
     try {
       if (action.current == 'import') {
         const value = await handleReadFile(path)
-        if (!await confirmDialog({ message: t('setting_backup_restore_confirm'), bgClose: false })) return
+        if (!await confirmDialog({ message: t('setting_backup_restore_confirm'), confirmButtonText: t('setting_backup_restore_button') })) return
         await restoreFullBackup(value)
         await restart()
       } else {
@@ -38,7 +38,7 @@ export default () => {
     } catch (error: any) { toast(String(error.message), 'long') } finally { setBusy(false) }
   }
   const recover = async() => {
-    if (!await confirmDialog({ message: t('setting_backup_revert_confirm'), bgClose: false })) return
+    if (!await confirmDialog({ message: t('setting_backup_revert_confirm'), confirmButtonText: t('setting_backup_revert_button') })) return
     setBusy(true)
     try { await recoverData(); await restart() } catch (error: any) { toast(String(error.message), 'long') } finally { setBusy(false) }
   }

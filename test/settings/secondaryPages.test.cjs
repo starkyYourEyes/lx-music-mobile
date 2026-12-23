@@ -6,9 +6,9 @@ const load = require('../helpers/load-ts-module.cjs')
 
 const root = 'src/screens/Home/Views/Setting/'
 const common = {
-  'react-native': { FlatList: 'List', View: 'View', StyleSheet: { create: value => value } },
-  '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'Row', EmptyState: 'Empty' },
-  '@/components/ui/Text': 'Text',
+  'react-native': { FlatList: 'List', ScrollView: 'Scroll', TouchableOpacity: 'Button', View: 'View', StyleSheet: { create: value => value } },
+  '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'Row', EmptyState: 'Empty', PillButton: 'Pill', Sheet: 'Sheet', TextField: 'Field' },
+  '@/components/ui/Text': 'Text', '../../components/Section': 'Group',
   '@/components/common/ConfirmAlert': 'Dialog',
   '@/store/theme/hook': { useTheme: () => ({}) },
   '@/lang': { useI18n: () => key => key },
@@ -52,17 +52,21 @@ test('diagnostics copies the displayed log newest first and clears the viewer af
     rows()[0].props.control.onChange(true)
     rows()[1].props.control.onChange(true)
     assert.equal(global.lx.isEnableSyncLog && global.lx.isEnableUserApiLog, true)
+    assert.ok(!rows()[3])
     rows()[2].props.control.onPress()
     await new Promise(resolve => setImmediate(resolve))
-    const dialog = () => rows()[3].props
-    assert.equal(dialog().children[1].props.children.props.selectable, true)
-    dialog().children[0].props.control.onPress()
+    const sheet = () => rows()[3].props
+    const [viewer, footer] = sheet().children.props.children
+    assert.deepEqual([viewer.props.children.props.selectable, viewer.props.children.props.children], [true, 'second\n\nfirst'])
+    const [clear, copy] = footer.props.children
+    copy.props.onPress()
     assert.deepEqual(copies, ['second\n\nfirst'])
-    dialog().onConfirm()
+    clear.props.onPress()
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(log, '')
-    assert.equal(dialog().showConfirm, false)
-    assert.equal(dialog().children[0], null)
+    assert.equal(sheet().children.type, 'Empty')
+    sheet().onClose()
+    assert.ok(!rows()[3])
   } finally { global.lx = original }
 })
 
@@ -74,7 +78,7 @@ test('Top 100 tracks update as listening events mutate song records and the sort
   let stats = { songs, daily: {}, totalSeconds: 500, countStartedAt: 1, totalPlayCount: 2 }
   const Listening = load(root + 'settings/ListeningTime.tsx', {
     ...common, react: { ...React, memo: value => value }, '@/store/listeningTime/hook': { useListeningTimeStats: () => stats },
-    '@/core/netease/helpers': { getLocalDateKey: date => date.toISOString().slice(0, 10) },
+    '@/core/netease/helpers': { getLocalDateKey: date => date.toISOString().slice(0, 10) }, '@/utils/durationText': load('src/utils/durationText.ts'),
   }).default
   const renderer = new Renderer()
   renderer.render(React.createElement(Listening))

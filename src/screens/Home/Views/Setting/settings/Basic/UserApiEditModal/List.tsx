@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState, type ReactElement } from 'react'
-import { FlatList, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
-import { IconButton } from '@/components/ui/IconButton'
 import { SettingRow } from '@/components/ui/SettingRow'
+import { Sheet } from '@/components/ui/Sheet'
 import Text from '@/components/ui/Text'
-import { font, radius, size, space } from '@/components/ui/tokens'
+import { font, size, space } from '@/components/ui/tokens'
 import { removeUserApi, setUserApiAllowShowUpdateAlert } from '@/core/userApi'
 import { GITHUB_USER_API_REPOS, formatGitHubUserApiName, type GitHubUserApiRepo } from '@/core/userApiSync/repos'
 import { useI18n } from '@/lang'
@@ -26,9 +26,8 @@ function ScriptDetails({ item, close }: { item: LX.UserApi.UserApiInfo, close: (
   const remove = async() => {
     const confirmed = await confirmDialog({
       message: t('user_api_remove_tip', { name }),
-      bgClose: false,
-      cancelButtonText: t('cancel_button_text_2'),
-      confirmButtonText: t('confirm_button_text'),
+      confirmButtonText: t('delete'),
+      danger: true,
     })
     if (!confirmed) return
     try {
@@ -38,24 +37,19 @@ function ScriptDetails({ item, close }: { item: LX.UserApi.UserApiInfo, close: (
       toast(error instanceof Error ? error.message : String(error), 'long')
     }
   }
-  return <Modal visible transparent animationType="slide" onRequestClose={close}>
-    <View style={styles.overlay}>
-      <View style={[styles.details, { backgroundColor: theme['c-surface-1'] }]}>
-        <ScrollView>
-          <View style={styles.scriptHeader}>
-            <Text size={font.title} color={theme['c-text']} style={[styles.grow, styles.bold]}>{name}</Text>
-            <IconButton icon="close" accessibilityLabel={t('close')} onPress={close} />
-          </View>
-          {scriptMeta(item) ? <Text size={font.secondary} color={theme['c-text-sub']} style={styles.note}>{scriptMeta(item)}</Text> : null}
-          {item.description ? <Text size={font.secondary} color={theme['c-text-sub']} style={styles.note}>{item.description}</Text> : null}
-          <SettingRow title={t('user_api_allow_show_update_alert')} control={{
-            type: 'switch', value: item.allowShowUpdateAlert, onChange: enabled => { void setUserApiAllowShowUpdateAlert(item.id, enabled) },
-          }} />
-          <SettingRow title={t('delete')} control={{ type: 'link', onPress: () => { void remove() } }} />
-        </ScrollView>
-      </View>
-    </View>
-  </Modal>
+  return <Sheet title={name} onClose={close}>
+    <ScrollView style={styles.details}>
+      {scriptMeta(item) ? <Text size={font.secondary} color={theme['c-text-sub']} style={styles.note}>{scriptMeta(item)}</Text> : null}
+      {item.description ? <Text size={font.secondary} color={theme['c-text-sub']} style={styles.note}>{item.description}</Text> : null}
+      <SettingRow title={t('user_api_allow_show_update_alert')} control={{
+        type: 'switch', value: item.allowShowUpdateAlert, onChange: enabled => { void setUserApiAllowShowUpdateAlert(item.id, enabled) },
+      }} />
+      <TouchableOpacity style={styles.remove} accessibilityRole="button" onPress={() => { void remove() }}>
+        <Icon name="remove" rawSize={size.icon} color={theme['c-danger']} />
+        <Text size={font.title} color={theme['c-danger']}>{t('delete')}</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  </Sheet>
 }
 
 export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => void, children: ReactElement }) => {
@@ -120,7 +114,7 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
         const repo = GITHUB_USER_API_REPOS.find(repo => repo.key === row.key)
         const groupName = repo?.label ?? t('user_api_github_local_group')
         const busy = operation?.key === row.key
-        return <View style={[styles.row, styles.divider, { borderBottomColor: theme['c-divider'] }]}>
+        return <View style={styles.row}>
           <TouchableOpacity style={styles.toggle} accessibilityRole="button" accessibilityState={{ expanded: row.expanded, disabled: busy }}
             disabled={busy} onPress={() => { toggleGroup(row.key) }}>
             <Icon name="chevron-right" rawSize={size.iconSmall} color={theme['c-text-sub']} style={row.expanded && styles.expanded} />
@@ -133,7 +127,7 @@ export default ({ onBusyChange, children }: { onBusyChange: (busy: boolean) => v
             return <TouchableOpacity key={action} accessibilityRole="button" accessibilityLabel={groupName + ' · ' + label}
               disabled={!!operation} accessibilityState={{ disabled: !!operation }} style={styles.action}
               onPress={() => { void handleRepository(repo, action) }}>
-              <Text size={font.secondary} color={theme[operation ? 'c-text-sub' : 'c-accent']} numberOfLines={1}>{label}</Text>
+              <Text size={font.secondary} color={theme[operation ? 'c-text-sub' : 'c-text']} style={styles.medium} numberOfLines={1}>{label}</Text>
             </TouchableOpacity>
           })}
         </View>
@@ -150,12 +144,11 @@ const styles = StyleSheet.create({
   bold: { fontWeight: font.bold },
   row: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, gap: space.small },
   toggle: { flex: 1, height: size.row, flexDirection: 'row', alignItems: 'center', gap: space.small },
+  medium: { fontWeight: font.medium },
   action: { minWidth: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth },
   expanded: { transform: [{ rotate: '90deg' }] },
   result: { maxHeight: '30%', flexGrow: 0 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
-  details: { maxHeight: '88%', borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
-  scriptHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, paddingTop: space.medium },
-  note: { paddingHorizontal: space.gutter, paddingVertical: space.small },
+  details: { flexGrow: 0, marginBottom: space.medium },
+  remove: { minHeight: size.setting, flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingHorizontal: space.gutter },
+  note: { paddingHorizontal: space.gutter, paddingBottom: space.small },
 })

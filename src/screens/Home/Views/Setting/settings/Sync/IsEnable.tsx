@@ -1,21 +1,18 @@
-import { memo, useCallback, useState, useEffect, useRef, useMemo } from 'react'
-import { View } from 'react-native'
+import { memo, useCallback, useState, useEffect, useRef } from 'react'
 
-import { SettingRow, size } from '@/components/ui'
+import { SettingRow, TextField } from '@/components/ui'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Input from '@/components/common/Input'
 import { connectServer, disconnectServer } from '@/plugins/sync'
 import EditableSettingRow from '../../components/EditableSettingRow'
 import { getWIFIIPV4Address } from '@/utils/nativeModules/utils'
-import { createStyle, toast } from '@/utils/tools'
+import { syncStatusText } from '@/utils/syncText'
+import { toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { updateSetting } from '@/core/common'
 import { addSyncHostHistory, getSyncHost, setSyncHost } from '@/utils/data'
 import { setSyncMessage } from '@/core/sync'
 import { useSettingValue } from '@/store/setting/hook'
-import { useTheme } from '@/store/theme/hook'
 import { useStatus } from '@/store/sync/hook'
-import Text from '@/components/common/Text'
 import { SYNC_CODE } from '@/plugins/sync/constants'
 
 const addressRxp = /^https?:\/\/\S+/i
@@ -31,7 +28,6 @@ export default memo(({ host, setHost }: {
   const syncStatus = useStatus()
   const isEnableSync = useSettingValue('sync.enable')
   const isUnmountedRef = useRef(true)
-  const theme = useTheme()
   const [address, setAddress] = useState('')
   const [authCode, setAuthCode] = useState('')
   const confirmAlertRef = useRef<ConfirmAlertType>(null)
@@ -72,7 +68,8 @@ export default memo(({ host, setHost }: {
 
     if (enable) void addSyncHostHistory(host)
 
-    void (enable ? connectServer(host) : disconnectServer())
+    // The status line says what went wrong.
+    void (enable ? connectServer(host).catch(() => {}) : disconnectServer())
   }, [host, setIsEnableSync])
 
 
@@ -88,32 +85,12 @@ export default memo(({ host, setHost }: {
   }, [host, setHost, t])
 
 
-  const status = useMemo(() => {
-    let status
-    switch (syncStatus.message) {
-      case SYNC_CODE.msgBlockedIp:
-        status = t('setting_sync_code_blocked_ip')
-        break
-      case SYNC_CODE.authFailed:
-        status = t('setting_sync_code_fail')
-        break
-      default:
-        status = syncStatus.message
-          ? syncStatus.message
-          : syncStatus.status
-            ? t('setting_sync_status_enabled')
-            : t('sync_status_disabled')
-        break
-    }
-    return status
-  }, [syncStatus.message, syncStatus.status, t])
-
   const handleCancelSetCode = useCallback(() => {
     setSyncMessage('')
     confirmAlertRef.current?.setVisible(false)
   }, [])
   const handleSetCode = useCallback(() => {
-    void connectServer(host, authCode)
+    void connectServer(host, authCode).catch(() => {})
     setAuthCode('')
     confirmAlertRef.current?.setVisible(false)
   }, [host, authCode])
@@ -123,42 +100,12 @@ export default memo(({ host, setHost }: {
       <EditableSettingRow title={t('setting_sync_host_label')} value={host} inputMode="url"
         placeholder={t('setting_sync_host_value_tip')} disabled={isEnableSync} onSave={handleUpdateHost} />
       <SettingRow title={t('setting_sync_enable')} disabled={!host && !isEnableSync}
-        description={[t('setting_sync_status', { status }), t('setting_sync_address', { address })].join('\n')}
+        description={[t('setting_sync_status', { status: syncStatusText(syncStatus, t) }), t('setting_sync_address', { address })].join('\n')}
         control={{ type: 'switch', value: isEnableSync, onChange: handleSetEnableSync }} />
-      <ConfirmAlert
-        onCancel={handleCancelSetCode}
-        onConfirm={handleSetCode}
-        ref={confirmAlertRef}
-        >
-        <View style={styles.authCodeContent}>
-          <Text style={styles.authCodeLabel}>{t('setting_sync_code_label')}</Text>
-          <Input
-            accessibilityLabel={t('setting_sync_code_label')}
-            placeholder={t('setting_sync_code_input_tip')}
-            value={authCode}
-            onChangeText={setAuthCode}
-            style={{ ...styles.authCodeInput, backgroundColor: theme['c-surface-2'] }}
-          />
-        </View>
+      <ConfirmAlert ref={confirmAlertRef} title={t('setting_sync_code_label')} disabledConfirm={!authCode.trim()} onCancel={handleCancelSetCode} onConfirm={handleSetCode}>
+        <TextField accessibilityLabel={t('setting_sync_code_label')} placeholder={t('setting_sync_code_input_tip')} value={authCode} onChangeText={setAuthCode}
+          autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={() => { if (authCode.trim()) handleSetCode() }} />
       </ConfirmAlert>
     </>
   )
-})
-
-
-const styles = createStyle({
-  authCodeContent: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'column',
-  },
-  authCodeLabel: {
-    marginBottom: 5,
-  },
-  authCodeInput: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minHeight: size.touch,
-    borderRadius: 4,
-  },
 })

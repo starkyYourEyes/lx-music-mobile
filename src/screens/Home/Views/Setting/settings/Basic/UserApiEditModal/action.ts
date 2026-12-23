@@ -37,6 +37,7 @@ export const runRepositoryAction = async(repo: GitHubUserApiRepo, action: Reposi
       const { localCount, remoteCount, version } = update
       const confirmed = await confirmDialog({
         message: t('user_api_github_import_confirm', { repo: repo.label, version, localCount, remoteCount }),
+        confirmButtonText: t('user_api_btn_import'),
       })
       if (!confirmed) return
       const { imported, skipped } = await update.commit()

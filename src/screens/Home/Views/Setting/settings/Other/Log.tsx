@@ -1,18 +1,17 @@
-import { memo, useRef, useState, useEffect } from 'react'
-import { View } from 'react-native'
+import { memo, useEffect, useRef, useState } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { getLogs, clearLogs } from '@/utils/log'
 import { clipboardWriteText, toast } from '@/utils/tools'
-import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import { SettingRow, font } from '@/components/ui'
+import { EmptyState, PillButton, SettingRow, Sheet, font, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
+import SettingGroup from '../../components/Section'
 
 export default memo(() => {
   const t = useI18n()
   const theme = useTheme()
-  const alertRef = useRef<ConfirmAlertType>(null)
-  const [logText, setLogText] = useState('')
+  const [log, setLog] = useState<string | null>(null)
   const mounted = useRef(false)
   const [syncLog, setSyncLog] = useState(global.lx.isEnableSyncLog)
   const [userApiLog, setUserApiLog] = useState(global.lx.isEnableUserApiLog)
@@ -22,27 +21,21 @@ export default memo(() => {
     return () => { mounted.current = false }
   }, [])
 
-  const read = async() => {
-    const log = await getLogs()
-    if (mounted.current) setLogText(log.split(/^----lx log----\n|\n----lx log----\n|\n----lx log----$/).reverse().join('\n\n').trim())
-  }
-  const open = () => {
-    void read().catch((error: Error) => { toast(error.message, 'long') })
-    alertRef.current?.setVisible(true)
+  const open = async() => {
+    try {
+      const text = await getLogs()
+      if (mounted.current) setLog(text.split(/^----lx log----\n|\n----lx log----\n|\n----lx log----$/).reverse().join('\n\n').trim())
+    } catch (error: any) { toast(String(error.message), 'long') }
   }
   const clear = async() => {
     try {
       await clearLogs()
       toast(t('setting_other_log_tip_clean_success'))
-      await read()
+      await open()
     } catch (error: any) { toast(String(error.message), 'long') }
   }
-  const copy = () => {
-    clipboardWriteText(logText)
-    toast(t('copy_name_tip'))
-  }
 
-  return <>
+  return <SettingGroup>
     <SettingRow title={t('setting_other_log_sync_log')} control={{
       type: 'switch',
       value: syncLog,
@@ -59,13 +52,28 @@ export default memo(() => {
         setUserApiLog(enabled)
       },
     }} />
-    <SettingRow title={t('setting_other_log_btn_show')} control={{ type: 'link', onPress: open }} />
-    <ConfirmAlert ref={alertRef} title={t('setting_other_log_btn_show')} cancelText={t('setting_other_log_btn_hide')}
-      confirmText={t('setting_other_log_btn_clean')} onConfirm={() => { void clear() }} showConfirm={!!logText} reverseBtn>
-      {logText ? <SettingRow title={t('setting_basic_share_type_clipboard')} control={{ type: 'link', onPress: copy }} /> : null}
-      <View onStartShouldSetResponder={() => true}>
-        <Text selectable size={font.secondary} color={theme['c-text']}>{logText || t('setting_other_log_tip_null')}</Text>
-      </View>
-    </ConfirmAlert>
-  </>
+    <SettingRow title={t('setting_other_log_btn_show')} control={{ type: 'link', onPress: () => { void open() } }} />
+    {log != null && <Sheet height={0.85} title={t('setting_other_log_btn_show')} onClose={() => { setLog(null) }}>
+      {log
+        ? <>
+            <ScrollView style={styles.log} contentContainerStyle={styles.text}>
+              <Text selectable size={font.caption} color={theme['c-text']}>{log}</Text>
+            </ScrollView>
+            <View style={styles.footer}>
+              <PillButton label={t('setting_other_log_btn_clean')} onPress={() => { void clear() }} />
+              <PillButton primary icon="copy" label={t('setting_basic_share_type_clipboard')} onPress={() => {
+                clipboardWriteText(log)
+                toast(t('copy_name_tip'))
+              }} />
+            </View>
+          </>
+        : <EmptyState icon="file" title={t('setting_other_log_tip_null')} />}
+    </Sheet>}
+  </SettingGroup>
+})
+
+const styles = StyleSheet.create({
+  log: { flex: 1 },
+  text: { paddingHorizontal: space.gutter, paddingBottom: space.small },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.small, paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })

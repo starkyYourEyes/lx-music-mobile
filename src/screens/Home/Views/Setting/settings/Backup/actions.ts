@@ -28,9 +28,8 @@ export const handleImportListPart = async(listData: BackupList, position: number
   const target = listState.allList.find(list => list.id == listData.id)
   const confirmed = await confirmDialog({
     message: target ? global.i18n.t('list_import_part_confirm', { importName: listData.name, localName: target.name }) : global.i18n.t('list_import_part_confirm_tip'),
-    cancelButtonText: global.i18n.t('dialog_cancel'),
-    confirmButtonText: global.i18n.t('confirm_button_text'),
-    bgClose: false,
+    confirmButtonText: global.i18n.t(target ? 'list_import_part_button_confirm' : 'ui_continue'),
+    danger: !!target,
   })
   if (!confirmed) return
   const { profile, group, ...list } = prepareList(listData, false)
@@ -51,7 +50,7 @@ export const importPlaylistFile = async(path: string, position?: number) => {
   const incoming = (isAllData ? backup.playList ?? [backup.defaultList!] : backup.type == 'defautlList' ? [backup.data as BackupList] : backup.data as BackupList[]).map(list => prepareList(list, legacy))
   if (!await confirmDialog({
     message: isAllData ? global.i18n.t('phase1_backup_lists_only') : global.i18n.t('list_import_part_confirm_tip'),
-    bgClose: false,
+    confirmButtonText: global.i18n.t('list_import'),
   })) return
   const allLists = await getAllListsForBackup()
   for (const list of incoming) {

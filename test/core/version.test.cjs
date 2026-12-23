@@ -133,14 +133,14 @@ test('the About page release link opens the fork releases, where updates are pub
   const about = load('src/screens/Home/Views/Setting/settings/About.tsx', {
     'react-native': { StyleSheet: { create: styles => styles } },
     '@/components/ui': { SettingRow: () => null, font: {}, space: {} },
-    '@/components/ui/Text': () => null,
+    '@/components/ui/Text': () => null, '../components/Section': () => null,
     '@/core/common': { showPactModal() {} },
     '@/lang': { useI18n: () => key => key },
     '@/store/theme/hook': { useTheme: () => ({}) },
     '@/utils/tools': { openUrl: async url => { opened.push(url) } },
     '@/utils/version': { RELEASES_BASE: 'https://github.com/starkyYourEyes/lx-music-mobile/releases' },
   }).default
-  const rows = about.type().props.children
+  const rows = about.type().props.children.flatMap(group => group.props.children)
   rows.find(row => row.props.title == 'setting_about_releases').props.control.onPress()
   assert.deepEqual(opened, ['https://github.com/starkyYourEyes/lx-music-mobile/releases'])
 })

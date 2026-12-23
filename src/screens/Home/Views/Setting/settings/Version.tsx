@@ -4,6 +4,7 @@ import { useI18n } from '@/lang'
 import { useVersionDownloadProgressUpdated, useVersionInfo } from '@/store/version/hook'
 import { showModal } from '@/core/version'
 import { getVersionRowText } from '@/core/versionPolicy'
+import SettingGroup from '../components/Section'
 
 const currentVer = process.versions.app
 export default memo(() => {
@@ -11,6 +12,8 @@ export default memo(() => {
   const versionInfo = useVersionInfo()
   const progress = useVersionDownloadProgressUpdated()
   const { key, values } = getVersionRowText(versionInfo, progress)
-  return <SettingRow title={t('setting_version')} description={t(key, values)}
-    control={{ type: 'link', detail: currentVer, onPress: showModal }} />
+  return <SettingGroup>
+    <SettingRow title={t('setting_version')} description={t(key, values)}
+      control={{ type: 'link', detail: currentVer, onPress: showModal }} />
+  </SettingGroup>
 })

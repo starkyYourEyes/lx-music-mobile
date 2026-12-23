@@ -41,7 +41,7 @@ export default ({ title, usage, button, confirmMessage, clear, refresh }: Props)
     clearing.current = true
     setBusy(true)
     try {
-      if (!await confirmDialog({ title, message: confirmMessage ?? t('confirm_tip'), confirmButtonText: button })) return
+      if (!await confirmDialog({ title, message: confirmMessage ?? t('confirm_tip'), confirmButtonText: button, danger: true })) return
       await clear()
       toast(t('setting_other_cache_clear_success_tip'))
       await refresh()
@@ -54,5 +54,5 @@ export default ({ title, usage, button, confirmMessage, clear, refresh }: Props)
     }
   }
   return <SettingRow title={title} description={usage === undefined ? t('setting_other_cache_getting') : usage ?? t('load_failed')}
-    disabled={busy} control={{ type: 'link', detail: button, onPress: () => { void handleClear() } }} />
+    disabled={busy} control={{ type: 'button', label: t('setting_other_cache_clear_short'), onPress: () => { void handleClear() } }} />
 }

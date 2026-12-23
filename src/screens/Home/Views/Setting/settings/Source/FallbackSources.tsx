@@ -1,15 +1,16 @@
 import { memo, useState } from 'react'
-import { FlatList, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native'
-import Button from '@/components/common/ButtonPrimary'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
-import Input from '@/components/common/Input'
 import { ActionSheet } from '@/components/ui/ActionSheet'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { IconButton } from '@/components/ui/IconButton'
-import { SectionHeader } from '@/components/ui/SectionHeader'
+import { PillButton } from '@/components/ui/PillButton'
+import { SearchField } from '@/components/ui/SearchField'
 import { SettingRow } from '@/components/ui/SettingRow'
+import { Sheet } from '@/components/ui/Sheet'
 import Text from '@/components/ui/Text'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
-import { font, radius, size, space } from '@/components/ui/tokens'
+import { font, size, space } from '@/components/ui/tokens'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
@@ -50,9 +51,9 @@ export default memo(() => {
     void ActionSheet.show({
       header: { title: label },
       items: [
-        { id: 'up', icon: 'list-order', label: t('source_sync_up'), disabled: index === 0 },
-        { id: 'down', icon: 'list-order', label: t('source_sync_down'), disabled: index === ids.length - 1 },
-        { id: 'remove', icon: 'remove', label: t('source_sync_remove'), danger: true },
+        { id: 'up', icon: 'chevron-up', label: t('source_sync_up'), disabled: index === 0 },
+        { id: 'down', icon: 'chevron-down', label: t('source_sync_down'), disabled: index === ids.length - 1 },
+        { id: 'remove', icon: 'remove', label: t('source_sync_remove'), danger: true, group: true },
       ],
       onSelect: action => {
         const patch = getFallbackEdit(settingState.setting, id, action)
@@ -68,62 +69,54 @@ export default memo(() => {
   return <>
     <SettingRow title={t('source_sync_fallbacks')} description={t('source_sync_fallback_tip')}
       control={{ type: 'link', detail: String(ids.length), onPress: () => { setMode('manage') } }} />
-    {mode && <Modal visible animationType="slide" transparent onRequestClose={close}>
-      <View style={styles.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('close')} style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={close} />
-        <View style={[styles.sheet, { backgroundColor: theme['c-surface-1'] }]}>
-          <SectionHeader title={t(adding ? 'source_sync_add' : 'source_sync_fallbacks')} />
-          {adding && <View style={styles.search}>
-            <Input clearBtn value={query} onChangeText={setQuery} placeholder={t('setting_basic_source_fallback_search')}
-              accessibilityLabel={t('setting_basic_source_fallback_search')} style={{ backgroundColor: theme['c-surface-2'] }} />
-          </View>}
-          <FlatList key={mode} data={adding ? visible : configured} keyExtractor={item => item.id}
-            keyboardShouldPersistTaps="handled" getItemLayout={(_, index) => ({ length: size.action, offset: size.action * index, index })}
-            ListEmptyComponent={adding ? <Text size={font.secondary} style={styles.empty} color={theme['c-text-sub']}>{t('setting_basic_source_fallback_no_match')}</Text> : null}
-            renderItem={({ item, index }) => {
-              const checked = adding ? selected.includes(item.id) : !disabled.includes(item.id)
-              const label = adding ? item.label : `${index + 1}. ${item.label}`
-              const toggle = () => {
-                if (adding) {
-                  setSelected(previous => previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id])
-                  return
-                }
-                const previous = settingState.setting['player.disabledFallbackSources']
-                updateSetting({ 'player.disabledFallbackSources': previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id] })
-              }
-              return <View style={styles.entry}>
-                <TouchableOpacity style={styles.option} accessibilityRole={adding ? 'checkbox' : 'switch'} accessibilityState={{ checked }}
-                  accessibilityLabel={label} onPress={toggle}>
-                  {adding && <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={size.icon} color={theme[checked ? 'c-accent' : 'c-text-sub']} />}
-                  <Text size={font.title} numberOfLines={1} ellipsizeMode="middle" style={styles.grow} color={theme['c-text']}>{label}</Text>
-                  {!adding && <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-                    <ToggleSwitch value={checked} />
-                  </View>}
-                </TouchableOpacity>
-                {!adding && <IconButton icon="dots-vertical" accessibilityLabel={label + ' · ' + t('ui_open_menu')}
-                  onPress={() => { openMenu(item.id, item.label, index) }} />}
-              </View>
-            }} />
-          <View style={styles.footer}>
-            <Button onPress={close}>{t(adding ? 'setting_basic_source_fallback_cancel' : 'close')}</Button>
-            {adding
-              ? <Button disabled={!selectedIds.length} onPress={addSelected}>{t('setting_basic_source_fallback_confirm', { count: selectedIds.length })}</Button>
-              : <Button onPress={openPicker}>{t('source_sync_add')}</Button>}
+    {mode && <Sheet height={0.85} title={t(adding ? 'source_sync_add' : 'source_sync_fallbacks')} onClose={close}>
+      {adding && <View style={styles.search}>
+        <SearchField raised value={query} onChangeText={setQuery} placeholder={t('setting_basic_source_fallback_search')}
+          accessibilityLabel={t('setting_basic_source_fallback_search')} />
+      </View>}
+      <FlatList key={mode} style={styles.grow} data={adding ? visible : configured} keyExtractor={item => item.id}
+        keyboardShouldPersistTaps="handled" getItemLayout={(_, index) => ({ length: size.action, offset: size.action * index, index })}
+        ListEmptyComponent={<EmptyState icon={adding ? 'search-2' : 'waveform'} title={t(adding ? 'setting_basic_source_fallback_no_match' : 'source_sync_fallback_empty')} />}
+        renderItem={({ item, index }) => {
+          const checked = adding ? selected.includes(item.id) : !disabled.includes(item.id)
+          const label = adding ? item.label : `${index + 1}. ${item.label}`
+          const toggle = () => {
+            if (adding) {
+              setSelected(previous => previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id])
+              return
+            }
+            const previous = settingState.setting['player.disabledFallbackSources']
+            updateSetting({ 'player.disabledFallbackSources': previous.includes(item.id) ? previous.filter(id => id !== item.id) : [...previous, item.id] })
+          }
+          return <View style={styles.entry}>
+            <TouchableOpacity style={styles.option} accessibilityRole={adding ? 'checkbox' : 'switch'} accessibilityState={{ checked }}
+              accessibilityLabel={label} onPress={toggle}>
+              {adding && <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={size.icon} color={theme[checked ? 'c-accent' : 'c-text-sub']} />}
+              <Text size={font.title} numberOfLines={1} ellipsizeMode="middle" style={styles.grow} color={theme['c-text']}>{label}</Text>
+              {!adding && <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+                <ToggleSwitch value={checked} />
+              </View>}
+            </TouchableOpacity>
+            {!adding && <IconButton quiet icon="dots-vertical" accessibilityLabel={label + ' · ' + t('ui_open_menu')}
+              onPress={() => { openMenu(item.id, item.label, index) }} />}
           </View>
-        </View>
+        }} />
+      <View style={styles.footer}>
+        {adding
+          ? <>
+              <PillButton label={t('setting_basic_source_fallback_cancel')} onPress={close} />
+              <PillButton primary disabled={!selectedIds.length} label={t('setting_basic_source_fallback_confirm', { count: selectedIds.length })} onPress={addSelected} />
+            </>
+          : <PillButton primary icon="plus" label={t('source_sync_add')} onPress={openPicker} />}
       </View>
-    </Modal>}
+    </Sheet>}
   </>
 })
 
 const styles = StyleSheet.create({
   entry: { height: size.action, flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
   grow: { flex: 1 },
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { height: '85%', borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, overflow: 'hidden' },
-  search: { paddingHorizontal: space.gutter },
+  search: { flexDirection: 'row', paddingHorizontal: space.gutter, paddingBottom: space.small },
   option: { height: size.action, flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingHorizontal: space.gutter },
-  empty: { padding: space.gutter },
-  footer: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', padding: space.small },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.small, paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })

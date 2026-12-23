@@ -64,8 +64,9 @@ function mountSettings(section) {
   const lang = { useI18n: () => key => key }
   const mocks = {
     '../sections': routes, '@/lang': lang,
-    'react-native': { FlatList: 'List', ScrollView: 'Scroll', View: 'View' },
-    '@/components/ui': { size: { row: 64, touch: 44 }, SectionHeader: 'Header', SettingRow: 'Row' },
+    'react-native': { ScrollView: 'Scroll', StyleSheet: { create: styles => styles }, TouchableOpacity: 'Button', View: 'View' },
+    '@/components/common/Icon': {}, '@/components/ui/Text': 'Text', '../components/Section': 'Group', '@/store/theme/hook': {},
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), SettingRow: 'Row' },
   }
   for (const section of routes.SETTING_SECTIONS) {
     for (const block of section.blocks) mocks['../settings/' + block.replace(/\/index$/, '')] = block

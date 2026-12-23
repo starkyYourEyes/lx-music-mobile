@@ -1,20 +1,17 @@
-import { type ComponentType } from 'react'
-import { FlatList, ScrollView, View } from 'react-native'
-import { SectionHeader, SettingRow, size } from '@/components/ui'
+import type { ComponentType } from 'react'
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { Icon } from '@/components/common/Icon'
+import { SettingRow, font, radius, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
+import { useTheme } from '@/store/theme/hook'
+import SettingGroup from '../components/Section'
 import { GROUP_TITLES, SETTING_SECTIONS, type SettingPage, type SettingSection } from '../sections'
 import General from '../settings/Basic'
-import FontSize from '../settings/Basic/FontSize'
-import IsAutoHidePlayBar from '../settings/Basic/IsAutoHidePlayBar'
-import IsAllowProgressBarSeek from '../settings/Basic/IsAllowProgressBarSeek'
-import Language from '../settings/Basic/Language'
 import Theme from '../settings/Theme'
 import PlayBar from '../settings/PlayBar'
-import IsStartupAutoPlay from '../settings/Basic/IsStartupAutoPlay'
 import Player from '../settings/Player'
-import IsShowLyricTranslation from '../settings/Player/IsShowLyricTranslation'
-import IsShowLyricRoma from '../settings/Player/IsShowLyricRoma'
-import IsS2T from '../settings/Player/IsS2T'
+import Lyrics from '../settings/Player/Lyrics'
 import LyricDesktop from '../settings/LyricDesktop'
 import Source from '../settings/Basic/Source'
 import List from '../settings/List'
@@ -33,17 +30,10 @@ import Log from '../settings/Other/Log'
 type Block = SettingSection['blocks'][number]
 const components: Record<Exclude<Block, 'Other/Log'>, ComponentType> = {
   'Basic/index': General,
-  'Basic/FontSize': FontSize,
-  'Basic/IsAutoHidePlayBar': IsAutoHidePlayBar,
-  'Basic/IsAllowProgressBarSeek': IsAllowProgressBarSeek,
-  'Basic/Language': Language,
   'Theme/index': Theme,
   'PlayBar/index': PlayBar,
-  'Basic/IsStartupAutoPlay': IsStartupAutoPlay,
   'Player/index': Player,
-  'Player/IsShowLyricTranslation': IsShowLyricTranslation,
-  'Player/IsShowLyricRoma': IsShowLyricRoma,
-  'Player/IsS2T': IsS2T,
+  'Player/Lyrics': Lyrics,
   'LyricDesktop/index': LyricDesktop,
   'Basic/Source': Source,
   'List/index': List,
@@ -59,11 +49,23 @@ const components: Record<Exclude<Block, 'Other/Log'>, ComponentType> = {
   About,
 }
 
-const homeRows = SETTING_SECTIONS.map((section, index) => {
-  const firstInGroup = SETTING_SECTIONS[index - 1]?.group !== section.group
-  return { section, firstInGroup, length: size.row + (firstInGroup ? size.touch : 0) }
-})
-const offsets = homeRows.map((_, index) => homeRows.slice(0, index).reduce((sum, row) => sum + row.length, 0))
+const groups = (Object.keys(GROUP_TITLES) as Array<keyof typeof GROUP_TITLES>)
+  .map(group => ({ group, sections: SETTING_SECTIONS.filter(section => section.group === group) }))
+
+function Entry({ section, onPress }: { section: SettingSection, onPress: () => void }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const title = t(section.titleKey)
+  const description = t(`setting_desc_${section.id}`)
+  return <TouchableOpacity style={styles.entry} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description} onPress={onPress}>
+    <View style={[styles.tile, { backgroundColor: theme['c-surface-2'] }]}><Icon name={section.icon} rawSize={20} color={theme['c-text']} /></View>
+    <View style={styles.copy}>
+      <Text size={font.title}>{title}</Text>
+      <Text size={font.caption} color={theme['c-text-sub']} numberOfLines={1}>{description}</Text>
+    </View>
+    <Icon name="chevron-right" rawSize={size.iconSmall} color={theme['c-text-sub']} />
+  </TouchableOpacity>
+}
 
 interface Props {
   section?: SettingSection
@@ -75,21 +77,21 @@ interface Props {
 export default function Settings({ section, onOpen, homeScrollY, onHomeScroll }: Props) {
   const t = useI18n()
   if (!section) {
-    return <FlatList data={homeRows} keyExtractor={row => row.section.id}
-      contentOffset={{ x: 0, y: homeScrollY }} scrollEventThrottle={16}
-      onScroll={({ nativeEvent }) => { onHomeScroll(nativeEvent.contentOffset.y) }}
-      getItemLayout={(_, index) => ({ index, length: homeRows[index].length, offset: offsets[index] })}
-      renderItem={({ item }) => <View style={{ height: item.length }}>
-        {item.firstInGroup && <SectionHeader title={t(GROUP_TITLES[item.section.group])} />}
-        <SettingRow title={t(item.section.titleKey)} control={{ type: 'link', onPress: () => { onOpen(item.section.id) } }} />
-      </View>} />
+    return <ScrollView contentContainerStyle={styles.page} contentOffset={{ x: 0, y: homeScrollY }} scrollEventThrottle={16}
+      onScroll={({ nativeEvent }) => { onHomeScroll(nativeEvent.contentOffset.y) }}>
+      {groups.map(({ group, sections }) => <SettingGroup key={group} title={t(GROUP_TITLES[group])}>
+        {sections.map(section => <Entry key={section.id} section={section} onPress={() => { onOpen(section.id) }} />)}
+      </SettingGroup>)}
+    </ScrollView>
   }
   // The ranking owns its virtualized list and scroll position.
   if (section.id === 'listening_time') return <ListeningTime />
-  return <ScrollView key={section.id} keyboardShouldPersistTaps="handled">
+  return <ScrollView key={section.id} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
     {section.blocks.map(block => {
       if (block === 'Other/Log') {
-        return <SettingRow key={block} title={t('setting_diagnostics')} control={{ type: 'link', onPress: () => { onOpen('diagnostics') } }} />
+        return <SettingGroup key={block}>
+          <SettingRow title={t('setting_diagnostics')} control={{ type: 'link', onPress: () => { onOpen('diagnostics') } }} />
+        </SettingGroup>
       }
       const Component = components[block]
       return <Component key={block} />
@@ -98,5 +100,13 @@ export default function Settings({ section, onOpen, homeScrollY, onHomeScroll }:
 }
 
 export function Diagnostics() {
-  return <ScrollView keyboardShouldPersistTaps="handled"><Log /></ScrollView>
+  return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"><Log /></ScrollView>
 }
+
+const styles = StyleSheet.create({
+  // Rows with the label on one side and the switch on the other stay readable on a wide screen.
+  page: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingTop: space.small, paddingBottom: space.large, gap: space.large - 4 },
+  entry: { minHeight: size.row, flexDirection: 'row', alignItems: 'center', gap: space.medium + 2, paddingHorizontal: space.gutter, paddingVertical: space.small },
+  tile: { width: 36, height: 36, borderRadius: radius.card - 2, alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1 },
+})

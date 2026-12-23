@@ -1,5 +1,6 @@
 import { memo, useState } from 'react'
 import EditableSettingRow from '../../components/EditableSettingRow'
+import SettingGroup from '../../components/Section'
 import { SettingRow } from '@/components/ui'
 import { updateSetting } from '@/core/common'
 import { refreshWebDAVList } from '@/core/list'
@@ -47,16 +48,20 @@ export default memo(() => {
   }
 
   return <>
-    <EditableSettingRow title={t('setting_webdav_url')} placeholder={t('setting_webdav_url_placeholder')}
-      inputMode="url" value={url} onSave={value => { updateSetting({ 'webdav.url': value.trim() }) }} />
-    <EditableSettingRow title={t('setting_webdav_username')} placeholder={t('setting_webdav_username_placeholder')}
-      value={username} onSave={value => { updateSetting({ 'webdav.username': value.trim() }) }} />
-    <EditableSettingRow title={t('setting_webdav_password')} placeholder={t('setting_webdav_password_placeholder')}
-      secureTextEntry value={password} onSave={value => { updateSetting({ 'webdav.password': value }) }} />
-    <SettingRow title={t('setting_webdav_auto_refresh')} control={{ type: 'switch', value: autoRefresh, onChange: handleAutoRefreshChange }} />
-    <SettingRow title={t('setting_webdav_test')} disabled={testing}
-      control={{ type: 'link', detail: testing ? t('loading') : undefined, onPress: handleTest }} />
-    <SettingRow title={t('setting_webdav_refresh')} disabled={refreshing}
-      control={{ type: 'link', detail: refreshing ? t('loading') : undefined, onPress: handleRefresh }} />
+    <SettingGroup>
+      <EditableSettingRow title={t('setting_webdav_url')} placeholder={t('setting_webdav_url_placeholder')}
+        inputMode="url" value={url} onSave={value => { updateSetting({ 'webdav.url': value.trim() }) }} />
+      <EditableSettingRow title={t('setting_webdav_username')} placeholder={t('setting_webdav_username_placeholder')}
+        value={username} onSave={value => { updateSetting({ 'webdav.username': value.trim() }) }} />
+      <EditableSettingRow title={t('setting_webdav_password')} placeholder={t('setting_webdav_password_placeholder')}
+        secureTextEntry value={password} onSave={value => { updateSetting({ 'webdav.password': value }) }} />
+      <SettingRow title={t('setting_webdav_test')} disabled={testing}
+        control={{ type: 'link', act: true, detail: testing ? t('loading') : undefined, onPress: handleTest }} />
+    </SettingGroup>
+    <SettingGroup>
+      <SettingRow title={t('setting_webdav_auto_refresh')} control={{ type: 'switch', value: autoRefresh, onChange: handleAutoRefreshChange }} />
+      <SettingRow title={t('setting_webdav_refresh')} disabled={refreshing}
+        control={{ type: 'link', act: true, detail: refreshing ? t('loading') : undefined, onPress: handleRefresh }} />
+    </SettingGroup>
   </>
 })

@@ -9,7 +9,7 @@ const percentages = [80, 90, 100, 110, 120, 130] as const
 export default memo(() => {
   const t = useI18n()
   const scale = useFontSize()
-  return <SettingRow title={t('setting_basic_font_size')} description={t('setting_basic_font_size_preview')} control={{
+  return <SettingRow title={t('setting_basic_font_size')} description={t('setting_basic_font_size_tip')} control={{
     type: 'select',
     value: String(Math.round(scale * 100)),
     options: percentages.map(percent => ({ id: String(percent), label: t(`setting_basic_font_size_${percent}`) })),
