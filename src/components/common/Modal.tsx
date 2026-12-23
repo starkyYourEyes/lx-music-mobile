@@ -3,6 +3,8 @@ import { useImperativeHandle, forwardRef, useState, useMemo } from 'react'
 import { Modal, TouchableWithoutFeedback, View, type ModalProps as _ModalProps } from 'react-native'
 import { useStatusbarHeight } from '@/store/common/hook'
 // import { useWindowSize } from '@/utils/hooks'
+import { BehindBars } from '@/components/ui/BehindBars'
+import { useModalInset } from '@/utils/hooks/useModalInset'
 
 // const styles = createStyle({
 //   container: {
@@ -56,6 +58,7 @@ export default forwardRef<ModalType, ModalProps>(({
   const [visible, setVisible] = useState(false)
   // const { window: windowSize } = useWindowSize()
   const statusBarHeight = useStatusbarHeight()
+  const { inset, onLayout } = useModalInset()
   const handleRequestClose = () => {
     if (keyHide) {
       setVisible(false)
@@ -92,7 +95,8 @@ export default forwardRef<ModalType, ModalProps>(({
       {/* <StatusBar /> */}
       {/* <View style={{ flex: 1, paddingTop: statusBarPadding ? StatusBar.currentHeight : 0 }}> */}
       <TouchableWithoutFeedback disabled={!bgHide} accessible={false} style={{ flex: 1, paddingTop: statusBarPadding ? statusBarHeight : 0 }} onPress={handleBgClose}>
-        <View style={{ flex: 1, backgroundColor: bgColor }}>
+        <View onLayout={onLayout} style={{ flex: 1, backgroundColor: bgColor, paddingBottom: inset }}>
+          <BehindBars />
           {memoChildren}
         </View>
       </TouchableWithoutFeedback>

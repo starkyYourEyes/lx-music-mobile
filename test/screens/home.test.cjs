@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 const gridPath = 'src/screens/Home/Views/Recommend/quickGrid.ts'
 const input = {
@@ -30,6 +31,7 @@ test('home sections do not reload on tab focus', async() => {
   const ids = ['styleSongs', 'similarSongs', 'charts']
   const state = load('src/store/recommend/state.ts').default
   const actions = load('src/store/recommend/action.ts', {
+    '@/utils/errorText': errorTexts,
     '@/config/constant': { RECOMMEND_HOME_SECTION_IDS: ids },
     '@/core/netease': { getHomeRecommendation: async({ sections, forceRefresh }) => {
       calls.push([sections[0], forceRefresh])
@@ -53,10 +55,43 @@ test('home sections do not reload on tab focus', async() => {
   assert.deepEqual(calls.slice(4), ids.map(id => [id, true]))
 })
 
+test('a shelf that has not had its turn yet is loading, not empty', async() => {
+  const ids = ['charts', 'recommendPlaylists']
+  const answers = []
+  const state = load('src/store/recommend/state.ts').default
+  const actions = load('src/store/recommend/action.ts', {
+    '@/utils/errorText': errorTexts,
+    '@/config/constant': { RECOMMEND_HOME_SECTION_IDS: ids },
+    '@/core/netease': { getHomeRecommendation: async() => new Promise((resolve, reject) => { answers.push({ resolve, reject }) }) },
+    './state': state,
+  })
+  global.state_event = { recommendHomeUpdated() {} }
+  const { useNeteaseHome } = load('src/screens/Home/Views/Recommend/useNeteaseHome.ts', {
+    react: { useEffect() {} }, '@/lang': { useI18n: () => key => key }, '@/navigation': {},
+    '@/shared/platform-api/netease/playlist': {}, '@/store/recommend/action': actions,
+    '@/store/recommend/hook': { useRecommendHomeState: () => state }, './components/ChartRail': { chartPlaylists: charts => charts },
+  })
+  const loading = () => useNeteaseHome(true, '', false, ids, 'home').sections.map(section => section.loading)
+  const settle = async() => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
+  assert.deepEqual(loading(), [true, true])
+  const page = actions.loadRecommendHome()
+  await settle()
+  assert.deepEqual(loading(), [true, true])
+  answers[0].resolve({ charts: [] })
+  await settle()
+  assert.deepEqual(loading(), [false, true], 'the first one is empty, the second one is on its way')
+  answers[1].reject(new Error('offline'))
+  await page
+  assert.deepEqual(loading(), [false, false])
+  void actions.refreshRecommendHomeSection('charts')
+  assert.deepEqual(loading(), [true, false])
+})
+
 test('platform shelves share pending loads, retry locally and isolate account data', async() => {
   let resolve
   const calls = []
   const { platformHomeCache } = load('src/screens/Home/Views/Recommend/platformHome.ts', {
+    '@/utils/errorText': errorTexts,
     '@/core/platform': { getPlatformRecommendation: async(provider, id) => {
       calls.push(id)
       return new Promise(done => { resolve = done })
@@ -107,6 +142,7 @@ test('a pull during initial loading forces a fresh request and a successful shel
   const calls = []
   let offline = true
   const actions = load('src/store/recommend/action.ts', {
+    '@/utils/errorText': errorTexts,
     '@/config/constant': { RECOMMEND_HOME_SECTION_IDS: ['charts'] },
     '@/core/netease': { getHomeRecommendation: async({ forceRefresh }) => {
       calls.push(forceRefresh)
@@ -134,15 +170,15 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
     assertGeneration() {},
     recommendationModules: () => [{ id: 'home', private: true }],
     getPlatformRecommendation: async() => new Promise(resolve => { finish = resolve }),
-    platformFeedback: async(_, track, skip) => { calls.push([skip ? 'skip' : 'save', track.id]) },
+    platformFeedback: async(_, track, dislike) => { calls.push([dislike, track.id]) },
   }
-  const platform = load('src/screens/Home/Views/Recommend/platformHome.ts', { '@/core/platform': service, '@/core/songlist': {} })
+  const platform = load('src/screens/Home/Views/Recommend/platformHome.ts', { '@/utils/errorText': errorTexts, '@/core/platform': service, '@/core/songlist': {} })
   const { usePlatformHome } = load('src/screens/Home/Views/Recommend/usePlatformHome.ts', {
+    '@/utils/errorText': errorTexts,
     react: { useEffect: fn => fn(), useMemo: fn => fn(), useSyncExternalStore: (_, get) => get() },
     '@/core/platform': service, './platformHome': platform,
     '@/store/privateFm/action': { enterPlatformRadio: () => { throw new Error('unexpected queue change') }, platformRadioId: (p, m) => p + ':' + m },
     '@/utils/tools': { toast() {} }, '@/lang': { useI18n: () => key => key },
-    './components/SongSection': { favoriteSong: async track => { calls.push(['local', track.id]) } },
   })
   const home = usePlatformHome('qq_music', 'alice', true, ['recommendPlaylists'])
   finish({ songs: [song], playlists: [] })
@@ -150,11 +186,9 @@ test('QQ feedback survives an in-flight shelf refresh without changing the radio
   const songs = usePlatformHome('qq_music', 'alice', true, ['recommendPlaylists']).sections.find(section => section.id == 'home_songs')
   assert.ok(songs?.onFeedback)
   const refresh = home.refresh()
-  await songs.onFeedback(song, false)
-  await songs.onFeedback(song, true)
+  await songs.onFeedback(song)
   finish({ songs: [song], playlists: [] })
   await refresh
-  // ♥ 只收藏到本地，平台加入由列表事件同步，不再单独调用 platformFeedback
-  assert.deepEqual(calls, [['local', song.id], ['skip', song.id]])
+  assert.deepEqual(calls, [[true, song.id]])
   assert.deepEqual(home.cache.snapshot().home.songs, [])
 })

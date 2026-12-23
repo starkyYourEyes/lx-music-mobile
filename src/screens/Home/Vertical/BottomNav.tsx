@@ -1,27 +1,30 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useI18n } from '@/lang'
 import { Icon } from '@/components/common/Icon'
-import Text from '@/components/common/Text'
-import GradientView from '@/components/ui/GradientView'
+import Text from '@/components/ui/Text'
+import { font, size, space } from '@/components/ui/tokens'
 import { NAV_MENUS } from '@/config/constant'
 import { useNavActiveId } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
 import { setNavActiveId } from '@/core/common'
+import { useKeyboard } from '@/utils/hooks'
 
 export default function BottomNav() {
   const theme = useTheme()
   const t = useI18n()
   const activeId = useNavActiveId()
+  const { keyboardShown } = useKeyboard()
+  // While something is typed the room belongs to the results.
+  if (keyboardShown) return null
   return (
     <View style={[styles.container, { backgroundColor: theme['c-bg'] }]}>
-      <GradientView pointerEvents="none" colors={[theme['c-bg'] + '00', theme['c-bg']]} style={styles.fade} />
-      {NAV_MENUS.map(({ id, icon }) => {
+      {NAV_MENUS.map(({ id, icon, activeIcon }) => {
         const active = activeId == id
         const color = theme[active ? 'c-text' : 'c-text-sub']
         return <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={t(id)}
           accessibilityState={{ selected: active }} style={styles.item} onPress={() => { setNavActiveId(id) }}>
-          <Icon name={icon} rawSize={22} color={color} />
-          <Text size={12} color={color} numberOfLines={1} style={{ fontWeight: active ? '700' : '400' }}>{t(id)}</Text>
+          <Icon name={active ? activeIcon : icon} rawSize={24} color={color} />
+          <Text size={11} color={color} numberOfLines={1} style={{ fontWeight: active ? font.medium : '400' }}>{t(id)}</Text>
         </TouchableOpacity>
       })}
     </View>
@@ -29,7 +32,6 @@ export default function BottomNav() {
 }
 
 const styles = StyleSheet.create({
-  container: { minHeight: 64, paddingVertical: 6, paddingHorizontal: 8, flexDirection: 'row' },
-  fade: { position: 'absolute', height: 6, left: 0, right: 0, top: -6 },
-  item: { flex: 1, minHeight: 52, gap: 3, alignItems: 'center', justifyContent: 'center' },
+  container: { minHeight: 56, paddingHorizontal: space.small, flexDirection: 'row' },
+  item: { flex: 1, minHeight: size.touch, paddingVertical: space.tiny, gap: 1, alignItems: 'center', justifyContent: 'center' },
 })

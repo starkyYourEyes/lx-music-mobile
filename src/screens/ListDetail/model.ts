@@ -10,17 +10,14 @@ export type ListDetailParams =
   // 平台"我喜欢"：每次打开都从平台完整拉取，可以删除；入口已经知道歌单封面，直接传进来
   | { kind: 'liked', provider: Provider, cover?: string }
 
-export function buildListMeta(songs: LX.Music.MusicInfo[]) {
+/** Playing time of the songs that report one, in seconds. */
+export function playingTime(songs: Array<Pick<LX.Music.MusicInfo, 'interval'>>) {
   let total = 0
   for (const { interval } of songs) {
     if (!interval || !/^\d+(?::[0-5]\d){1,2}$/.test(interval)) continue
     total += interval.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0)
   }
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor(total / 60) % 60
-  const seconds = String(total % 60).padStart(2, '0')
-  const prefix = hours ? hours + ':' + String(minutes).padStart(2, '0') : minutes
-  return { count: songs.length, durationText: prefix + ':' + seconds }
+  return total
 }
 
 type Identity = Pick<LX.Music.MusicInfo, 'source' | 'id'>

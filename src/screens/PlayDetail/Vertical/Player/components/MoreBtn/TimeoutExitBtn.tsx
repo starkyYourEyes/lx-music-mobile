@@ -17,7 +17,7 @@ export default memo(() => {
   return (
     <>
       <Btn accessibilityLabel={global.i18n.t('timeout_exit_tip_off')} icon="music_time" color={timeInfo.active ? theme['c-primary-font-active'] : theme['c-font-label']} onPress={handleShow} />
-      <TimeoutExitEditModal ref={modalRef} timeInfo={timeInfo} />
+      <TimeoutExitEditModal ref={modalRef} />
     </>
   )
 })

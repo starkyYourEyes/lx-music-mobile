@@ -80,7 +80,3 @@ export function reduceComments(state: CommentPage, action: CommentAction): Comme
     }
   }
 }
-
-export function commentPreview(lines: ReadonlyArray<{ text: string }>) {
-  return lines.slice(0, 2).map(line => line.text).join('').trimEnd()
-}

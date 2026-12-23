@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { FlatList, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native'
-import { ActionSheet, IconButton, font, radius, size, space } from '@/components/ui'
-import Text from '@/components/ui/Text'
-import { textBlockHeight } from '@/components/ui/cardLayout'
-import { Icon } from '@/components/common/Icon'
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useSourceListI18n } from '@/components/SourceSelector'
+import { ActionSheet, BrowseTile, ChipBar, EmptyState, radius, space } from '@/components/ui'
+import { browseTileHeight } from '@/components/ui/cardLayout'
 import { getBoardsList } from '@/core/leaderboard'
 import { navigations } from '@/navigation'
 import { useI18n } from '@/lang'
@@ -12,20 +11,21 @@ import boardState, { type BoardItem } from '@/store/leaderboard/state'
 import { useTheme } from '@/store/theme/hook'
 import { getLeaderboardSetting, saveLeaderboardSetting } from '@/utils/data'
 import { toast } from '@/utils/tools'
-import PlatformBar from '../SongList/components/PlatformBar'
+import { tileColor } from '../Search/browseTiles'
 import { handleCollect, handlePlay } from './listAction'
 
 export default function Leaderboard({ initialSource, componentId }: { initialSource?: LX.OnlineSource, componentId: string }) {
   const t = useI18n()
   const theme = useTheme()
-  const scale = useFontSize() * useWindowDimensions().fontScale
-  const cardHeight = Math.max(size.tile, size.iconLarge + 2 * space.medium + textBlockHeight(font.title, 2, scale))
-  const rowHeight = cardHeight + space.medium
+  const { width, height, fontScale } = useWindowDimensions()
+  const columns = width > height ? 4 : 2
+  const rowHeight = browseTileHeight(useFontSize() * fontScale) + space.small
   const [source, setSource] = useState(initialSource)
   const [boards, setBoards] = useState<BoardItem[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [retry, setRetry] = useState(0)
   const [headerHeight, setHeaderHeight] = useState(0)
+  const platforms = useSourceListI18n(boardState.sources)
 
   useEffect(() => {
     if (initialSource) return
@@ -65,43 +65,36 @@ export default function Leaderboard({ initialSource, componentId }: { initialSou
       },
     })
   }
-  return <View style={styles.page}>
-    <FlatList key={source} data={boards} numColumns={2} contentContainerStyle={styles.grid} columnWrapperStyle={styles.columns}
-      keyExtractor={item => item.id} getItemLayout={(_, index) => ({ length: rowHeight, offset: headerHeight + rowHeight * index, index })}
-      ListHeaderComponent={<View style={styles.filters} onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>
-        <PlatformBar sources={boardState.sources} value={source} onChange={next => {
-          setBoards([])
-          setSource(next)
-          void saveLeaderboardSetting({ source: next })
-        }} />
-      </View>}
-      ListEmptyComponent={<TouchableOpacity style={styles.status} disabled={status != 'error'}
-        accessibilityRole={status == 'error' ? 'button' : 'text'} onPress={() => { setRetry(retry + 1) }}>
-        <Text size={font.secondary} color={theme[status == 'error' ? 'c-accent' : 'c-text-sub']}>{t(status == 'error' ? 'list_error' : status == 'loading' ? 'list_loading' : 'no_item')}</Text>
-      </TouchableOpacity>}
-      renderItem={({ item }) => <View style={[styles.cell, { height: rowHeight }]}>
-        <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
-          <TouchableOpacity style={styles.body} accessibilityRole="button" accessibilityLabel={item.name}
-            onPress={() => { openBoard(item) }} onLongPress={() => { showActions(item) }}>
-            <Icon name="leaderboard" rawSize={size.iconLarge} color={theme['c-accent']} />
-            <Text size={font.title} numberOfLines={2} color={theme['c-text']} style={styles.title}>{item.name}</Text>
-          </TouchableOpacity>
-          <View style={styles.menu}><IconButton icon="dots-vertical" accessibilityLabel={t('ui_playlist_more') + ' · ' + item.name}
-            onPress={() => { showActions(item) }} /></View>
+  const cell = [styles.cell, { width: `${100 / columns}%` as const, height: rowHeight }]
+  const empty = status == 'error'
+    ? <EmptyState icon="warning" title={t('ui_load_failed')} action={{ label: t('ui_retry'), onPress: () => { setRetry(retry + 1) } }} />
+    : status == 'ready' ? <EmptyState icon="leaderboard" title={t('no_item')} />
+      : <View style={styles.placeholders}>
+          {Array.from({ length: 4 * columns }, (_, index) => <View key={index} style={cell}><View style={[styles.placeholder, { backgroundColor: theme['c-surface-1'] }]} /></View>)}
         </View>
-      </View>} />
-  </View>
+  return <FlatList key={source + columns} data={boards} numColumns={columns} contentContainerStyle={styles.grid} columnWrapperStyle={styles.columns}
+    keyExtractor={item => item.id} getItemLayout={(_, index) => ({ length: rowHeight, offset: headerHeight + rowHeight * index, index })}
+    ListHeaderComponent={<View style={styles.filters} onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>
+      <ChipBar items={platforms.map(({ label, action }) => ({ label, id: action }))} value={source} onChange={id => {
+        const next = boardState.sources.find(item => item == id)
+        if (!next) return
+        setBoards([])
+        setSource(next)
+        void saveLeaderboardSetting({ source: next })
+      }} />
+    </View>}
+    ListEmptyComponent={empty}
+    renderItem={({ item, index }) => <View style={cell}>
+      <BrowseTile title={item.name} color={tileColor(index)} icon="leaderboard" onPress={() => { openBoard(item) }} onLongPress={() => { showActions(item) }}
+        more={{ label: t('ui_playlist_more') + ' · ' + item.name, onPress: () => { showActions(item) } }} />
+    </View>} />
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  filters: { gap: space.small, paddingVertical: space.small },
+  filters: { paddingBottom: space.small },
   grid: { paddingBottom: space.gutter },
   columns: { paddingHorizontal: space.medium },
-  cell: { width: '50%', paddingHorizontal: space.small / 2, paddingBottom: space.medium },
-  card: { flex: 1, borderRadius: radius.card, overflow: 'hidden' },
-  body: { flex: 1, justifyContent: 'space-between', padding: space.medium },
-  title: { fontWeight: font.bold },
-  menu: { position: 'absolute', right: 0, top: 0 },
-  status: { alignItems: 'center', justifyContent: 'center', minHeight: size.touch },
+  cell: { paddingHorizontal: space.tiny, paddingBottom: space.small },
+  placeholders: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.medium },
+  placeholder: { flex: 1, borderRadius: radius.coverLarge },
 })

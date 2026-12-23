@@ -20,7 +20,7 @@ test('switch help opens its explanation inside the setting row without changing 
   let dialog
   const changes = []
   const ui = { 'react-native': native, './tokens': tokens, '@/store/theme/hook': theme, '@/components/common/Icon': { Icon: 'Icon' } }
-  const { SettingRow } = load('src/components/ui/SettingRow.tsx', { ...ui, './ToggleSwitch': toggleSwitch, './Text': 'Text', './ActionSheet': {} })
+  const { SettingRow } = load('src/components/ui/SettingRow.tsx', { ...ui, './ToggleSwitch': toggleSwitch, './Text': 'Text', './ActionSheet': {}, './SegmentedRow': {} })
   const { IconButton } = load('src/components/ui/IconButton.tsx', ui)
   const CheckBoxItem = load(directory + 'components/CheckBoxItem.tsx', {
     '@/components/ui': { SettingRow, IconButton },
@@ -44,8 +44,7 @@ test('switch help opens its explanation inside the setting row without changing 
 
 test('platform source guidance belongs to the group and each picker keeps its own value', () => {
   const SettingGroup = load(directory + 'components/Section.tsx', {
-    'react-native': native, '@/components/ui/SectionHeader': { SectionHeader: 'Header' }, '@/components/ui/Text': 'Text',
-    '@/components/ui/tokens': tokens, '@/store/theme/hook': theme,
+    'react-native': native, '@/components/ui/Text': 'Text', '@/components/ui/tokens': tokens, '@/store/theme/hook': theme,
   }).default
   const Platforms = load(directory + 'settings/Source/PlatformSources.tsx', {
     '../../components/Section': SettingGroup,
@@ -54,10 +53,11 @@ test('platform source guidance belongs to the group and each picker keeps its ow
     '@/lang': { useI18n: () => key => key }, './useSources': { useSources: () => [{ id: 'custom' }], toSourceMenuItem: item => item },
   }).default
   const group = render(React.createElement(Platforms))
-  const [header, description, rows] = render(group).props.children
-  assert.equal(header.props.title, 'source_sync_platforms')
+  const [header, description, card] = render(group).props.children
+  assert.equal(header.props.children, 'source_sync_platforms')
+  assert.equal(header.props.accessibilityRole, 'header')
   assert.equal(description.props.children, 'source_sync_platform_tip')
-  assert.deepEqual(rows.map(({ props }) => [props.title, props.description, props.control.value]), [
+  assert.deepEqual(card.props.children.map(({ props }) => [props.title, props.description, props.control.value]), [
     ['source_real_kw', undefined, 'custom'], ['source_real_kg', undefined, ''],
   ])
 })
@@ -67,7 +67,7 @@ test('language row opens a sheet with the saved locale checked and changes langu
   let locale = 'zh_tw'
   const { SettingRow } = load('src/components/ui/SettingRow.tsx', {
     'react-native': native, './Text': 'Text', './ToggleSwitch': toggleSwitch, '@/components/common/Icon': { Icon: 'Icon' },
-    '@/store/theme/hook': theme, './tokens': tokens, './ActionSheet': { ActionSheet: { show: options => { sheet = options } } },
+    '@/store/theme/hook': theme, './tokens': tokens, './ActionSheet': { ActionSheet: { show: options => { sheet = options } } }, './SegmentedRow': {},
   })
   const Language = load(directory + 'settings/Basic/Language.tsx', {
     '@/components/ui': { SettingRow },
@@ -80,8 +80,8 @@ test('language row opens a sheet with the saved locale checked and changes langu
   const button = render(row)
   assert.match(button.props.accessibilityLabel, /繁體中文/)
   button.props.onPress()
-  assert.deepEqual(sheet.items.map(item => [item.id, item.label, item.icon]), [
-    ['zh_tw', '繁體中文', 'checkbox-marked'], ['en_us', 'English', 'checkbox-blank-outline'],
+  assert.deepEqual(sheet.items.map(item => [item.id, item.label, item.selected]), [
+    ['zh_tw', '繁體中文', true], ['en_us', 'English', false],
   ])
   sheet.onSelect('en_us')
   assert.equal(locale, 'en_us')

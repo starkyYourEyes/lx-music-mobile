@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { AccessibilityInfo, Animated, ScrollView, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native'
+import { Animated, ScrollView, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native'
 import Text from './Text'
 import { marqueeGap, marqueePlan } from './marqueePlan'
+import { useReduceMotion } from './useReduceMotion'
 
 interface Props {
   children: string
@@ -50,22 +51,7 @@ function ScrollingTitle({ children, size, style, center }: Props) {
 }
 
 export function Marquee(props: Props) {
-  const [reduceMotion, setReduceMotion] = useState(true)
-  useEffect(() => {
-    let useInitialValue = true
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
-      useInitialValue = false
-      setReduceMotion(enabled)
-    })
-    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
-      if (useInitialValue) setReduceMotion(enabled)
-    }).catch(() => {})
-    return () => {
-      useInitialValue = false
-      subscription.remove()
-    }
-  }, [])
-
+  const reduceMotion = useReduceMotion()
   return reduceMotion
     ? <Text numberOfLines={1} ellipsizeMode="tail" size={props.size} style={[props.style, props.center && styles.centerText]}>{props.children}</Text>
     : <ScrollingTitle key={props.children} {...props} />

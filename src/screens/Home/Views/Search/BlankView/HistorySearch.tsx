@@ -14,28 +14,21 @@ export default function HistorySearch({ onSearch }: { onSearch: (word: string) =
   }, [])
 
   if (!words.length) return null
-  return <View>
-    <View style={styles.header}>
-      <View style={styles.title}><SectionHeader title={t('ui_recent_searches')} /></View>
-      <IconButton icon="eraser" accessibilityLabel={t('ui_clear_recent_searches')} onPress={() => {
+  return <View style={styles.section}>
+    <SectionHeader title={t('ui_recent_searches')}>
+      <IconButton quiet icon="remove" accessibilityLabel={t('ui_clear_recent_searches')} onPress={() => {
         clearHistoryList()
         setWords([])
       }} />
-    </View>
-    <View style={styles.words}>
-      <ChipBar items={words.map(word => ({ id: word, label: word }))} value={null} onChange={word => { if (word) onSearch(word) }}
-        onLongPress={word => {
-          const index = words.indexOf(word)
-          if (index < 0) return
-          removeHistoryWord(index)
-          setWords(words.filter(item => item != word))
-        }} />
-    </View>
+    </SectionHeader>
+    <ChipBar items={words.map(word => ({ id: word, label: word }))} value={null} onChange={word => { if (word) onSearch(word) }}
+      onLongPress={word => {
+        const index = words.indexOf(word)
+        if (index < 0) return
+        removeHistoryWord(index)
+        setWords(words.filter(item => item != word))
+      }} />
   </View>
 }
 
-const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
-  title: { flex: 1 },
-  words: { marginBottom: space.small },
-})
+const styles = StyleSheet.create({ section: { marginBottom: space.medium } })

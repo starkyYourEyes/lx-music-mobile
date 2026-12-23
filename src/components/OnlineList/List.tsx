@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, forwardRef, useImperativeHandle } from 'react'
-import { FlatList, type FlatListProps, RefreshControl, View, type ViewToken } from 'react-native'
+import { FlatList, type FlatListProps, View, type ViewToken } from 'react-native'
 
 // import { useMusicList } from '@/store/list/hook'
 import ListItem, { ITEM_HEIGHT, SearchTrack } from './ListItem'
@@ -15,7 +15,7 @@ import { handlePlay } from './listAction'
 import { useSettingValue } from '@/store/setting/hook'
 import { usePlayMusicInfo, useIsPlay } from '@/store/player/hook'
 import { createPlayerMusicIdentity } from '@/core/player/helpers'
-import { size } from '@/components/ui/tokens'
+import { EmptyState, Refresh, Skeleton, size, space } from '@/components/ui'
 
 type FlatListType = FlatListProps<LX.Music.MusicInfoOnline>
 
@@ -26,7 +26,7 @@ export type {
 export interface ListProps {
   onShowMenu: (musicInfo: LX.Music.MusicInfoOnline, index: number, position?: Position, startSelection?: () => void) => void
   onMuiltSelectMode: () => void
-  onSelectAll: (isAll: boolean) => void
+  onSelectAll: (isAll: boolean, count: number) => void
   onRefresh: () => void
   onLoadMore: () => void
   onPlayList?: (index: number) => void
@@ -68,8 +68,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
   rowType,
   searchRows,
 }, ref) => {
-  // const t = useI18n()
-  const theme = useTheme()
+  const t = useI18n()
   const flatListRef = useRef<FlatList>(null)
   const [currentList, setList] = useState<LX.Music.MusicInfoOnline[]>([])
   const [showSource, setShowSource] = useState(false)
@@ -110,8 +109,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
       } else {
         list = []
       }
-      selectedListRef.current = list
-      setSelectedList(list)
+      handleUpdateSelectedList(list)
     },
     getSelectedList() {
       return selectedListRef.current
@@ -126,7 +124,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
 
 
   const handleUpdateSelectedList = (newList: LX.Music.MusicInfoOnline[]) => {
-    onSelectAll(newList.length > 0 && newList.length == currentList.length)
+    onSelectAll(newList.length > 0 && newList.length == currentList.length, newList.length)
     selectedListRef.current = newList
     setSelectedList(newList)
   }
@@ -221,13 +219,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
     const height = searchRows ? size.row : ITEM_HEIGHT
     return { length: height, offset: height * index, index }
   }
-  const refreshControl = useMemo(() => (
-    <RefreshControl
-      colors={[theme['c-accent']]}
-      // progressBackgroundColor={theme.primary}
-      refreshing={status == 'refreshing'}
-      onRefresh={onRefresh} />
-  ), [status, onRefresh, theme])
+  const refreshControl = useMemo(() => <Refresh refreshing={status == 'refreshing'} onRefresh={onRefresh} />, [status, onRefresh])
   const footerInset = visibleMultiSelect && !searchRows ? MULTI_SELECT_BAR_HEIGHT : 0
   const footerComponent = useMemo(() => {
     let label: FooterLabel
@@ -253,10 +245,20 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
     )
   }, [onLoadMore, status, footerInset])
 
+  let empty = null
+  if (searchRows && !currentList.length) {
+    if (status == 'loading') empty = <>{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} variant="row" />)}</>
+    else if (status == 'end') empty = <EmptyState icon="search-2" title={t('search_empty')} />
+    else if (status == 'error') empty = <EmptyState icon="warning" title={t('ui_load_failed')} action={{ label: t('ui_retry'), onPress: onLoadMore }} />
+  }
+
   return (
     <FlatList
       ref={flatListRef}
       style={styles.list}
+      // Room for the button that floats over the end of the list.
+      contentContainerStyle={searchRows && visibleMultiSelect ? { paddingBottom: size.touch + 2 * space.gutter } : undefined}
+      ListEmptyComponent={empty}
       data={currentList}
       numColumns={rowInfo.current.rowNum}
       horizontal={false}
@@ -277,7 +279,7 @@ const List = forwardRef<ListType, ListProps & { searchRows?: SearchRows }>(({
       progressViewOffset={progressViewOffset}
       ListHeaderComponent={ListHeaderComponent}
       refreshControl={refreshControl}
-      ListFooterComponent={footerComponent}
+      ListFooterComponent={searchRows && !currentList.length ? null : footerComponent}
     />
   )
 })
@@ -324,9 +326,7 @@ export const SearchResultsList = forwardRef<ListType, ListProps>((props, ref) =>
   const { musicInfo } = usePlayMusicInfo()
   const playing = useIsPlay()
   const showSource = useSettingValue('list.isShowSource')
-  const sourceNames = useSettingValue('common.sourceNameType')
-  const t = useI18n()
-  const sourceLabel = (source: LX.OnlineSource) => showSource ? t(`source_${sourceNames}_${source}`) : undefined
+  const sourceLabel = (source: LX.OnlineSource) => showSource ? source.toUpperCase() : undefined
   const [visibleKeys, setVisibleKeys] = useState(() => new Set<string>())
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     setVisibleKeys(new Set(viewableItems.map(item => item.key)))

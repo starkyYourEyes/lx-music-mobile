@@ -1,8 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { getAccountRevision, getPlatformStatus, initPlatformAccount, subscribeAccounts, type Provider } from '@/core/platform'
 import { useNeteaseAccountStatus } from '@/store/netease/hook'
 import Text from '@/components/common/Text'
+import { useI18n } from '@/lang'
+import { usePicture } from '@/utils/hooks/usePicture'
 
 export const platformNames = { netease: 'ui_netease', qq_music: 'ui_qq_music', kugou: 'ui_kugou' } as const
 
@@ -48,14 +50,25 @@ export function AccountAvatar({ showName = false }: { showName?: boolean }) {
     for (const provider of ['qq_music', 'kugou'] as const) void initPlatformAccount(provider).catch(() => {})
   }, [])
   const { avatarUrl, nickname } = pickAccountAvatar(accounts, failed)
+  const { picture, fail } = usePicture(avatarUrl, styles.avatar.width)
   return <View style={styles.row}>
-    <Image source={avatarUrl ? { uri: avatarUrl } : require('../../../../doc/images/icon.png')} style={styles.avatar}
-      onError={() => { if (avatarUrl) setFailed(current => new Set([...current, avatarUrl])) }} />
+    <Image source={picture ? { uri: picture } : require('../../../../doc/images/icon.png')} resizeMethod="resize" style={[styles.avatar, !picture && styles.logo]}
+      onError={() => { if (fail() && avatarUrl) setFailed(current => new Set([...current, avatarUrl])) }} />
     {showName ? <Text numberOfLines={1} size={20} style={styles.name}>{nickname ?? 'LX Music'}</Text> : null}
   </View>
 }
+/** Starts every main page: opens the side menu. */
+export function AccountButton() {
+  const t = useI18n()
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_open_menu')} style={styles.button}
+    onPress={() => { global.app_event.changeMenuVisible(true) }}><AccountAvatar /></TouchableOpacity>
+}
+
 const styles = StyleSheet.create({
+  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 40, height: 40, borderRadius: 20 },
+  // The app icon brings its own round corners; a circle would cut into them.
+  logo: { borderRadius: 11 },
   name: { flexShrink: 1, fontWeight: '700' },
 })

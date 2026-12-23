@@ -52,7 +52,7 @@ export default memo(() => {
         <CommentBtn />
         <Btn accessibilityLabel={global.i18n.t('setting_player')} icon="slider" onPress={showSetting} />
       </View>
-      <SettingPopup ref={popupRef} position="left" direction="horizontal" />
+      <SettingPopup ref={popupRef} section="playback" direction="horizontal" />
     </View>
   )
 })

@@ -6,7 +6,7 @@ import Badge, { type BadgeType } from '@/components/common/Badge'
 import { Icon } from '@/components/common/Icon'
 import TrackArtwork from '@/components/TrackArtwork'
 import { TrackRow } from '@/components/ui/TrackRow'
-import { size } from '@/components/ui/tokens'
+import { radius, size } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeH } from '@/utils/pixelRatio'
@@ -49,11 +49,11 @@ interface SearchTrackProps {
 
 export const SearchTrack = ({ item, sourceLabel, isShowAlbumName, isShowInterval, active, playing, visible, selected, onPress, onLongPress, onMore }: SearchTrackProps) => {
   const quality = useQualityTag(item)
-  const badges = quality.type ? [quality.text] : []
-  if (sourceLabel) badges.push(sourceLabel)
+  const badges = sourceLabel ? [sourceLabel] : []
+  if (quality.type) badges.push(quality.text)
   const cover = visible ? item.meta.picUrl ?? undefined : undefined
   return <TrackRow title={item.name} subtitle={[item.singer, isShowAlbumName && item.meta.albumName].filter(Boolean).join(' · ')}
-    cover={cover} artwork={visible && !cover ? <TrackArtwork musicInfo={item} size={size.cover} /> : undefined}
+    cover={cover} artwork={visible && !cover ? <TrackArtwork musicInfo={item} size={size.cover} borderRadius={radius.cover} /> : undefined}
     badges={badges} duration={isShowInterval ? item.interval ?? undefined : undefined} selected={selected} active={active} playing={playing}
     onPress={onPress} onLongPress={onLongPress} onMore={onMore} />
 }

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
-import { BrowseTile, SectionHeader, size, space } from '@/components/ui'
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { platformIcon } from '@/components/PlatformPicker'
+import { BrowseTile, SectionHeader, space } from '@/components/ui'
+import { browseTileHeight } from '@/components/ui/cardLayout'
 import { getTags } from '@/core/songlist'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
+import { useFontSize } from '@/store/common/hook'
 import commonState from '@/store/common/state'
 import leaderboardState from '@/store/leaderboard/state'
 import type { Source } from '@/store/search/music/state'
@@ -14,7 +17,7 @@ import { buildBrowseTiles } from '../browseTiles'
 import HistorySearch from './HistorySearch'
 import HotSearch from './HotSearch'
 
-export default function BlankView({ source, onSearch }: { source: Source, onSearch: (word: string) => void }) {
+export default function BlankView({ source, landscape, onSearch }: { source: Source, landscape: boolean, onSearch: (word: string) => void }) {
   const t = useI18n()
   const showHistory = useSettingValue('search.isShowHistorySearch')
   const showHot = useSettingValue('search.isShowHotSearch')
@@ -22,6 +25,8 @@ export default function BlankView({ source, onSearch }: { source: Source, onSear
   const [tagSource, setTagSource] = useState(songlistState.sources[0])
   const [categories, setCategories] = useState<TagInfo>()
   const [headerHeight, setHeaderHeight] = useState(0)
+  const rowHeight = browseTileHeight(useFontSize() * useWindowDimensions().fontScale) + space.small
+  const columns = landscape ? 4 : 2
 
   useEffect(() => {
     let active = true
@@ -48,23 +53,22 @@ export default function BlankView({ source, onSearch }: { source: Source, onSear
     }, source => t('ui_platform_charts', { platform: t(`source_${nameType}_${source}`) }))
   }, [categories, tagSource, nameType, t])
 
-  return <FlatList data={tiles} numColumns={2} keyboardShouldPersistTaps="handled" keyExtractor={item => item.id}
+  return <FlatList key={columns} data={tiles} numColumns={columns} keyboardShouldPersistTaps="handled" keyExtractor={item => item.id}
     contentContainerStyle={styles.content} columnWrapperStyle={styles.row}
-    getItemLayout={(_, index) => ({ index, length: size.tile + space.small, offset: headerHeight + index * (size.tile + space.small) })}
+    getItemLayout={(_, index) => ({ index, length: rowHeight, offset: headerHeight + index * rowHeight })}
     ListHeaderComponent={<View onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>
       {showHistory && <HistorySearch onSearch={onSearch} />}
-      {showHot && <HotSearch source={source} onSearch={onSearch} />}
+      {showHot && <HotSearch source={source} landscape={landscape} onSearch={onSearch} />}
       <SectionHeader title={t('ui_browse_all')} />
     </View>}
-    renderItem={({ item }) => <View style={styles.cell}>
-      <BrowseTile title={item.title} color={item.color} onPress={() => {
-        navigations.pushBrowseScreen(commonState.componentIds.home!, item.params)
-      }} />
+    renderItem={({ item }) => <View style={[styles.cell, { width: `${100 / columns}%`, height: rowHeight }]}>
+      <BrowseTile title={item.title} color={item.color} icon={item.params.kind == 'leaderboard' && item.params.source ? platformIcon(item.params.source) : undefined}
+        onPress={() => { navigations.pushBrowseScreen(commonState.componentIds.home!, item.params) }} />
     </View>} />
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: space.gutter },
+  content: { paddingTop: space.tiny, paddingBottom: space.gutter },
   row: { paddingHorizontal: space.medium },
-  cell: { width: '50%', height: size.tile + space.small, paddingHorizontal: space.tiny, paddingBottom: space.small },
+  cell: { paddingHorizontal: space.tiny, paddingBottom: space.small },
 })

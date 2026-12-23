@@ -241,6 +241,11 @@ declare global {
       // 'playDetail.isShowLyricProgressSetting': boolean
 
       /**
+       * 播放详情页-封面样式：唱片或方形封面
+       */
+      'playDetail.style.artwork': 'record' | 'cover'
+
+      /**
        * 播放详情页-歌词对齐方式
        */
       'playDetail.style.align': 'center' | 'left' | 'right'

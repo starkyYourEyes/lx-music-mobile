@@ -6,7 +6,8 @@ type Props = AccessibilityProps & Pick<SwitchProps, 'value' | 'onValueChange' | 
 export function getSwitchColors(theme: LX.ActiveTheme, value: boolean, platform: typeof Platform.OS) {
   // Leaving the default white iOS thumb untinted preserves its native shadow.
   const whiteThumb = platform === 'ios' ? undefined : '#FFFFFF'
-  const offTrack = theme.isDark ? theme['c-surface-2'] : '#8A8A8A'
+  // Switches sit on cards, so the empty track has to stand out from both surfaces.
+  const offTrack = theme.isDark ? '#484848' : '#8A8A8A'
   return {
     thumbColor: !value && theme.isDark ? '#B3B3B3' : whiteThumb,
     trackColor: { false: offTrack, true: theme['c-accent'] },

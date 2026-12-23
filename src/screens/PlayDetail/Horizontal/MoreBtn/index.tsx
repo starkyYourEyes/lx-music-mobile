@@ -10,7 +10,7 @@ export default () => {
     <View style={styles.container}>
       <TimeoutExitBtn />
       <MusicAddBtn />
-      <PartyLauncher buttonSize={32} iconSize={22} />
+      <PartyLauncher />
       <PlayModeBtn />
     </View>
   )

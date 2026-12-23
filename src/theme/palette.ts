@@ -20,6 +20,9 @@ const neutrals = {
     'c-text': '#FFFFFF',
     'c-text-sub': '#B3B3B3',
     'c-divider': 'rgba(255,255,255,0.10)',
+    'c-panel': 'rgba(255,255,255,0.08)',
+    'c-danger': '#FF6B70',
+    'c-scrim': 'rgba(0,0,0,0.6)',
   },
   light: {
     'c-bg': '#FFFFFF',
@@ -28,6 +31,9 @@ const neutrals = {
     'c-text': '#121212',
     'c-text-sub': '#6A6A6A',
     'c-divider': 'rgba(0,0,0,0.08)',
+    'c-panel': 'rgba(0,0,0,0.05)',
+    'c-danger': '#D32F3C',
+    'c-scrim': 'rgba(0,0,0,0.45)',
   },
 } as const
 

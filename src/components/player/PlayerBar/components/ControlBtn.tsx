@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet, TouchableOpacity } from 'react-native'
+import { StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { IconButton } from '@/components/ui/IconButton'
 import { PlayButton } from '@/components/ui/PlayButton'
+import { size } from '@/components/ui/tokens'
 import { LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
 import { collectMusic, playNext, playPrev, togglePlay, uncollectMusic } from '@/core/player/player'
@@ -39,23 +40,25 @@ function Favorite() {
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: saved }} disabled={!id || favorite?.id != id}
     accessibilityLabel={t(saved ? 'ui_unfavorite_song' : 'ui_favorite_song')}
     style={styles.button} onPress={saved ? uncollectMusic : collectMusic}>
-    <Icon name={saved ? 'love-fill' : 'love'} rawSize={22} color={theme[saved ? 'c-accent' : 'c-text']} />
+    <Icon name={saved ? 'love-fill' : 'love'} rawSize={size.icon} color={theme[saved ? 'c-accent' : 'c-text']} />
   </TouchableOpacity>
 }
 
 export default function Controls({ horizontal }: { horizontal: boolean }) {
   const t = useI18n()
   const playing = useIsPlay()
+  const { width, fontScale } = useWindowDimensions()
   const [queue, setQueue] = useState(false)
   return <>
-    <Favorite />
+    {/* The song name needs the room on a small screen; the play page has the heart too. */}
+    {width / fontScale >= 340 && <Favorite />}
     {horizontal && <IconButton icon="prevMusic" accessibilityLabel={t('play_prev')} onPress={() => { void playPrev() }} />}
-    <PlayButton playing={playing} size={40} onPress={togglePlay} />
+    <PlayButton tone="plain" playing={playing} size={size.playSmall} onPress={togglePlay} />
     {horizontal && <IconButton icon="nextMusic" accessibilityLabel={t('play_next')} onPress={() => { void playNext() }} />}
-    {horizontal && <IconButton icon="list-order" accessibilityLabel={t('ui_play_queue')} onPress={() => { setQueue(true) }} />}
+    <IconButton icon="queue" accessibilityLabel={t('ui_play_queue')} onPress={() => { setQueue(true) }} />
     {queue && <PlayQueueModal visible onClose={() => { setQueue(false) }} />}
   </>
 }
 const styles = StyleSheet.create({
-  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  button: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 })

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import Text from '@/components/ui/Text'
-import { font, size, space } from '@/components/ui/tokens'
+import { font, radius, size, space } from '@/components/ui/tokens'
 import { LIST_IDS, NAV_MENUS } from '@/config/constant'
 import { setNavActiveId } from '@/core/common'
 import { setActiveList } from '@/core/list'
@@ -34,15 +34,18 @@ export default function Aside() {
   ], [lists, profiles, sort, t])
   const width = Math.round(168 * Math.max(80, Math.min(scale, 140)) / 100)
 
-  return <View style={[styles.rail, { width, paddingTop: inset, backgroundColor: theme['c-surface-1'], borderColor: theme['c-divider'] }]}>
-    <TouchableOpacity style={styles.row} accessibilityRole="button" accessibilityLabel={t('ui_open_menu')}
+  return <View style={[styles.rail, { width, paddingTop: inset + space.tiny, backgroundColor: theme['c-surface-1'] }]}>
+    <TouchableOpacity style={styles.account} accessibilityRole="button" accessibilityLabel={t('ui_open_menu')}
       onPress={() => { global.app_event.changeMenuVisible(true) }}><AccountAvatar /></TouchableOpacity>
-    {NAV_MENUS.map(({ id, icon }) => <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={t(id)}
-      accessibilityState={{ selected: id == active }} onPress={() => { setNavActiveId(id) }}
-      style={[styles.row, id == active && { backgroundColor: theme['c-surface-2'] }]}>
-      <Icon name={icon} rawSize={size.icon} color={theme[id == active ? 'c-accent' : 'c-text-sub']} />
-      <Text numberOfLines={1} style={styles.label} size={font.title}>{t(id)}</Text>
-    </TouchableOpacity>)}
+    {NAV_MENUS.map(({ id, icon, activeIcon }) => {
+      const selected = id == active
+      const color = theme[selected ? 'c-text' : 'c-text-sub']
+      return <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={t(id)} accessibilityState={{ selected }}
+        onPress={() => { setNavActiveId(id) }} style={[styles.row, selected && { backgroundColor: theme['c-surface-2'] }]}>
+        <Icon name={selected ? activeIcon : icon} rawSize={size.icon} color={color} />
+        <Text numberOfLines={1} size={font.card + 1} color={color} style={[styles.label, selected && styles.selected]}>{t(id)}</Text>
+      </TouchableOpacity>
+    })}
     <FlatList style={[styles.lists, { borderColor: theme['c-divider'] }]} data={entries}
       keyExtractor={item => (item.recent ? 'virtual:' : 'my:') + item.id}
       getItemLayout={(_, index) => ({ index, length: size.touch, offset: size.touch * index })}
@@ -54,14 +57,16 @@ export default function Aside() {
           navigations.pushListDetailScreen(home, { kind: 'my', listId: item.id })
         }
       }}>
-        <Text numberOfLines={1} size={font.secondary} style={styles.label}>{item.name}</Text>
+        <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.label}>{item.name}</Text>
       </TouchableOpacity>} />
   </View>
 }
 
 const styles = StyleSheet.create({
-  rail: { maxWidth: '40%', borderRightWidth: StyleSheet.hairlineWidth },
-  row: { height: size.touch, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.medium, gap: space.small },
+  rail: { maxWidth: '40%', paddingHorizontal: space.small },
+  account: { height: size.touch, justifyContent: 'center', paddingHorizontal: space.tiny, marginBottom: space.tiny },
+  row: { height: size.touch, borderRadius: radius.card, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.medium, gap: space.medium },
   label: { flex: 1 },
-  lists: { flex: 1, borderTopWidth: StyleSheet.hairlineWidth },
+  selected: { fontWeight: font.medium },
+  lists: { flex: 1, marginTop: space.small, borderTopWidth: StyleSheet.hairlineWidth },
 })

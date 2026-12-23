@@ -16,9 +16,15 @@ test('landscape lyric settings edit the font size used by the right pane', () =>
       return 180
     } },
     '@/store/theme/hook': { useTheme: () => ({}) }, '@/utils': {}, '../components/SettingPopup': 'Settings', './lyricPosition': {},
+    './Player/components/ControlBtn': 'Controls', './Player/components/PlayInfo': 'Progress',
   }).default
   for (const direction of ['horizontal', 'vertical']) {
     keys.length = 0
+    // Beside the player the lyrics have no header and no controls of their own.
+    for (const onClose of [undefined, () => {}]) {
+      const types = Lyric({ visible: true, direction, onClose }).props.children.filter(Boolean).flatMap(element => [element, ...[element.props.children].flat()]).map(element => element?.type)
+      assert.equal(types.includes('Controls'), !!onClose && direction == 'vertical')
+    }
     const elements = Lyric({ visible: true, direction }).props.children
     const popup = elements.find(element => element?.type == 'Settings')
     assert.equal(popup.props.direction, direction)

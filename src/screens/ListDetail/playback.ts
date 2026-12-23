@@ -6,6 +6,7 @@ import { getPlatformStatus } from '@/core/platform'
 import { recordPlaylistPlay } from '@/store/recommend/recentLists'
 import { playlistFromDetail, type PlaylistDisplay } from '@/store/recommend/recentPlaylists'
 import { playOnlineTrack } from '@/components/OnlineList/listAction'
+import listState from '@/store/list/state'
 import settingState from '@/store/setting/state'
 import recentState from '@/store/recentPlay/state'
 import { DAILY_RECOMMEND_TEMP_LIST_ID } from '@/store/dailyRecommend/action'
@@ -19,6 +20,29 @@ export function availableTrack(params: ListDetailParams, song: LX.Music.MusicInf
   return true
 }
 
+const isCategory = (params: ListDetailParams) => params.kind == 'virtual' && !params.provider && params.id != 'recent' && params.id != 'daily'
+
+/** Name of the temporary queue that this page fills. A personal list is played as itself. */
+export function detailQueueId(params: ListDetailParams) {
+  switch (params.kind) {
+    case 'my': return LIST_IDS.TEMP
+    case 'leaderboard': return 'board__' + params.boardId
+    case 'online': return params.source + '__' + params.id
+    case 'platform': return 'platform_' + params.provider + '_' + params.playlist.id
+    case 'liked': return 'platform_' + params.provider + '_liked'
+  }
+  if (isCategory(params)) return (params.source ?? 'wy') + '__' + params.id
+  if (params.provider && params.provider != 'netease') return 'platform_' + params.provider + '_' + params.id
+  return params.id == 'daily' ? DAILY_RECOMMEND_TEMP_LIST_ID : 'recommend_recent_play'
+}
+
+/** Whether the player goes through this list. */
+export function isCurrentList(params: ListDetailParams, playerListId: string | null) {
+  const localId = personalListId(params)
+  if (localId) return playerListId == localId
+  return playerListId == LIST_IDS.TEMP && listState.tempListMeta.id == detailQueueId(params)
+}
+
 export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.MusicInfo[], index: number, from: 'row' | 'menu' | 'all', display?: PlaylistDisplay) {
   const song = songs[index]
   if (!song || !availableTrack(params, song)) return false
@@ -28,8 +52,7 @@ export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.
     return true
   }
   const playlist = playlistFromDetail(params, display)
-  const category = params.kind == 'virtual' && !params.provider && params.id != 'recent' && params.id != 'daily'
-  if (params.kind == 'online' || params.kind == 'leaderboard' || category) {
+  if (params.kind == 'online' || params.kind == 'leaderboard' || (params.kind == 'virtual' && isCategory(params))) {
     if (song.source == 'local' || song.source == 'webdav') return false
     if (from == 'menu' || (from == 'row' && !settingState.setting['list.isClickPlayList'])) {
       if (!await playOnlineTrack(song)) return false
@@ -46,14 +69,9 @@ export async function playDetailTrack(params: ListDetailParams, songs: LX.Music.
     await playMusicInfo(record, { listId: null, isTempPlay: true, clearTempList: false })
     return true
   }
-  let queueId: string
-  if (params.kind == 'platform') queueId = 'platform_' + params.provider + '_' + params.playlist.id
-  else if (params.kind == 'liked') queueId = 'platform_' + params.provider + '_liked'
-  else if (params.kind == 'virtual' && params.provider && params.provider != 'netease') queueId = 'platform_' + params.provider + '_' + params.id
-  else queueId = params.kind == 'virtual' && params.id == 'daily' ? DAILY_RECOMMEND_TEMP_LIST_ID : 'recommend_recent_play'
   const queue = songs.filter(item => availableTrack(params, item))
   const account = params.kind == 'platform' ? getPlatformStatus(params.provider).profile?.id ?? 'public' : undefined
-  await setTempList(queueId, queue)
+  await setTempList(detailQueueId(params), queue)
   await playList(LIST_IDS.TEMP, queue.findIndex(item => isActiveRow(item, song)))
   if (playlist) await recordPlaylistPlay(playlist, account)
   return true

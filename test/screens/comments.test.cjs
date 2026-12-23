@@ -29,12 +29,6 @@ test('comment retry repeats the failed page and refresh replaces the old results
   assert.equal(empty.status, 'end')
 })
 
-test('collapsed comments expose only the two visible lines to text selection', () => {
-  const { commentPreview } = load('src/screens/Comment/utils.ts', { '@/utils': {}, '@/utils/musicSdk': {} })
-  assert.equal(commentPreview([{ text: 'First line\n' }, { text: 'second line' }, { text: 'hidden reply' }]), 'First line\nsecond line')
-  assert.equal(commentPreview([{ text: 'Short comment' }]), 'Short comment')
-})
-
 test('late Migu comments cannot replace the next-song pagination cursor', async() => {
   const calls = []
   const sdk = load('src/utils/musicSdk/mg/comment.js', {

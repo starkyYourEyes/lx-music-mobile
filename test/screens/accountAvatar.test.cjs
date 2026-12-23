@@ -4,7 +4,7 @@ const load = require('../helpers/load-ts-module.cjs')
 
 const { pickAccountAvatar, qqAvatarUrl } = load('src/screens/Home/Vertical/DrawerAccount.tsx', {
   react: {}, 'react-native': { StyleSheet: { create: styles => styles } }, '@/core/platform': {},
-  '@/store/netease/hook': {}, '@/components/common/Text': 'Text',
+  '@/store/netease/hook': {}, '@/components/common/Text': 'Text', '@/lang': {}, '@/utils/hooks/usePicture': {},
 })
 const out = { loggedIn: false, profile: null }
 const netease = { loggedIn: true, profile: { userId: 1, nickname: '网易', avatarUrl: 'https://wy/a.jpg' } }

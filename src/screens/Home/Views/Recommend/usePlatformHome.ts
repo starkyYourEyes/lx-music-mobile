@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { assertGeneration, generation, getPlatformRecommendation, platformFeedback, recommendationModules, type Provider } from '@/core/platform'
 import { enterPlatformRadio, platformRadioId } from '@/store/privateFm/action'
+import { errorText } from '@/utils/errorText'
 import { toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
-import { favoriteSong } from './components/SongSection'
 import { platformHomeCache } from './platformHome'
 import type { HomeSection } from './homeShelf'
 
@@ -78,13 +78,7 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
       author: '',
       source: provider == 'qq_music' ? 'tx' : 'kg',
     }))
-    const onFeedback: HomeSection['onFeedback'] = provider == 'qq_music' && loggedIn ? async(song, dislike) => {
-      // ♥ 只收藏到本地"我喜欢"，平台同步由列表事件统一处理
-      if (!dislike) {
-        await favoriteSong(song)
-        toast(t('collect_success'))
-        return
-      }
+    const onFeedback: HomeSection['onFeedback'] = provider == 'qq_music' && loggedIn ? async song => {
       const expected = generation(provider)
       assertGeneration(provider, expected)
       await platformFeedback(provider, song, true)
@@ -106,7 +100,7 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
         id,
         title: t('home_guess'),
         songs: value?.songs,
-        radio: { id: platformRadioId(provider, id), onStart: () => { void radio(id).catch(error => { toast(String(error)) }) } },
+        radio: { id: platformRadioId(provider, id), onStart: () => { void radio(id).catch(error => { toast(errorText(error)) }) } },
       }]
     }
     return [{
@@ -117,7 +111,7 @@ export function usePlatformHome(provider: Provider, account: string, loggedIn: b
       songs: value?.songs,
       playlists,
       onFeedback,
-      onRadio: module.continuous ? () => { void radio(id).catch(error => { toast(String(error)) }) } : undefined,
+      onRadio: module.continuous ? () => { void radio(id).catch(error => { toast(errorText(error)) }) } : undefined,
     }]
   })
   return {

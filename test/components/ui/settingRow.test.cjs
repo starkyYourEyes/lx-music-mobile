@@ -11,7 +11,7 @@ function render(props, show, theme = {}) {
   const { SettingRow } = load('src/components/ui/SettingRow.tsx', {
     'react-native': native, './ToggleSwitch': load('src/components/ui/ToggleSwitch.tsx', { 'react-native': native, '@/store/theme/hook': themeHook }),
     './Text': 'Text', '@/components/common/Icon': { Icon: 'Icon' }, '@/store/theme/hook': themeHook,
-    './ActionSheet': { ActionSheet: { show } }, './tokens': load('src/components/ui/tokens.ts'),
+    './ActionSheet': { ActionSheet: { show } }, './SegmentedRow': { SegmentedRow: 'SegmentedRow' }, './tokens': load('src/components/ui/tokens.ts'),
   })
   return SettingRow({ title: 'Storage', ...props })
 }
@@ -24,7 +24,7 @@ test('Android switch colors follow the active mode and state independently of ac
       const child = row.props.children.at(-1)
       const toggle = child.type(child.props)
       assert.equal(toggle.props.thumbColor, isDark && !value ? '#B3B3B3' : '#FFFFFF')
-      assert.deepEqual(toggle.props.trackColor, { false: isDark ? theme['c-surface-2'] : '#8A8A8A', true: '#339966' })
+      assert.deepEqual(toggle.props.trackColor, { false: isDark ? '#484848' : '#8A8A8A', true: '#339966' })
     }
   }
 })
@@ -57,7 +57,7 @@ test('iOS switch colors preserve the native white thumb and use the off track as
     [false, true, undefined], [false, false, undefined],
   ]) {
     const surface = isDark ? '#2A2A2A' : '#E8E8E8'
-    const offTrack = isDark ? surface : '#8A8A8A'
+    const offTrack = isDark ? '#484848' : '#8A8A8A'
     const theme = { isDark, 'c-accent': '#339966', 'c-surface-2': surface, 'c-on-accent': '#000000' }
     assert.deepEqual(getSwitchColors(theme, value, 'ios'), {
       thumbColor, trackColor: { false: offTrack, true: '#339966' }, ios_backgroundColor: offTrack,

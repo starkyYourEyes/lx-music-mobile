@@ -187,12 +187,14 @@ export function pushPlayDetailScreen(componentId: string, skipAnimation = false)
               //   },
               // },
             },
+            // Goes down, where the arrow of the page points and the mini player is.
             pop: {
               content: {
-                translationX: {
+                translationY: {
                   from: 0,
-                  to: windowSizeTools.getSize().width,
-                  duration: 300,
+                  to: windowSizeTools.getSize().height,
+                  duration: 280,
+                  interpolation: { type: 'fastOutSlowIn' },
                 },
               },
             },

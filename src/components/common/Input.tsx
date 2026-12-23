@@ -126,7 +126,7 @@ export default forwardRef<InputType, InputProps>(({ onChangeText, onClearText, c
         {clearBtn
           ? <View style={styles.clearBtnContent}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('ui_clear_input')} style={styles.clearBtn} onPress={clearText}>
-                <Icon name="remove" color={theme['c-text-sub']} size={14} />
+                <Icon name="close" color={theme['c-text-sub']} rawSize={18} />
               </TouchableOpacity>
             </View>
           : null

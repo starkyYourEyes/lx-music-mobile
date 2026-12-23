@@ -34,7 +34,7 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
   const source = params.kind == 'platform' || params.kind == 'liked' ? ({ netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const)[params.provider]
     : params.kind == 'my' ? userList?.source : params.source
   const byline = firstText(data.info?.author, info?.author) ?? (params.kind == 'platform' || params.kind == 'liked' || (params.kind == 'virtual' && params.id == 'daily')
-    ? t(platformNames[params.provider ?? 'netease']) : source ? firstText(names[source]) ?? source.toUpperCase() : t('nav_library'))
+    ? t(platformNames[params.provider ?? 'netease']) : source ? firstText(names[source]) ?? source.toUpperCase() : '')
   const cover = firstText(profile?.coverUrl, params.kind == 'liked' ? params.cover : undefined, info?.img, data.info?.img, data.list[0]?.meta?.picUrl)
   const description = firstText(profile?.description, data.info?.desc, info?.desc)
   let title = firstText(info?.name, data.info?.name) ?? ''
@@ -70,5 +70,7 @@ export function useDetailProfile(params: ListDetailParams, data: DetailPage) {
   }
   const canCollect = params.kind == 'online' || params.kind == 'leaderboard' ||
     (params.kind == 'virtual' && params.id != 'recent' && params.id != 'love' && (!params.provider || params.provider == 'netease'))
-  return { title, byline, cover, description, userList, collect: canCollect ? collect : undefined, copy: copyable ? copy : undefined }
+  const originId = params.kind == 'leaderboard' ? 'board__' + params.boardId : params.kind == 'online' || params.kind == 'virtual' ? params.id : undefined
+  const collected = canCollect && listState.userList.some(list => list.source == source && list.sourceListId == originId)
+  return { title, byline, cover, description, userList, collected, collect: canCollect ? collect : undefined, copy: copyable ? copy : undefined }
 }

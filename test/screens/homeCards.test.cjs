@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const React = require('react')
 const Renderer = require('react-shallow-renderer')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 const directory = 'src/screens/Home/Views/Recommend/components/'
 const tokens = load('src/components/ui/tokens.ts')
@@ -20,14 +21,18 @@ function elements(node, type) {
   return [...(node.type === type ? [node] : []), ...React.Children.toArray(node.props.children).flatMap(child => elements(child, type))]
 }
 
-test('the fixed account header paints the theme background', () => {
+test('the fixed account header paints the theme background and leaves the avatar to the rail in landscape', () => {
+  let landscape = false
   const Header = load(directory + 'AccountHeader.tsx', {
     'react-native': native, '@/components/ui': { ...tokens, ChipBar: 'ChipBar' }, '@/lang': lang,
-    '@/core/platform': {}, '../../../Vertical/DrawerAccount': { AccountAvatar: 'AccountAvatar' },
-    '@/store/theme/hook': { useTheme: () => ({ 'c-bg': '#121212' }) },
+    '@/core/platform': {}, '../../../Vertical/DrawerAccount': { AccountButton: 'AccountButton' },
+    '@/store/theme/hook': { useTheme: () => ({ 'c-bg': '#121212' }) }, '@/utils/hooks': { useHorizontalMode: () => landscape },
   }).default
-  const header = render(Header, { value: 'netease', onChange() {} })
-  assert.equal(Object.assign({}, ...[header.props.style].flat()).backgroundColor, '#121212')
+  for (landscape of [false, true]) {
+    const header = render(Header, { value: 'netease', onChange() {} })
+    assert.equal(Object.assign({}, ...[header.props.style].flat()).backgroundColor, '#121212')
+    assert.equal(elements(header, 'AccountButton').length, landscape ? 0 : 1)
+  }
 })
 
 test('cover cards allow two title lines and reserve one subtitle line', () => {
@@ -56,8 +61,8 @@ test('quick cards share a height that fits two title lines with app and system s
   const Cards = load(directory + 'SpecialCards.tsx', {
     'react-native': { ...native, useWindowDimensions: () => ({ fontScale: 1.6 }) },
     '@/components/ui/cardLayout': load('src/components/ui/cardLayout.ts', { './tokens': tokens }),
-    '@/components/ui': { ...tokens, IconButton: 'Button' }, '@/components/ui/Text': 'Text',
-    '@/components/ui/Cover': { Cover: 'Cover' }, '@/components/common/Icon': { Icon: 'Icon' },
+    '@/components/ui': { ...tokens, IconArt: 'IconArt', IconButton: 'Button' }, '@/components/ui/Text': 'Text',
+    '@/components/ui/Cover': { Cover: 'Cover' },
     '@/lang': lang, '@/store/theme/hook': { useTheme: () => ({}) }, '@/store/common/hook': { useFontSize: () => 1.25 },
   }).default
   const items = [{ kind: 'love', id: '1', title: 'Favorites' }, { kind: 'daily', id: '2', title: 'Daily recommendations' }]
@@ -68,54 +73,66 @@ test('quick cards share a height that fits two title lines with app and system s
   assert.ok(heights[0] >= 78)
 })
 
-test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback on long press', async() => {
+test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback in their menu', async t => {
   const song = { id: 'tx-1', source: 'tx', name: 'Song', singer: 'Singer', meta: {} }
   const favorites = new Map()
+  const i18n = global.i18n
+  global.i18n = { t: key => key }
+  t.after(() => { global.i18n = i18n })
   const feedback = []
   let sheet
   let plays = 0
   const Song = load(directory + 'SongSection.tsx', {
+    '@/utils/errorText': errorTexts,
     'react-native': native,
     '@/components/ui': {
-      ...tokens, ...load('src/components/ui/musicActionItems.ts'), CoverCard: 'CoverCard', IconButton: 'IconButton',
+      ...tokens, ...load('src/components/ui/musicActionItems.ts'), TrackRow: 'TrackRow',
       ActionSheet: { show: options => { sheet = options } },
     },
-    '@/components/MusicAddModal': 'MusicAddModal', '@/lang': lang, '@/config/constant': { LIST_IDS: { LOVE: 'love' } },
-    '@/core/list': {
-      getListMusics: async id => favorites.get(id) ?? [],
-      addListMusics: async(id, songs) => favorites.set(id, [...(favorites.get(id) ?? []), ...songs]),
-      removeListMusics: async(id, ids) => favorites.set(id, favorites.get(id).filter(item => !ids.includes(item.id))),
-    },
+    '@/components/MusicAddModal': 'MusicAddModal', '@/lang': lang,
+    '@/core/favorite': load('src/core/favorite.ts', {
+      '@/utils/errorText': errorTexts,
+      '@/config/constant': { LIST_IDS: { LOVE: 'love' } }, '@/store/setting/state': { setting: {} }, '@/utils/tools': { toast() {} },
+      '@/core/list': {
+        getListMusics: async id => favorites.get(id) ?? [],
+        addListMusics: async(id, songs) => favorites.set(id, [...(favorites.get(id) ?? []), ...songs]),
+        removeListMusics: async(id, ids) => favorites.set(id, favorites.get(id).filter(item => !ids.includes(item.id))),
+      },
+    }),
     '@/core/dislikeList': { hasDislike: () => false }, '@/core/player/tempPlayList': {}, '@/navigation': {},
     '@/store/player/hook': { useIsPlay: () => true, usePlayerMusicInfo: () => song },
-    '@/store/setting/state': { setting: {} }, '@/utils/tools': {}, '../../Mylist/MusicList/listAction': {},
+    '@/utils/tools': {}, '../../Mylist/MusicList/listAction': {},
   }).default
-  const props = { item: song, full: false, componentId: 'home', onPlay: () => { plays++ } }
-  const tree = render(Song, { ...props, onFeedback: async(track, skip) => feedback.push([track, skip]) })
-  const card = elements(tree, 'CoverCard')[0]
-  card.props.onPress()
+  const props = { item: song, componentId: 'home', onPlay: () => { plays++ } }
+  const row = (extra = {}) => elements(render(Song, { ...props, ...extra }), 'TrackRow')[0].props
+  const openMenu = async track => {
+    sheet = undefined
+    track.onMore()
+    while (!sheet) await new Promise(resolve => setImmediate(resolve))
+  }
+  const track = row({ onFeedback: async song => feedback.push(song) })
+  assert.deepEqual([track.title, track.subtitle, track.active, track.playing], ['Song', 'Singer', true, true])
+  track.onPress()
   assert.equal(plays, 1)
-  await card.props.onLongPress()
+  await openMenu(track)
   assert.equal(plays, 1)
   const labels = () => sheet.items.map(item => item.label)
   const select = label => sheet.onSelect(sheet.items.find(item => item.label === label).id)
   assert.deepEqual(labels().sort(), [
     'play', 'play_later', 'add_to', 'copy_name', 'music_source_detail', 'ui_song_comments', 'dislike',
-    'ui_favorite_song', 'home_qq_love', 'home_qq_skip',
+    'ui_favorite_song', 'home_qq_skip',
   ].sort())
   select('ui_favorite_song')
   assert.deepEqual(favorites.get('love'), [song])
-  await card.props.onLongPress()
+  await openMenu(track)
   assert.ok(labels().includes('ui_unfavorite_song'))
   assert.ok(!labels().includes('ui_favorite_song'))
-  select('home_qq_love')
   select('home_qq_skip')
-  assert.deepEqual(feedback, [[song, false], [song, true]])
+  assert.deepEqual(feedback, [song])
   select('ui_unfavorite_song')
   assert.deepEqual(favorites.get('love'), [])
-  assert.equal(elements(tree, 'IconButton').length, 0)
-  await elements(render(Song, props), 'CoverCard')[0].props.onLongPress()
-  assert.ok(!labels().includes('home_qq_love') && !labels().includes('home_qq_skip'))
+  await openMenu(row())
+  assert.ok(!labels().includes('home_qq_skip'))
 })
 
 test('only the private radar card offers independent play, pause and resume', () => {
@@ -123,6 +140,7 @@ test('only the private radar card offers independent play, pause and resume', ()
   let playing = true
   const calls = []
   const Playlist = load(directory + 'PlaylistRail.tsx', {
+    '@/utils/errorText': errorTexts,
     'react-native': native, '@/components/ui': { ...tokens, CoverCard: 'CoverCard', PlayButton: 'PlayButton', IconButton: 'IconButton' },
     '@/lang': lang, '@/config/constant': { LIST_IDS: { TEMP: 'temp' } }, '@/store/list/state': listState,
     '@/store/player/hook': { useIsPlay: () => playing, usePlayInfo: () => ({ playerListId: 'temp' }) },
@@ -153,4 +171,15 @@ test('only the private radar card offers independent play, pause and resume', ()
   assert.deepEqual(calls, [['open', 'radar'], ['wy', 'radar'], 'pause', 'resume'])
   assert.equal(button(card('other')), undefined)
   assert.equal(button(card('radar', 'tx')), undefined)
+})
+
+test('home songs stand three in a column and the next column looks in from the right', () => {
+  const { songColumns, songColumnWidth } = require('../helpers/load-functions.cjs')('src/screens/Home/Views/Recommend/homeShelf.tsx')
+  assert.deepEqual(songColumns([1, 2, 3, 4, 5, 6, 7]), [[1, 2, 3], [4, 5, 6], [7]])
+  assert.deepEqual(songColumns([]), [])
+  for (const [width, columns] of [[320, 1], [411, 1], [659, 1], [720, 2], [1000, 3]]) {
+    const column = songColumnWidth(width)
+    const next = width - columns * column
+    assert.ok(next >= 48 && next < 48 + columns, `${width}: ${next} left for the next column`)
+  }
 })

@@ -1,5 +1,6 @@
 import { getHomeRecommendation } from '@/core/netease'
 import { RECOMMEND_HOME_SECTION_IDS } from '@/config/constant'
+import { loadErrorText } from '@/utils/errorText'
 import state from './state'
 
 const emitRecommendHome = () => {
@@ -112,7 +113,7 @@ const loadSection = async(section: LX.RecommendHomeSectionId, forceRefresh: bool
       if (requestId != state.requestId) return
       mergeRecommendHome(getSectionPatch(section, data))
     } catch (error) {
-      if (requestId == state.requestId) state.sectionErrors[section] = String(error)
+      if (requestId == state.requestId) state.sectionErrors[section] = loadErrorText(error)
     } finally {
       if (requestId == state.requestId) {
         state.loadedSections[section] = true

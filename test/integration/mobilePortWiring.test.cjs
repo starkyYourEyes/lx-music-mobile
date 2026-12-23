@@ -31,8 +31,9 @@ test('primary tabs and search expose the former navigation destinations', () => 
   const tokens = load('src/components/ui/tokens.ts')
   const browse = load('src/screens/Home/Views/Search/BlankView/index.tsx', {
     react: { useEffect() {}, useState: initial => [initial, () => {}], useMemo: fn => fn() },
-    'react-native': { FlatList: 'List', View: 'View', StyleSheet: { create: value => value } },
-    '@/components/ui': { ...tokens, BrowseTile: 'Tile', SectionHeader: 'Header' },
+    'react-native': { FlatList: 'List', View: 'View', StyleSheet: { create: value => value }, useWindowDimensions: () => ({ fontScale: 1 }) },
+    '@/components/PlatformPicker': { platformIcon: source => source + '-mark' }, '@/store/common/hook': { useFontSize: () => 1 },
+    '@/components/ui': { ...tokens, BrowseTile: 'Tile', SectionHeader: 'Header' }, '@/components/ui/cardLayout': { browseTileHeight: () => 72 },
     '@/core/songlist': {}, '@/lang': { useI18n: () => key => key },
     '@/navigation': { navigations: { pushBrowseScreen: (...args) => pushed.push(args) } },
     '@/store/common/state': { componentIds: { home: 'home-stack' } },
@@ -42,7 +43,9 @@ test('primary tabs and search expose the former navigation destinations', () => 
     './HistorySearch': 'History', './HotSearch': 'Hot',
   }).default
   const { data, renderItem } = browse({ source: 'all', onSearch() {} }).props
-  for (const item of data) renderItem({ item }).props.children.props.onPress()
+  const buttons = data.map(item => renderItem({ item }).props.children.props)
+  assert.deepEqual(buttons.map(button => button.icon), ['kg-mark', undefined])
+  for (const button of buttons) button.onPress()
   assert.deepEqual(pushed, [
     ['home-stack', { kind: 'leaderboard', source: 'kg' }],
     ['home-stack', { kind: 'songlist', source: 'wy', tagId: '' }],
@@ -101,11 +104,23 @@ test('recommend screen exposes recent plays and records them only after playback
 })
 
 test('WebDAV list disables every mutating list-level action', () => {
-  const source = read('src/screens/Home/Views/Mylist/MyList/ListMenu.tsx')
-  assert.match(source, /const isWebDAVList = listInfo\.id == LIST_IDS\.WEBDAV/)
-  for (const action of ['sort', 'duplicateMusic', 'import']) {
-    assert.match(source, new RegExp(`action: '${action}', disabled: isWebDAVList`))
+  let sheet
+  const { showListMenu } = load('src/screens/Home/Views/Mylist/MyList/ListMenu.tsx', {
+    '@/components/ui': { ActionSheet: { show: options => { sheet = options } } }, '@/config/constant': { LIST_IDS: { WEBDAV: 'webdav' } },
+    '@/store/list/state': { userList: [], fetchingListStatus: {} }, '@/store/setting/state': { setting: {} }, '@/utils/musicSdk': {},
+  })
+  const ran = []
+  const actions = { sort: () => ran.push('sort'), duplicate: () => ran.push('duplicate'), importFile: () => ran.push('import') }
+  const mutating = ['sort', 'duplicateMusic', 'import']
+  const disabled = id => {
+    showListMenu({ id }, { title: 'List' }, actions)
+    for (const action of mutating) sheet.onSelect(action)
+    return mutating.map(action => !!sheet.items.find(item => item.id === action).disabled)
   }
+  assert.deepEqual(disabled('webdav'), [true, true, true])
+  assert.deepEqual(ran, [])
+  assert.deepEqual(disabled('default'), [false, false, false])
+  assert.deepEqual(ran, ['sort', 'duplicate', 'import'])
 })
 
 test('previous-list persistence captures the non-WebDAV id passed to the throttle', () => {

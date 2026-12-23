@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 const song = (source, id) => ({ id: `${source}_${id}`, name: `${source}-${id}`, singer: 's', source, interval: null, meta: { songId: String(id), albumName: '' } })
@@ -164,10 +165,12 @@ test('liked detail reads the cached liked list and refetches only on refresh', a
 
 test('library platform lists open the liked playlist on the liked page and others as platform playlists', () => {
   const { platformListTarget } = load('src/screens/Home/Views/Mylist/PlatformLists.tsx', {
+    '@/utils/errorText': errorTexts,
     'react-native': {}, '@/components/ui': {}, '@/components/ui/Text': 'Text', '@/lang': {}, '@/core/platform': {},
     '@/core/platform/catalog': {}, '@/core/platform/session': {}, '../../Vertical/DrawerAccount': {}, '@/navigation': {},
     '@/store/common/state': {}, '../Recommend/components/PlatformHub': {}, './LibraryHeader': {}, './MyList/List': 'LibraryList',
     './librarySort': {}, '@/utils/tools': {}, '@/utils/imageUri': load('src/utils/imageUri.ts'),
+    '@/store/theme/hook': {}, '@/store/player/hook': {}, '@/screens/ListDetail/playback': {},
   })
   const cover = 'https://p1.music.126.net/liked.jpg'
   const item = { provider: 'netease', kind: 'created', id: 'netease:1:created:9', sourceListId: '9', name: '我喜欢的音乐', coverUrl: cover, accountKey: '1' }
@@ -187,15 +190,16 @@ test('liked page song menu removes one song directly and asks before removing a 
   let cleared = 0
   const ref = {}
   const TrackActions = load('src/screens/ListDetail/TrackActions.tsx', {
+    '@/utils/errorText': errorTexts,
     react: { forwardRef: fn => fn, useRef: current => ({ current }), useImperativeHandle: (ref, create) => { ref.current = create() } },
     '@/components/ui': { ...load('src/components/ui/musicActionItems.ts'), ActionSheet: { show: async options => { sheet = options } } },
     '@/lang': { useI18n: () => key => key },
     '@/utils/tools': { toast() {}, confirmDialog: async options => { confirms.push(options); return answer } },
     '@/utils/fs': { existsFile: async() => false }, '@/utils/hooks/useUnmounted': { useUnmounted: () => ({ current: false }) },
-    '@/core/list': { getListMusics: async() => [] }, '../Home/Views/Recommend/components/SongSection': {},
+    '@/core/favorite': { isFavorite: async() => true },
     '@/config/constant': { LIST_IDS: { LOVE: 'love', WEBDAV: 'webdav' } }, '@/core/dislikeList': { hasDislike: () => false },
     '@/navigation': {}, '@/components/MusicAddModal': 'Add', '@/components/MusicMultiAddModal': 'Multi',
-    '@/components/MetadataEditModal': 'Metadata', '../Home/Views/Mylist/MusicList/listAction': {},
+    '@/components/MetadataEditModal': 'Metadata', '@/components/TrackArtwork': { knownCover: () => undefined }, '../Home/Views/Mylist/MusicList/listAction': {},
     '../Home/Views/Mylist/MusicList/MusicPositionModal': 'Position', '../Home/Views/Mylist/MusicList/MusicToggleModal': 'Switch',
   }).default
   const a = song('wy', 1)
@@ -211,6 +215,7 @@ test('liked page song menu removes one song directly and asks before removing a 
   await open({ likedRemove })
   const item = sheet.items.find(item => item.id == 'liked_remove')
   assert.equal(item.label, 'liked_remove')
+  assert.ok(!sheet.items.some(item => item.id == 'favorite'), 'one action that removes the song, not two')
   assert.ok(!sheet.items.some(item => item.id == 'remove'))
   sheet.onSelect('liked_remove')
   await tick()
@@ -225,6 +230,7 @@ test('liked page song menu removes one song directly and asks before removing a 
   sheet.onSelect('liked_remove')
   await tick()
   assert.equal(confirms[1].message, 'list_remove_music_multi_tip')
+  assert.deepEqual([confirms[1].confirmButtonText, confirms[1].danger], ['delete', true])
   assert.deepEqual([removed, cleared], [[['wy_1'], ['wy_1', 'wy_2']], 1])
 })
 
@@ -239,7 +245,7 @@ test('liked page plays through a platform queue', async() => {
     '@/core/player/queue': require('../../src/core/player/queue.js'),
     '@/core/player/player': { playList: async(...args) => played.push(args) },
     '@/core/list': { setTempList: async(...args) => queued.push(args) },
-    '@/config/constant': { LIST_IDS: { TEMP: 'temp' } },
+    '@/config/constant': { LIST_IDS: { TEMP: 'temp' } }, '@/store/list/state': {},
     '@/store/recentPlay/state': {}, '@/store/setting/state': { setting: {} }, '@/store/dailyRecommend/action': {},
     '@/components/OnlineList/listAction': {}, '../SonglistDetail/listAction': {}, '../Home/Views/Leaderboard/listAction': {},
   })

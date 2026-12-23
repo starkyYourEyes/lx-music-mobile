@@ -30,9 +30,5 @@ export default {
     state.bgPic = pic
     global.state_event.bgPicUpdated(pic)
   },
-  setSourceNames(names: InitState['sourceNames']) {
-    state.sourceNames = names
-    global.state_event.sourceNamesUpdated(names)
-  },
 }
 

@@ -48,12 +48,13 @@ test('rotating the open player preserves full-screen lyrics and each layout’s 
   const React = require('react')
   const renderer = require('react-shallow-renderer').createRenderer()
   let horizontal = false
+  let hardwareBack
   const Screen = load('src/screens/PlayDetail/index.tsx', {
-    'react-native': { AppState: { currentState: 'active' }, Modal: 'Modal', View: 'View' },
-    '@/utils/hooks': { useHorizontalMode: () => horizontal },
+    'react-native': { AppState: { currentState: 'active' }, View: 'View', StyleSheet: { create: styles => styles } },
+    '@/utils/hooks': { useHorizontalMode: () => horizontal }, '@/utils/hooks/useBackHandler': { useBackHandler: handler => { hardwareBack = handler } },
     '@/navigation': { useNavigationComponentDidAppear() {}, useNavigationComponentDidDisappear() {} },
     '@/core/common': {}, '@/config/constant': {}, '@/components/PageContent': 'Page', '@/components/common/StatusBar': 'Bar',
-    '@/components/ui': { GradientView: 'Gradient' }, '@/core/player/helpers': {}, '@/lang': { useI18n: () => key => key },
+    '@/components/ui': { Backdrop: 'Backdrop' }, './components/Layer': 'Layer', '@/core/player/helpers': {}, '@/lang': { useI18n: () => key => key },
     '@/store/common/hook': { useStatusbarHeight: () => 0 }, '@/store/theme/hook': { useTheme: () => ({}) },
     '@/store/player/hook': { usePlayerMusicInfo: () => ({}), usePlayMusicInfo: () => ({ musicInfo: null }) },
     '@/store/userApi/hook': { useUserApiList: () => [] }, '@/utils/useCoverColor': { useCoverColor: () => '#222' },
@@ -70,22 +71,24 @@ test('rotating the open player preserves full-screen lyrics and each layout’s 
   render()
   const portrait = find('Vertical')
   assert.ok(portrait.onOpenLyrics)
+  assert.equal(hardwareBack(), false, 'without the lyrics the back key leaves the page')
   portrait.scrollProps.onScroll(scroll(320))
   portrait.onOpenLyrics()
-  assert.ok(find('Modal'))
+  assert.ok(find('Lyrics'))
+  assert.equal(find('Layer').shown, false, 'the player below the lyrics is hidden')
   horizontal = true
   render()
-  assert.ok(find('Modal'))
   assert.equal(find('Lyrics').direction, 'horizontal')
   assert.equal(find('Horizontal').visible, false)
-  find('Modal').onRequestClose()
+  assert.equal(hardwareBack(), true)
+  assert.equal(find('Lyrics'), undefined)
   assert.ok(find('Horizontal').visible)
   assert.equal(find('Horizontal').scrollProps.contentOffset.y, 0)
   find('Horizontal').scrollProps.onScroll(scroll(44))
   horizontal = false
   render()
   assert.equal(find('Vertical').scrollProps.contentOffset.y, 320)
-  assert.equal(find('Modal'), undefined)
+  assert.equal(find('Lyrics'), undefined)
   horizontal = true
   render()
   assert.equal(find('Horizontal').scrollProps.contentOffset.y, 44)

@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import PageContent from '@/components/PageContent'
 import Text from '@/components/ui/Text'
 import StatusBar from '@/components/common/StatusBar'
 import { IconButton } from '@/components/ui/IconButton'
+import { font, size, space } from '@/components/ui/tokens'
 import MiniPlayer from '@/components/player/PlayerBar'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { setComponentId } from '@/core/common'
@@ -24,12 +25,18 @@ export default function StackPage({ componentId, name, title, right, children, o
   useEffect(() => { setComponentId(name, componentId) }, [name, componentId])
   return <PageContent>
     <StatusBar />
-    <View style={{ paddingTop: inset, flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
+    <View style={[styles.bar, { height: size.header + inset, paddingTop: inset }]}>
       <IconButton icon="chevron-left" accessibilityLabel={t('back')} onPress={onBack ?? (() => { void pop(componentId) })} />
-      <Text size={22} style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} size={font.sectionTitle} style={styles.title}>{title}</Text>
       {right}
     </View>
-    <View style={{ flex: 1 }}>{children}</View>
+    <View style={styles.page}>{children}</View>
     <MiniPlayer componentId={componentId} />
   </PageContent>
 }
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space.tiny, paddingLeft: space.small, paddingRight: space.gutter - (size.touch - size.icon) / 2 },
+  title: { flex: 1, fontWeight: font.bold },
+  page: { flex: 1 },
+})

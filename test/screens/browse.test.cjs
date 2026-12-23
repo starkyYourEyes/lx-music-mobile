@@ -2,7 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
 
-test('open playlist confirms a nonempty link or ID on the selected platform with a 500-character limit', async() => {
+test('open playlist confirms a nonempty link or ID on the selected platform with a 500-character limit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const slots = []
   let slot = 0
   const react = {
@@ -24,9 +25,7 @@ test('open playlist confirms a nonempty link or ID on the selected platform with
     react,
     'react-native': { View: 'View', StyleSheet: { create: styles => styles } },
     '@/components/common/ConfirmAlert': 'Alert',
-    '@/components/common/Input': 'Input',
-    '@/components/ui/Text': 'Text',
-    '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
+    '@/components/ui/Text': 'Text', '@/components/ui': { ...load('src/components/ui/tokens.ts'), TextField: 'Input' },
     '@/lang': { useI18n: () => key => key },
     '@/store/setting/hook': { useSettingValue: () => 'real' },
     '@/store/theme/hook': { useTheme: () => ({}) },
@@ -48,12 +47,16 @@ test('open playlist confirms a nonempty link or ID on the selected platform with
   render()
   opener.current.show('tx')
   const blank = render()
+  assert.equal(blank.input.clearBtn, false)
+  assert.equal(blank.alert.disabledConfirm, true)
   blank.input.onChangeText('   ')
+  assert.equal(render().alert.disabledConfirm, true)
   render().alert.onConfirm()
   assert.deepEqual(opened, [])
 
   const pasted = '  ' + 'a'.repeat(501) + '  '
   render().input.onChangeText(pasted)
+  assert.equal(render().alert.disabledConfirm, false)
   render().alert.onConfirm()
   assert.deepEqual(opened, [{ id: 'a'.repeat(500), source: 'tx' }])
   assert.deepEqual(visible, [true, false])

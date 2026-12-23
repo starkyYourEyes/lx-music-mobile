@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type ReactElement } from 'react'
-import { FlatList, RefreshControl, StyleSheet, TouchableOpacity, useWindowDimensions, View, type ViewToken } from 'react-native'
-import { CoverCard, CoverVisible, PlaylistRow, font, size, space } from '@/components/ui'
+import { FlatList, StyleSheet, TouchableOpacity, useWindowDimensions, View, type ViewToken } from 'react-native'
+import { CoverCard, CoverVisible, EmptyState, PlaylistRow, Refresh, Skeleton, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { coverCardLabelHeight } from '@/components/ui/cardLayout'
 import { useI18n } from '@/lang'
@@ -45,7 +45,9 @@ export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRef
   const { width, onLayout } = useLayout()
   const [headerHeight, setHeaderHeight] = useState(0)
   const grid = layout == 'grid'
-  const coverSize = Math.max(0, Math.floor((width - space.gutter * 2 - space.medium) / 2))
+  const room = width - space.gutter * 2 + space.medium
+  const columns = grid ? Math.max(2, Math.floor(room / (size.shelfCard + space.medium))) : 1
+  const coverSize = Math.max(0, Math.floor(room / columns) - space.medium)
   const rowHeight = grid ? coverSize + coverCardLabelHeight(appFont * fontScale) + space.small + space.gutter : size.row
 
   useImperativeHandle(ref, () => ({
@@ -62,13 +64,18 @@ export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRef
   const loadMore = () => {
     if (statusRef.current == 'idle' && items.length > 0) onLoadMore()
   }
-  const label = status == 'loading' ? 'list_loading' : status == 'end' ? (items.length ? 'list_end' : 'no_item') : null
-  const retry = <TouchableOpacity accessibilityRole="button" style={styles.footer} onPress={onLoadMore}>
-    <Text size={font.secondary} color={theme['c-accent']}>{t('list_error')}</Text>
-  </TouchableOpacity>
+  let empty = null
+  if (status == 'loading') {
+    empty = grid
+      ? <View style={styles.placeholders}>{Array.from({ length: 2 * columns }, (_, index) => <Skeleton key={index} variant="card" width={coverSize} />)}</View>
+      : <>{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} variant="row" />)}</>
+  } else if (status == 'end') empty = <EmptyState icon="music-folder" title={t(grid ? 'no_item' : 'search_empty')} />
+  else if (status == 'error') empty = <EmptyState icon="warning" title={t('ui_load_failed')} action={{ label: t('ui_retry'), onPress: onLoadMore }} />
+  const label = status == 'loading' ? 'list_loading' : status == 'end' ? 'list_end' : status == 'error' ? 'list_error' : null
+
   return <View style={styles.page} onLayout={onLayout}>
-    {width > 0 && <FlatList key={layout} data={items} keyExtractor={keyFor} extraData={visible}
-      numColumns={grid ? 2 : 1} columnWrapperStyle={grid ? styles.columns : undefined}
+    {width > 0 && <FlatList key={columns} data={items} keyExtractor={keyFor} extraData={visible}
+      numColumns={columns} columnWrapperStyle={grid ? styles.columns : undefined}
       onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={visibility}
       getItemLayout={(_, index) => ({ length: rowHeight, offset: headerHeight + rowHeight * index, index })}
       ListHeaderComponent={header && <View onLayout={event => { setHeaderHeight(event.nativeEvent.layout.height) }}>{header}</View>}
@@ -85,15 +92,17 @@ export default forwardRef<ListType, ListProps>(({ layout = 'grid', header, onRef
         </CoverVisible.Provider>
       }}
       onEndReachedThreshold={0.6} onEndReached={loadMore}
-      refreshControl={<RefreshControl colors={[theme['c-accent']]} tintColor={theme['c-accent']} refreshing={status == 'refreshing'} onRefresh={onRefresh} />}
-      ListFooterComponent={status == 'error' ? retry : label ? <View style={styles.footer}>
-        <Text size={font.secondary} color={theme['c-text-sub']}>{t(label)}</Text>
-      </View> : null} />}
+      refreshControl={<Refresh refreshing={status == 'refreshing'} onRefresh={onRefresh} />}
+      ListEmptyComponent={empty}
+      ListFooterComponent={items.length && label ? <TouchableOpacity accessibilityRole={status == 'error' ? 'button' : 'text'} disabled={status != 'error'} style={styles.footer} onPress={onLoadMore}>
+        <Text size={font.secondary} color={theme[status == 'error' ? 'c-accent' : 'c-text-sub']}>{t(label)}</Text>
+      </TouchableOpacity> : null} />}
   </View>
 })
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
   columns: { paddingHorizontal: space.gutter, columnGap: space.medium },
+  placeholders: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.gutter, columnGap: space.medium, rowGap: space.gutter },
   footer: { minHeight: size.touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.gutter },
 })

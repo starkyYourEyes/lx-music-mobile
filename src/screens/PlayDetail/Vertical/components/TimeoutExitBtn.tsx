@@ -8,7 +8,7 @@ export default function TimeoutExitBtn() {
   const modal = useRef<TimeoutExitEditModalType>(null)
   const timeInfo = useTimeInfo()
   return <>
-    <IconButton icon="music_time" selected={timeInfo.active || timeInfo.isPlayedStop} accessibilityLabel={t('timeout_exit_tip_off')} onPress={() => { modal.current?.show() }} />
-    <TimeoutExitEditModal ref={modal} timeInfo={timeInfo} />
+    <IconButton icon="moon" selected={timeInfo.active || timeInfo.isPlayedStop} accessibilityLabel={t('timeout_exit_title')} onPress={() => { modal.current?.show() }} />
+    <TimeoutExitEditModal ref={modal} />
   </>
 }

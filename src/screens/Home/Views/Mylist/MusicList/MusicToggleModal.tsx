@@ -1,543 +1,140 @@
-import { useRef, useImperativeHandle, forwardRef, useState, useCallback, memo, useEffect } from 'react'
-import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
-import Dialog, { type DialogType } from '@/components/common/Dialog'
-import { FlatList, ScrollView, TouchableOpacity, View, type FlatListProps as _FlatListProps } from 'react-native'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { useTheme } from '@/store/theme/hook'
-import { Icon } from '@/components/common/Icon'
-import { useHorizontalMode, useUnmounted } from '@/utils/hooks'
-import { useI18n } from '@/lang'
-import Button from '@/components/common/Button'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useState } from 'react'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useSourceListI18n } from '@/components/SourceSelector'
-import { searchMusic } from '@/utils/musicSdk'
-import { toNewMusicInfo } from '@/utils'
-import { handleShowMusicSourceDetail, handleToggleSource } from './listAction'
-import { BorderRadius, BorderWidths } from '@/theme'
-import playerState from '@/store/player/state'
+import { Badge, ChipBar, Cover, EmptyState, IconButton, PillButton, Sheet, Skeleton, font, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
 import { LIST_IDS } from '@/config/constant'
-import { addTempPlayList } from '@/core/player/tempPlayList'
 import { playNext } from '@/core/player/player'
+import { addTempPlayList } from '@/core/player/tempPlayList'
+import { useI18n } from '@/lang'
+import playerState from '@/store/player/state'
+import { useTheme } from '@/store/theme/hook'
+import { toNewMusicInfo } from '@/utils'
+import { searchMusic } from '@/utils/musicSdk'
+import { handleShowMusicSourceDetail, handleToggleSource } from './listAction'
 
-type FlatListProps = _FlatListProps<LX.Music.MusicInfoOnline>
-const ITEM_HEIGHT = scaleSizeH(56)
+type Song = LX.Music.MusicInfoOnline
+interface Result {
+  status: 'loading' | 'error' | 'ready'
+  sources: LX.OnlineSource[]
+  songs: Partial<Record<LX.OnlineSource, Song[]>>
+}
+const loading: Result = { status: 'loading', sources: [], songs: {} }
 
-
-const Tabs = <T extends LX.OnlineSource>({ list, source, onChangeSource }: {
-  list: T[]
-  source: T | ''
-  onChangeSource: (source: T) => void
-}) => {
-  const list_t = useSourceListI18n(list)
+const SongText = ({ song, badge }: { song: LX.Music.MusicInfo, badge?: boolean }) => {
   const theme = useTheme()
-  const scrollViewRef = useRef<ScrollView>(null)
-
-  return (
-    <ScrollView ref={scrollViewRef} style={styles.tabContainer} keyboardShouldPersistTaps={'always'} horizontal>
-      {
-        list_t.map(s => (
-          <TouchableOpacity
-            style={{ ...styles.tabButton, borderBottomColor: source == s.action ? theme['c-accent'] : 'transparent' }}
-            onPress={() => {
-              onChangeSource(s.action as T)
-            }}
-            key={s.action}
-          >
-            <Text style={styles.tabButtonText} color={source == s.action ? theme['c-accent'] : theme['c-text']}>{s.label}</Text>
-          </TouchableOpacity>
-        ))
-      }
-    </ScrollView>
-  )
+  return <View style={styles.grow}>
+    <Text numberOfLines={1} size={font.title} color={theme['c-text']}>{song.name}</Text>
+    <View style={styles.line}>
+      {badge && <Badge label={song.source.toUpperCase()} />}
+      <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.grow}>
+        {[song.singer, song.meta.albumName].filter(Boolean).join(' · ')}
+      </Text>
+      <Text size={font.caption} color={theme['c-text-sub']}>{song.interval}</Text>
+    </View>
+  </View>
 }
 
-const Empty = ({ loading, error, onReload }: { loading: boolean, error: boolean, onReload: () => void }) => {
-  const theme = useTheme()
+const Candidate = memo(({ song, selected, onSelect, onPlay }: {
+  song: Song
+  selected: boolean
+  onSelect: (song: Song) => void
+  onPlay: (song: Song) => void
+}) => {
   const t = useI18n()
-  const label = loading
-    ? t('list_loading')
-    : error
-      ? t('list_error')
-      : t('no_item')
-  return (
-    <View style={styles.noitem}>
-      {
-        error ? (
-          <Text accessibilityRole="button" onPress={onReload} color={theme['c-accent']}>{label}</Text>
-        ) : (
-          <Text color={theme['c-text-sub']}>{label}</Text>
-        )
-      }
-    </View>
-  )
-}
-
-const ListItem = memo(({ info, onPlay, onOpenDetail }: {
-  info: LX.Music.MusicInfoOnline
-  onPlay: (info: LX.Music.MusicInfoOnline) => void
-  onOpenDetail: (info: LX.Music.MusicInfoOnline) => void
-}) => {
   const theme = useTheme()
-
-  return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT }} onStartShouldSetResponder={() => true}>
-      {/* <View style={styles.listItemLabel}>
-        <Text style={styles.sn} size={13} color={theme['c-text-sub']}>{info.index + 1}</Text>
-      </View> */}
-      <View style={styles.listItemInfo}>
-        <Text color={theme['c-text']} size={14} numberOfLines={1}>{info.name}</Text>
-        <View style={styles.listItemAlbum}>
-          <Text color={theme['c-text']} size={12} numberOfLines={1}>
-            {info.singer}
-            {
-              info.meta.albumName ? (
-                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
-              ) : null
-            }
-          </Text>
-        </View>
+  return <View style={styles.row}>
+    <TouchableOpacity style={styles.song} accessibilityRole="radio" accessibilityState={{ selected }}
+      accessibilityLabel={[song.name, song.singer, song.meta.albumName, song.interval].filter(Boolean).join(' · ')} onPress={() => { onSelect(song) }}>
+      <View style={[styles.radio, { borderColor: theme[selected ? 'c-accent' : 'c-text-sub'] }]}>
+        {selected && <View style={[styles.dot, { backgroundColor: theme['c-accent'] }]} />}
       </View>
-      <View style={styles.listItemLabel}>
-        {/* <Text style={styles.listItemLabelText} size={13} color={theme['c-300']}>{ info.source }</Text> */}
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{info.interval}</Text>
-      </View>
-      <View style={styles.listItemBtns}>
-        <Button accessibilityLabel={global.i18n.t('music_source_detail') + ' · ' + info.name} style={styles.listItemBtn} onPress={() => { onOpenDetail(info) }}>
-          <Icon name="share" style={{ color: theme['c-text'] }} size={18} />
-        </Button>
-        <Button accessibilityLabel={global.i18n.t('play') + ' · ' + info.name} style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
-          <Icon name="play" style={{ color: theme['c-text'] }} size={18} />
-        </Button>
-      </View>
-    </View>
-  )
-}, (prevProps, nextProps) => {
-  return prevProps.info === nextProps.info
-})
-
-const List = ({ source, lists, onPlay }: {
-  source: LX.OnlineSource | ''
-  lists: Partial<Record<LX.OnlineSource, LX.Music.MusicInfoOnline[]>>
-  onPlay: (info: LX.Music.MusicInfoOnline) => void
-}) => {
-  const [list, setList] = useState<LX.Music.MusicInfoOnline[]>([])
-  const isFirstRef = useRef(true)
-  useEffect(() => {
-    if (isFirstRef.current) {
-      setList(lists[source as LX.OnlineSource] ?? [])
-      isFirstRef.current = false
-      return
-    }
-    requestAnimationFrame(() => {
-      setList(lists[source as LX.OnlineSource] ?? [])
-    })
-  }, [lists, source])
-
-  const openDetail = useCallback((musicInfo: LX.Music.MusicInfoOnline) => {
-    void handleShowMusicSourceDetail(musicInfo)
-  }, [])
-
-  const renderItem = useCallback(({ item }: { item: LX.Music.MusicInfoOnline, index: number }) => {
-    return <ListItem info={item} onPlay={onPlay} onOpenDetail={openDetail} />
-  }, [onPlay, openDetail])
-  const getkey = useCallback<NonNullable<FlatListProps['keyExtractor']>>(item => item.id, [])
-  const getItemLayout = useCallback<NonNullable<FlatListProps['getItemLayout']>>((data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-  }, [])
-
-  return (
-    <FlatList
-      style={styles.list}
-      maxToRenderPerBatch={4}
-      windowSize={8}
-      removeClippedSubviews={true}
-      initialNumToRender={12}
-      data={list}
-      renderItem={renderItem}
-      keyExtractor={getkey}
-      getItemLayout={getItemLayout}
-    />
-  )
-}
-
-const SourceDetail = ({ info, onConfirm, toggleSource }: { info: LX.Music.MusicInfo, onConfirm: (info: LX.Music.MusicInfoOnline) => void, toggleSource: LX.Music.MusicInfoOnline | null }) => {
-  const theme = useTheme()
-  const isHorizontalMode = useHorizontalMode()
-  const t = useI18n()
-
-  return isHorizontalMode ? (
-    <View style={styles.detailContainer}>
-      <View style={styles.detailContainerX}>
-      <View style={styles.detailInfo}>
-        <View style={styles.detailInfoName}>
-          <Text style={styles.detailInfoNameText} color={theme['c-text']} size={13} numberOfLines={2}>
-            {info.name}
-          </Text>
-          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.source}</Text>
-          <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.interval}</Text>
-        </View>
-        <View style={styles.listItemAlbum}>
-          <Text color={theme['c-text']} size={12} numberOfLines={1}>
-            {info.singer}
-            {
-              info.meta.albumName ? (
-                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
-              ) : null
-            }
-          </Text>
-        </View>
-      </View>
-      {
-        toggleSource ? (
-          <>
-            <Text>→</Text>
-            <View style={styles.detailInfo}>
-              <View style={styles.detailInfoName}>
-                <Text style={styles.detailInfoNameText} color={theme['c-text']} size={13} numberOfLines={2}>
-                  {toggleSource.name}
-                </Text>
-                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.source}</Text>
-                <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.interval}</Text>
-              </View>
-              <View style={styles.listItemAlbum}>
-                <Text color={theme['c-text']} size={12} numberOfLines={1}>
-                  {toggleSource.singer}
-                  {
-                    toggleSource.meta.albumName ? (
-                      <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
-                    ) : null
-                  }
-                </Text>
-              </View>
-            </View>
-          </>
-        ) : null
-      }
-      </View>
-      <Button
-        onPress={() => {
-          onConfirm(toggleSource!)
-        }}
-        style={{ ...styles.button, backgroundColor: theme['c-accent'] }}
-        disabled={!toggleSource}
-      >
-        <Text color={theme['c-on-accent']}>{t('music_toggle__confirm')}</Text>
-      </Button>
-    </View>
-  ) : (
-    <View style={styles.detailContainer}>
-      <View style={styles.detailContainerY}>
-        <View style={styles.detailInfo}>
-          <View style={styles.detailInfoName}>
-            <Text style={styles.detailInfoNameText} color={theme['c-text']} size={14} numberOfLines={2}>
-              {info.name}
-            </Text>
-            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.source}</Text>
-            <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{info.interval}</Text>
-          </View>
-          <View style={styles.listItemAlbum}>
-            <Text color={theme['c-text']} size={12} numberOfLines={1}>
-              {info.singer}
-              {
-                info.meta.albumName ? (
-                  <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.meta.albumName})</Text>
-                ) : null
-              }
-            </Text>
-          </View>
-        </View>
-        {
-          toggleSource ? (
-            <>
-              <Text>↓</Text>
-              <View style={styles.detailInfo}>
-                <View style={styles.detailInfoName}>
-                  <Text style={styles.detailInfoNameText} color={theme['c-text']} size={14} numberOfLines={2}>
-                    {toggleSource.name}
-                  </Text>
-                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.source}</Text>
-                  <Text style={styles.detailInfoLabelText} size={12} color={theme['c-accent']}>{toggleSource.interval}</Text>
-                </View>
-                <View style={styles.listItemAlbum}>
-                  <Text color={theme['c-text']} size={12} numberOfLines={1}>
-                    {toggleSource.singer}
-                    {
-                      toggleSource.meta.albumName ? (
-                        <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({toggleSource.meta.albumName})</Text>
-                      ) : null
-                    }
-                  </Text>
-                </View>
-              </View>
-            </>
-          ) : null
-        }
-      </View>
-      <Button
-        onPress={() => {
-          onConfirm(toggleSource!)
-        }}
-        style={{ ...styles.button, backgroundColor: theme['c-accent'] }}
-        disabled={!toggleSource || toggleSource.id == info.id}
-      >
-        <Text color={theme['c-on-accent']}>{t('music_toggle__confirm')}</Text>
-      </Button>
-    </View>
-  )
-}
-
-
-interface ModalType {
-  show: (info: SelectInfo) => void
-}
-const initInfo = {}
-
-const Modal = forwardRef<ModalType, {}>((props, ref) => {
-  const infoRef = useRef<SelectInfo>(initInfo as SelectInfo)
-  const [sourceInfo, setSourceInfo] = useState<{
-    sourceInfo: LX.OnlineSource[]
-    lists: Partial<Record<LX.OnlineSource, LX.Music.MusicInfoOnline[]>>
-    loading: boolean
-    error: boolean
-  }>({ sourceInfo: [], lists: {}, loading: false, error: false })
-  const [source, setSource] = useState<LX.OnlineSource | ''>('')
-  const dialogRef = useRef<DialogType>(null)
-  const isUnmountedRef = useUnmounted()
-  const [toggleSource, setToggleSource] = useState<LX.Music.MusicInfoOnline | null>(null)
-
-  const handlePlay = useCallback((musicInfo: LX.Music.MusicInfoOnline) => {
-    setToggleSource(musicInfo)
-    const isPlaying = !!playerState.playMusicInfo.musicInfo
-    addTempPlayList([{ listId: LIST_IDS.PLAY_LATER, musicInfo, isTop: true }])
-    if (isPlaying) void playNext()
-  }, [])
-
-  const loadData = useCallback((selectInfo: SelectInfo = infoRef.current) => {
-    setSourceInfo({ sourceInfo: [], lists: {}, loading: true, error: false })
-    searchMusic({
-      name: selectInfo.musicInfo.name,
-      singer: selectInfo.musicInfo.singer,
-      source: '',
-    }).then((result: Array<{ source: LX.OnlineSource, list: LX.Music.MusicInfoOnline[] }>) => {
-      if (isUnmountedRef.current) return
-      const tags: LX.OnlineSource[] = []
-      const lists: Partial<Record<LX.OnlineSource, LX.Music.MusicInfoOnline[]>> = {}
-      for (const s of result) {
-        tags.push(s.source)
-        lists[s.source] = s.list.map(s => toNewMusicInfo(s) as LX.Music.MusicInfoOnline)
-      }
-      setSourceInfo({ sourceInfo: tags, lists, loading: false, error: false })
-      if (tags.length) setSource(tags[0])
-    }).catch(() => {
-      if (isUnmountedRef.current) return
-      setSourceInfo({ ...sourceInfo, error: true })
-    })
-  }, [isUnmountedRef, sourceInfo])
-  useImperativeHandle(ref, () => ({
-    show(info) {
-      infoRef.current = info
-      setSource('')
-      loadData(info)
-      requestAnimationFrame(() => {
-        dialogRef.current?.setVisible(true)
-      })
-    },
-  }))
-
-  const confirmToggleSource = useCallback(async(musicInfo: LX.Music.MusicInfoOnline) => {
-    const isClose = await handleToggleSource(infoRef.current.listId, infoRef.current.musicInfo, musicInfo)
-    if (isClose) dialogRef.current?.setVisible(false)
-  }, [])
-
-  return (
-    <Dialog ref={dialogRef}>
-      <View style={styles.container}>
-        {
-          sourceInfo.sourceInfo.length
-            ? (<>
-                <Tabs
-                  list={sourceInfo.sourceInfo}
-                  source={source}
-                  onChangeSource={setSource}
-                />
-                <List
-                  source={source}
-                  lists={sourceInfo.lists}
-                  onPlay={handlePlay}
-                />
-              </>)
-            : <Empty loading={sourceInfo.loading} error={sourceInfo.error} onReload={loadData} />
-        }
-        <SourceDetail info={infoRef.current.musicInfo} onConfirm={confirmToggleSource} toggleSource={toggleSource} />
-      </View>
-    </Dialog>
-  )
+      <SongText song={song} />
+    </TouchableOpacity>
+    <IconButton quiet icon="play-outline" accessibilityLabel={t('play') + ' · ' + song.name} onPress={() => { onPlay(song) }} />
+    <IconButton quiet icon="external" accessibilityLabel={t('music_source_detail') + ' · ' + song.name} onPress={() => { void handleShowMusicSourceDetail(song) }} />
+  </View>
 })
 
 export interface SelectInfo {
   musicInfo: LX.Music.MusicInfo
   listId: string
 }
+
+function SourceSheet({ musicInfo, listId, onClose }: SelectInfo & { onClose: () => void }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const [{ status, sources, songs }, setResult] = useState(loading)
+  const [attempt, setAttempt] = useState(0)
+  const [source, setSource] = useState<LX.OnlineSource>()
+  const [choice, setChoice] = useState<Song | null>(null)
+  const tabs = useSourceListI18n(sources).map(({ action, label }) => ({ id: action, label }))
+
+  useEffect(() => {
+    let active = true
+    setResult(loading)
+    searchMusic({ name: musicInfo.name, singer: musicInfo.singer, source: '' }).then((found: Array<{ source: LX.OnlineSource, list: Song[] }>) => {
+      if (!active) return
+      const sources = found.map(item => item.source)
+      setResult({
+        status: 'ready',
+        sources,
+        songs: Object.fromEntries(found.map(item => [item.source, item.list.map(song => toNewMusicInfo(song) as Song)])),
+      })
+      setSource(sources[0])
+    }).catch(() => { if (active) setResult({ ...loading, status: 'error' }) })
+    return () => { active = false }
+  }, [musicInfo, attempt])
+
+  const play = useCallback((song: Song) => {
+    setChoice(song)
+    const isPlaying = !!playerState.playMusicInfo.musicInfo
+    addTempPlayList([{ listId: LIST_IDS.PLAY_LATER, musicInfo: song, isTop: true }])
+    if (isPlaying) void playNext()
+  }, [])
+  const confirm = async() => {
+    if (choice && await handleToggleSource(listId, musicInfo, choice)) onClose()
+  }
+
+  return <Sheet height={0.85} title={t('toggle_source')} onClose={onClose}
+    header={<View style={[styles.current, { borderBottomColor: theme['c-divider'] }]}>
+      <Cover uri={musicInfo.meta.picUrl ?? undefined} size={size.cover} />
+      <SongText badge song={musicInfo} />
+    </View>}>
+    {tabs.length > 0 && <View style={styles.tabs}>
+      <ChipBar raised items={tabs} value={source ?? null} onChange={id => { if (id) setSource(id as LX.OnlineSource) }} />
+    </View>}
+    <FlatList data={source ? songs[source] : null} keyExtractor={item => item.id} style={styles.grow} extraData={choice}
+      initialNumToRender={10} windowSize={7} getItemLayout={(_, index) => ({ length: size.row, offset: size.row * index, index })}
+      ListEmptyComponent={status == 'loading' ? <><Skeleton variant="row" /><Skeleton variant="row" /><Skeleton variant="row" /></>
+        : status == 'error' ? <EmptyState icon="warning" title={t('ui_load_failed')} action={{ label: t('ui_retry'), onPress: () => { setAttempt(attempt + 1) } }} />
+          : <EmptyState icon="search-2" title={t('search_empty')} />}
+      renderItem={({ item }) => <Candidate song={item} selected={choice?.id == item.id} onSelect={setChoice} onPlay={play} />} />
+    <View style={styles.footer}>
+      <PillButton primary label={t('music_toggle__confirm')} disabled={!choice || choice.id == musicInfo.id} onPress={() => { void confirm() }} />
+    </View>
+  </Sheet>
+}
+
 export interface MusicToggleModalType {
   show: (listInfo: SelectInfo) => void
 }
 
+/** Replaces a song in its list with the same song of another platform. */
 export default forwardRef<MusicToggleModalType, {}>((props, ref) => {
-  const musicAddModalRef = useRef<ModalType>(null)
-  const [visible, setVisible] = useState(false)
-
-  useImperativeHandle(ref, () => ({
-    show(musicInfo) {
-      if (visible) musicAddModalRef.current?.show(musicInfo)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          musicAddModalRef.current?.show(musicInfo)
-        })
-      }
-    },
-  }))
-
-  return (
-    visible
-      ? <Modal ref={musicAddModalRef} />
-      : null
-  )
+  const [info, setInfo] = useState<SelectInfo | null>(null)
+  useImperativeHandle(ref, () => ({ show: setInfo }), [])
+  return info && <SourceSheet musicInfo={info.musicInfo} listId={info.listId} onClose={() => { setInfo(null) }} />
 })
 
-
-const styles = createStyle({
-  container: {
-    flexGrow: 1,
-    flexShrink: 1,
-    width: 600,
-    maxWidth: '100%',
-  },
-  tabContainer: {
-    flexGrow: 0,
-    flexShrink: 0,
-    // paddingLeft: 5,
-    // paddingRight: 5,
-    paddingVertical: 6,
-  },
-  tabButton: {
-    // height: 38,
-    // lineHeight: 38,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-    // width: 80,
-    // backgroundColor: 'rgba(0,0,0,0.1)',
-    borderBottomWidth: BorderWidths.normal3,
-  },
-  tabButtonText: {
-    // height: 38,
-    // lineHeight: 38,
-    textAlign: 'center',
-    paddingHorizontal: 2,
-    paddingVertical: 5,
-  },
-  list: {
-    flexGrow: 1,
-    flexShrink: 1,
-  },
-  listItem: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-  },
-  // sn: {
-  //   width: 38,
-  //   // fontSize: 12,
-  //   textAlign: 'center',
-  //   // backgroundColor: 'rgba(0,0,0,0.2)',
-  //   paddingLeft: 3,
-  //   paddingRight: 3,
-  // },
-  listItemInfo: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    paddingLeft: 15,
-    paddingRight: 5,
-  },
-  listItemAlbum: {
-    flexDirection: 'row',
-    marginTop: 3,
-  },
-  listItemLabel: {
-    flex: 0,
-  },
-  listItemLabelText: {
-    paddingHorizontal: 5,
-  },
-  listItemBtns: {
-    flex: 0,
-    flexDirection: 'row',
-    gap: 5,
-    paddingHorizontal: 8,
-  },
-  listItemBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 8,
-  },
-
-  detailContainer: {
-    flexDirection: 'row',
-    gap: 5,
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-  },
-  detailContainerY: {
-    flexDirection: 'column',
-    flexGrow: 1,
-    flexShrink: 1,
-    gap: 5,
-  },
-  detailContainerX: {
-    flexDirection: 'row',
-    flexGrow: 1,
-    flexShrink: 1,
-    gap: 5,
-    alignItems: 'center',
-  },
-  detailInfo: {
-    flexGrow: 0,
-    flexShrink: 1,
-    flexDirection: 'column',
-    // width: '50%',
-    justifyContent: 'center',
-  },
-  detailInfoName: {
-    gap: 5,
-    flexDirection: 'row',
-    flexGrow: 0,
-    flexShrink: 1,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  detailInfoNameText: {
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    flexShrink: 1,
-    flexGrow: 0,
-  },
-  detailInfoLabelText: {
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  noitem: {
-    flexGrow: 1,
-    flexShrink: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  button: {
-    borderRadius: BorderRadius.normal,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  current: { height: size.row, flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingHorizontal: space.gutter, paddingBottom: space.small, borderBottomWidth: StyleSheet.hairlineWidth },
+  tabs: { paddingVertical: space.tiny },
+  row: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
+  song: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingLeft: space.gutter, paddingRight: space.small },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.tiny, marginTop: 2 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  footer: { paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })
-
-

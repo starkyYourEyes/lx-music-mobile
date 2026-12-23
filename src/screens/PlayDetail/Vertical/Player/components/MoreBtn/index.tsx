@@ -57,6 +57,6 @@ export default function MoreBtn() {
     <IconButton icon="dots-vertical" accessibilityLabel={t('ui_song_more')} onPress={showMenu} />
     <MusicAddModal ref={add} />
     <DesktopLyricEnable ref={desktopLyric} />
-    <SettingPopup ref={settings} section="playback" direction={horizontal ? 'horizontal' : 'vertical'} position={horizontal ? 'left' : 'bottom'} />
+    <SettingPopup ref={settings} section="playback" direction={horizontal ? 'horizontal' : 'vertical'} />
   </>
 }

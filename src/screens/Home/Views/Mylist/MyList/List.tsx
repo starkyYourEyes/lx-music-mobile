@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewToken } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { Cover } from '@/components/ui/Cover'
-import { EmptyState, GradientView, IconButton, font, radius, size, space } from '@/components/ui'
+import { EmptyState, IconArt, IconButton, font, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useFontSize } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -16,7 +16,10 @@ export interface Entry {
   name: string
   cover?: string
   subtitle?: string
-  pinned?: 'love' | 'recent'
+  /** Lists that never have a cover of their own. */
+  art?: 'love' | 'recent' | 'cloud'
+  /** The player goes through this list. */
+  current?: boolean
   group?: LX.List.UserListGroup
   onPress: () => void
   onMore?: () => void
@@ -41,27 +44,18 @@ interface Props {
   landscape: boolean
   header: ReactElement
   scrollKey: string
+  /** The list shows what a search has found. */
+  searching: boolean
   onDrop?: (from: string, to: string) => void
   onVisible?: (ids: string[]) => void
 }
 
-function Artwork({ item, side, visible }: { item: Entry, side: number, visible: boolean }) {
-  const theme = useTheme()
-  const frame = { width: side, height: side, borderRadius: radius.cover }
-  if (item.pinned == 'love') {
-    return <GradientView angle={45} colors={[theme['c-accent'], theme['c-surface-2']]} style={[styles.center, frame]}>
-      <Icon name="love" rawSize={side * 0.48} color={theme['c-text']} />
-    </GradientView>
-  }
-  if (item.pinned == 'recent') {
-    return <View style={[styles.center, frame, { backgroundColor: theme['c-surface-2'] }]}>
-      <Icon name="music_time" rawSize={side * 0.48} color={theme['c-accent']} />
-    </View>
-  }
-  return <Cover uri={visible ? item.cover : undefined} size={side} />
-}
+const artIcons = { love: 'love-fill', recent: 'music_time', cloud: 'cloud' }
+const Artwork = ({ item, side, visible }: { item: Entry, side: number, visible: boolean }) => item.art && !item.cover
+  ? <IconArt icon={artIcons[item.art]} size={side} accent={item.art == 'love'} />
+  : <Cover uri={visible ? item.cover : undefined} size={side} />
 
-export default function LibraryList({ sections, grid, landscape, header, scrollKey, onDrop, onVisible }: Props) {
+export default function LibraryList({ sections, grid, landscape, header, scrollKey, searching, onDrop, onVisible }: Props) {
   const t = useI18n()
   const theme = useTheme()
   const list = useRef<FlatList<Row>>(null)
@@ -157,11 +151,11 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
   }
 
   const renderEntry = (item: Entry, row: number, col: number) => {
-    const subtitle = [item.pinned && t('ui_pinned'), item.subtitle].filter(Boolean).join(' · ')
-    const more = item.onMore && <IconButton icon="dots-vertical" accessibilityLabel={t('ui_playlist_more') + ' · ' + item.name} onPress={item.onMore} />
-    return <View key={item.id} style={[styles.cell, grid && { flex: 0, flexBasis: side },
+    const { subtitle } = item
+    const more = item.onMore && <IconButton quiet icon="dots-vertical" accessibilityLabel={t('ui_playlist_more') + ' · ' + item.name} onPress={item.onMore} />
+    return <View key={item.id} collapsable={false} style={[styles.cell, grid && { flex: 0, flexBasis: side },
       highlight == item.id && { backgroundColor: theme['c-surface-2'] }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={[item.name, subtitle].filter(Boolean).join(' · ')}
+      <Pressable accessibilityRole="button" accessibilityLabel={[item.name, subtitle, item.current && t('phase1_queue_current')].filter(Boolean).join(' · ')}
         style={[styles.main, grid && styles.gridMain]} onPress={item.onPress}
         onLongPress={!item.onMore ? undefined : event => {
           if (!onDrop || !item.group) {
@@ -173,8 +167,11 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
         }}>
         <Artwork item={item} side={side} visible={visible.has(item.id)} />
         <View style={[styles.labels, grid && { justifyContent: 'flex-start', alignSelf: 'stretch', paddingRight: more ? size.touch : 0 }]}>
-          <Text numberOfLines={grid ? 2 : 1} size={font.title} color={theme['c-text']}>{item.name}</Text>
-          {subtitle ? <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{subtitle}</Text> : null}
+          <Text numberOfLines={grid ? 2 : 1} size={grid ? font.card : font.title} style={item.current && styles.current} color={theme[item.current ? 'c-accent' : 'c-text']}>{item.name}</Text>
+          {subtitle ? <View style={styles.detail}>
+            {item.current && <Icon name="playing" rawSize={size.iconSmall} color={theme['c-accent']} />}
+            <Text style={styles.subtitle} numberOfLines={1} size={grid ? font.caption : font.secondary} color={theme['c-text-sub']}>{subtitle}</Text>
+          </View> : null}
         </View>
       </Pressable>
       {grid && more ? <View style={[styles.gridMore, { top: space.tiny + side + space.small }]}>{more}</View> : more}
@@ -197,18 +194,21 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
       onScroll={e => { if (interacted.current) void saveListPosition(positionKey, e.nativeEvent.contentOffset.y) }}
       getItemLayout={(_, index) => ({ index, length: rows[index].length, offset: headerHeight + rows[index].offset })}
       ListHeaderComponent={<View onLayout={e => { setHeaderHeight(e.nativeEvent.layout.height) }}>{header}</View>}
-      ListEmptyComponent={<EmptyState title={t('no_item')} icon="album" />}
+      ListEmptyComponent={<EmptyState title={t(searching ? 'search_empty' : 'no_item')} icon={searching ? 'search-2' : 'music-folder'} />} contentContainerStyle={styles.list}
       renderItem={({ item, index }) => item.heading ?? <View style={[styles.row, { height: item.length }]}>{item.entries.map((entry, col) => renderEntry(entry, index, col))}</View>} />
   </View>
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  row: { flexDirection: 'row', paddingHorizontal: space.gutter, gap: space.medium },
+  list: { paddingBottom: space.large },
+  row: { flexDirection: 'row', paddingLeft: space.gutter, paddingRight: space.gutter, gap: space.medium },
   cell: { flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0, borderRadius: radius.card },
   main: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: space.medium },
   gridMain: { flexDirection: 'column', paddingTop: space.tiny, alignItems: 'flex-start', gap: space.small },
   gridMore: { position: 'absolute', right: 0 },
   labels: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  center: { alignItems: 'center', justifyContent: 'center' },
+  current: { fontWeight: font.medium },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: space.tiny },
+  subtitle: { flexShrink: 1 },
 })

@@ -19,6 +19,20 @@ test('local songs hide comment but keep source switching in personal lists', () 
   assert.ok(!ids.includes('musicSourceDetail'))
 })
 
+test('actions of the page stand in front of the group that hides or removes the song', () => {
+  const { buildMusicActionItems } = load('src/components/ui/musicActionItems.ts')
+  const items = buildMusicActionItems(editableList, {}, [{ id: 'select', label: 'Select' }])
+  assert.deepEqual(items.slice(-3).map(item => item.id), ['select', 'dislike', 'remove'])
+  assert.equal(items.at(-2).group, true)
+})
+
+test('saving a song stands in front of the playlists and says what a tap will do', () => {
+  const shown = favorite => actions({ favorite }).slice(2, 4).map(item => [item.id, item.label, !!item.group])
+  assert.deepEqual(shown(false), [['favorite', 'ui_favorite_song', true], ['add', 'add_to', false]])
+  assert.deepEqual(shown(true), [['favorite', 'ui_unfavorite_song', true], ['add', 'add_to', false]])
+  assert.deepEqual(shown(undefined)[0], ['add', 'add_to', true])
+})
+
 test('non-editable lists hide remove', () => {
   const ids = actions({ listEditable: false }).map(item => item.id)
   for (const action of ['remove', 'move', 'changePosition', 'toggleSource']) assert.ok(!ids.includes(action))
@@ -61,9 +75,8 @@ test('local metadata editing requires an existing file', () => {
 
 function loadSheet(host) {
   return load('src/components/ui/ActionSheet.tsx', {
-    'react-native': { Modal: 'Modal', View: 'View', FlatList: 'List', Pressable: 'Backdrop', TouchableOpacity: 'Button', StyleSheet: { create: value => value } },
-    'react-native-navigation': { Navigation: { registerComponent() {}, showOverlay() { assert.fail('a temporary navigation root owns the dialog') } } },
-    '@/navigation/dialogHost': host,
+    'react-native': { View: 'View', FlatList: 'List', TouchableOpacity: 'Button', StyleSheet: { create: value => value } },
+    '@/navigation/dialogHost': host, './Sheet': { Sheet: 'Sheet' },
     '@/components/common/Icon': { Icon: 'Icon' },
     './musicActionItems': {}, './Text': 'Text', './Cover': {},
     './tokens': load('src/components/ui/tokens.ts'), '@/store/theme/hook': { useTheme: () => ({}) }, '@/lang': { useI18n: () => key => key },
@@ -86,7 +99,7 @@ test('opening a sheet over a dialog uses the mounted host', async() => {
   detach()
 })
 
-test('back, backdrop and selection remove the whole sheet and ignore late presses', async() => {
+test('closing and selecting remove the whole sheet and ignore late presses', async() => {
   const host = load('src/navigation/dialogHost.ts')
   let dialogs = []
   let afterRemoval
@@ -95,20 +108,16 @@ test('back, backdrop and selection remove the whole sheet and ignore late presse
   const actions = []
   const item = { id: 'up', label: 'Up', icon: 'list-order' }
   const options = { items: [item], onSelect: id => { assert.equal(dialogs.length, 0); actions.push(id) } }
-  for (const event of ['back', 'backdrop', 'select']) {
+  for (const event of ['close', 'select']) {
     await ActionSheet.show(options)
     const [entry] = dialogs
-    const modal = ActionSheetDialog({ ...entry.request.options, dismiss: entry.dismiss })
-    const children = modal.props.children.props.children
-    const backdrop = children.find(child => child?.type === 'Backdrop')
-    const list = children.at(-1).props.children.at(-1)
-    const select = list.props.renderItem({ item }).props.onPress
-    if (event === 'back') modal.props.onRequestClose()
-    else if (event === 'backdrop') backdrop.props.onPress()
+    const { onClose, children: list } = ActionSheetDialog({ ...entry.request.options, dismiss: entry.dismiss }).props
+    const select = list.props.renderItem({ item, index: 0 }).props.onPress
+    if (event === 'close') onClose()
     else select()
     assert.deepEqual(dialogs, [])
     select()
-    modal.props.onRequestClose()
+    onClose()
     assert.deepEqual(actions, [], 'a selection may open another dialog and must wait for removal to commit')
     afterRemoval?.()
   }

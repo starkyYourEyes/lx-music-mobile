@@ -1,26 +1,11 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
-import { View, ScrollView } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import Dialog, { type DialogType } from './Dialog'
 import DialogActions from './DialogActions'
-import { createStyle } from '@/utils/tools'
+import Text from '@/components/ui/Text'
+import { font, space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang/index'
-import Text from './Text'
-
-const styles = createStyle({
-  main: {
-    // flexGrow: 0,
-    flexShrink: 1,
-    marginTop: 15,
-    marginLeft: 5,
-    marginRight: 5,
-    marginBottom: 25,
-  },
-  content: {
-    flexGrow: 0,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-})
+import { useTheme } from '@/store/theme/hook'
 
 export interface ConfirmAlertProps {
   onCancel?: () => void
@@ -28,6 +13,7 @@ export interface ConfirmAlertProps {
   onConfirm?: () => void
   keyHide?: boolean
   bgHide?: boolean
+  /** Only where the cancel button does more than closing. */
   closeBtn?: boolean
   title?: string
   text?: string
@@ -49,7 +35,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
   onConfirm = () => {},
   keyHide,
   bgHide,
-  closeBtn,
+  closeBtn = false,
   title = '',
   text = '',
   cancelText = '',
@@ -60,6 +46,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
   reverseBtn = false,
 }: ConfirmAlertProps, ref) => {
   const t = useI18n()
+  const theme = useTheme()
 
   const dialogRef = useRef<DialogType>(null)
 
@@ -76,15 +63,18 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
 
   return (
     <Dialog onHide={onHide} keyHide={keyHide} bgHide={bgHide} closeBtn={closeBtn} title={title} ref={dialogRef}>
-      <View style={styles.main}>
-        <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-          {children ?? <Text>{text}</Text>}
-        </ScrollView>
-      </View>
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} keyboardShouldPersistTaps={'always'}>
+        {children ?? <Text size={font.title - 1} color={theme['c-text']}>{text}</Text>}
+      </ScrollView>
       <DialogActions reverse={reverseBtn} actions={[
         { label: cancelText || t('cancel'), primary: !showConfirm, onPress: handleCancel },
         ...(showConfirm ? [{ label: confirmText || t('confirm'), primary: true, disabled: disabledConfirm, onPress: onConfirm }] : []),
       ]} />
     </Dialog>
   )
+})
+
+const styles = StyleSheet.create({
+  body: { flexGrow: 0, flexShrink: 1 },
+  content: { paddingHorizontal: space.panel, paddingTop: space.tiny },
 })

@@ -22,7 +22,7 @@ const fixtures = [
 ]
 
 const cover = samplePixels => load('src/utils/coverColor.ts', {
-  './color': load('src/utils/color.ts'),
+  './color': load('src/utils/color.ts'), './imageUri': load('src/utils/imageUri.ts'),
   'react-native': { NativeModules: { CoverColor: { samplePixels } } },
 })
 
@@ -100,58 +100,95 @@ test('concurrent requests share sampling and failed covers can be retried', asyn
   assert.ok(lightness(channels(a)) < lightness(channels(b)))
 })
 
-test('cover transitions take 200ms and ignore stale or unmounted requests', async t => {
-  const frames = new Map()
-  let frameId = 0
-  global.requestAnimationFrame = fn => {
-    frames.set(++frameId, fn)
-    return frameId
-  }
-  global.cancelAnimationFrame = id => frames.delete(id)
-  t.after(() => {
-    delete global.requestAnimationFrame
-    delete global.cancelAnimationFrame
-  })
-  t.mock.method(performance, 'now', () => 0)
-  const frame = time => {
-    const callbacks = [...frames.values()]
-    frames.clear()
-    for (const callback of callbacks) callback(time)
-  }
+test('a page changes its cover colour once per cover and ignores stale or unmounted requests', async() => {
   const requests = new Map()
   const updates = []
   let cleanup
   const { useCoverColor } = load('src/utils/useCoverColor.ts', {
     react: {
-      useState: init => [typeof init == 'function' ? init() : init, color => updates.push(color)],
-      useRef: current => ({ current }),
+      useState: init => [init(), color => { updates.push(color) }],
       useEffect: effect => { cleanup = effect() },
     },
     '@/store/theme/hook': { useTheme: () => ({ isDark: true, 'c-accent': '#000' }) },
-    './color': load('src/utils/color.ts'),
     './coverColor': {
-      coverBackground: () => 'rgb(0, 0, 0)',
+      coverBackground: () => 'rgb(0, 0, 0)', knownCoverColor: () => 'rgb(0, 0, 0)',
       getCoverColor: url => new Promise(resolve => requests.set(url, resolve)),
     },
   })
-  useCoverColor('old')
+  assert.equal(useCoverColor('old'), 'rgb(0, 0, 0)')
   cleanup()
   useCoverColor('current')
   requests.get('old')('rgb(0, 0, 150)')
-  await Promise.resolve()
-  assert.equal(frames.size, 0)
   requests.get('current')('rgb(150, 0, 0)')
   await Promise.resolve()
-  frame(100)
-  assert.deepEqual(channels(updates.at(-1)), [75, 0, 0])
-  frame(200)
-  assert.deepEqual(channels(updates.at(-1)), [150, 0, 0])
-  assert.equal(frames.size, 0)
+  assert.deepEqual(updates, ['rgb(150, 0, 0)'])
   cleanup()
   useCoverColor('unmounted')
+  cleanup()
   requests.get('unmounted')('rgb(0, 150, 0)')
   await Promise.resolve()
-  assert.equal(frames.size, 1)
-  cleanup()
-  assert.equal(frames.size, 0)
+  assert.equal(updates.length, 1)
+  cleanup = undefined
+  useCoverColor('covered', false)
+  assert.equal(requests.has('covered'), false, 'a page that is not on screen does not sample')
+})
+
+test('no colour that belongs to nothing shows up before the one of the cover is known', async() => {
+  const colors = cover(async url => { if (url == 'broken') throw Error('404'); return fixtures[1].pixels })
+  let effect
+  const updates = []
+  const { useCoverColor } = load('src/utils/useCoverColor.ts', {
+    react: { useState: init => [init(), color => { updates.push(color) }], useEffect: run => { effect = run } },
+    '@/store/theme/hook': { useTheme: () => ({ isDark: true, 'c-accent': '#00FF00', 'c-surface-1': '#1E1E1E' }) },
+    './coverColor': colors,
+  })
+  const settle = async() => { effect(); await new Promise(resolve => setImmediate(resolve)); return updates.at(-1) }
+  assert.equal(useCoverColor('cover'), '#1E1E1E')
+  const color = await settle()
+  assert.equal(channels(color)[1] < channels(color)[0], true)
+  assert.equal(useCoverColor('cover'), color, 'the next page has the colour from its first frame on')
+  // Without a cover: the accent, or what the caller wants instead.
+  assert.equal(useCoverColor(null), 'rgb(0, 162, 0)')
+  assert.equal(await settle(), 'rgb(0, 162, 0)')
+  assert.equal(useCoverColor(null, true, '#1E1E1E'), 'rgb(30, 30, 30)')
+  assert.equal(await settle(), 'rgb(30, 30, 30)')
+  useCoverColor('broken', true, '#1E1E1E')
+  assert.equal(await settle(), 'rgb(30, 30, 30)')
+})
+
+test('a background fades on the native side and drops the old layer once it is covered', () => {
+  const React = require('react')
+  const Renderer = require('react-shallow-renderer')
+  const fades = []
+  const effects = []
+  const { CrossFade } = load('src/components/ui/CrossFade.tsx', {
+    react: { ...React, useEffect: (effect, deps) => React.useMemo(() => { effects.push(effect) }, deps) },
+    'react-native': {
+      Animated: {
+        View: 'Fade', Value: class { constructor(value) { this.value = value } },
+        timing: (value, options) => ({ start: done => { fades.push({ value, options, done }) }, stop() {} }),
+      },
+      StyleSheet: { absoluteFill: {} }, View: 'View',
+    },
+  })
+  const renderer = new Renderer()
+  const layers = value => {
+    if (value) renderer.render(React.createElement(CrossFade, { value }, color => color))
+    for (const effect of effects.splice(0)) effect()
+    return React.Children.toArray(renderer.getRenderOutput().props.children).map(layer => layer.props.children)
+  }
+  assert.deepEqual(layers('red'), ['red'])
+  assert.equal(fades.length, 0)
+  assert.deepEqual(layers('blue'), ['red', 'blue'])
+  assert.deepEqual([fades[0].value.value, fades[0].options.toValue, fades[0].options.useNativeDriver], [0, 1, true])
+  fades[0].done({ finished: true })
+  assert.deepEqual(layers(), ['blue'])
+  // The next cover arrives before the fade has ended.
+  layers('green')
+  assert.deepEqual(layers('white'), ['green', 'white'])
+  fades[1].done({ finished: true })
+  assert.deepEqual(layers(), ['green', 'white'], 'the end of an old fade does not touch the current one')
+  fades[2].done({ finished: true })
+  assert.deepEqual(layers(), ['white'])
+  renderer.unmount()
 })

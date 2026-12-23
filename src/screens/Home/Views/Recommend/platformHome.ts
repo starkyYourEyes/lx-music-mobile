@@ -1,5 +1,6 @@
 import { getPlatformRecommendation, type Provider, type Recommendation } from '@/core/platform'
 import { getList } from '@/core/songlist'
+import { loadErrorText } from '@/utils/errorText'
 
 interface ModuleState extends Recommendation { loading: boolean, error?: string }
 
@@ -25,7 +26,7 @@ function createCache(provider: Provider, account: string) {
       const songs = skipped.size ? data.songs.filter(song => !skipped.has(song.id)) : data.songs
       update(id, { ...data, songs, loading: false })
     })
-      .catch(error => { update(id, { ...modules[id], loading: false, error: String(error) }) })
+      .catch(error => { update(id, { ...modules[id], loading: false, error: loadErrorText(error) }) })
       .finally(() => { requests.delete(id) })
     requests.set(id, { task, skipped })
     return task

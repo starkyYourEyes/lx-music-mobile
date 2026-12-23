@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 import { Provider as StoreProvider } from '@/store/Provider'
-import { EmptyState, font, radius, space } from '@/components/ui'
+import { EmptyState, PlatformMark, font, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { COMPONENT_IDS, LIST_IDS } from '@/config/constant'
 import { getListMusics } from '@/core/list'
@@ -27,6 +27,7 @@ import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 import { useRecentPlaylists } from '@/store/recommend/recentLists'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
+import { errorText } from '@/utils/errorText'
 import { firstImageUri } from '@/utils/imageUri'
 import { toast } from '@/utils/tools'
 import { useDrawerAccounts } from '../../Vertical/DrawerAccount'
@@ -34,12 +35,12 @@ import AccountHeader from './components/AccountHeader'
 import { PlatformLogin } from './components/PlatformHub'
 import SpecialCards from './components/SpecialCards'
 import { buildQuickGrid, likedTarget, type QuickItem } from './quickGrid'
-import { HomeFeed, playSection, type HomeSection } from './homeShelf'
+import { HomeFeed, homeFailure, playSection, type HomeSection } from './homeShelf'
 import { useNeteaseHome } from './useNeteaseHome'
 import { usePlatformHome } from './usePlatformHome'
 
 const sources = { netease: 'wy', qq_music: 'tx', kugou: 'kg' } as const
-const report = (error: unknown) => { toast(String(error)) }
+const report = (error: unknown) => { toast(errorText(error)) }
 const shelfScreen = 'lxm.HomeShelf'
 let registered = false
 interface PageProps { provider: Provider, componentId: string, selected?: string }
@@ -79,7 +80,10 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   const order = useMemo(() => normalizeRecommendHomeSectionOrder(savedOrder) as LX.RecommendHomeSectionId[], [savedOrder])
   const netease = useNeteaseHome(wy, account, loggedIn, order, componentId)
   const platform = usePlatformHome(provider, account, loggedIn, order, selected)
-  const sections = wy ? netease.sections : platform.sections
+  const loaded = wy ? netease.sections : platform.sections
+  const failure = selected ? undefined : homeFailure(loaded, wy ? netease.state.homeRecommendationError : undefined)
+  // Nothing could be loaded: the page says so once, not every section for itself.
+  const sections = failure ? [] : loaded
   const [refreshing, setRefreshing] = useState(false)
   const [love, setLove] = useState<LX.Music.MusicInfo[]>([])
   const [likedCover, setLikedCover] = useState<string>()
@@ -205,12 +209,15 @@ function AccountHome({ provider, componentId, selected, account, loggedIn }: Pag
   }
   const header = <>
     <SpecialCards items={items} onOpen={openQuick} onToggle={toggle} isPlaying={item => playing && current(item)} />
-    {!loggedIn && <View style={{ margin: space.gutter, padding: space.medium, borderRadius: radius.card, backgroundColor: theme['c-surface-1'] }}>
-      <Text size={font.title}>{t('ui_sign_in_hint')}</Text>
+    {!loggedIn && <View style={[styles.login, { backgroundColor: theme['c-surface-1'] }]}>
+      <View style={styles.loginText}>
+        <PlatformMark provider={provider} size={size.playSmall} />
+        <Text size={font.title} style={styles.hint}>{t('ui_sign_in_hint')}</Text>
+      </View>
       <PlatformLogin provider={provider} onDone={() => { void initPlatformAccount(provider).catch(report) }} />
     </View>}
-    {wy && netease.state.homeRecommendationError && <EmptyState icon="available_updates" title={t('home_load_failed')}
-      action={{ label: t('version_btn_failed'), onPress: refresh }} />}
+    {failure && <EmptyState icon="warning" title={failure == t('ui_load_failed') ? t('home_load_failed') : failure}
+      action={{ label: t('ui_retry'), onPress: refresh }} />}
   </>
   return <HomeFeed key={account} componentId={componentId} selected={selected} header={header} sections={history.length
     ? [...sections, { id: 'recent_playlists', title: t('home_recent_playlists'), playlists: history }] : sections}
@@ -229,3 +236,9 @@ export default function Recommend() {
     {home && <HomePage key={provider} provider={provider} componentId={home} />}
   </View>
 }
+
+const styles = StyleSheet.create({
+  login: { margin: space.gutter, marginTop: space.small, padding: space.gutter, borderRadius: radius.card, gap: space.medium },
+  loginText: { flexDirection: 'row', alignItems: 'center', gap: space.medium },
+  hint: { flex: 1 },
+})

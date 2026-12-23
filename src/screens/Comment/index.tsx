@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import PagerView from 'react-native-pager-view'
 import PageContent from '@/components/PageContent'
 import MiniPlayer from '@/components/player/PlayerBar'
-import { IconButton, font, radius, size, space } from '@/components/ui'
-import Text from '@/components/ui/Text'
+import { ChipBar, EmptyState, IconButton, space } from '@/components/ui'
 import { COMPONENT_IDS } from '@/config/constant'
 import { setComponentId } from '@/core/common'
 import { createPlayerMusicIdentity, getTargetMusicInfo } from '@/core/player/helpers'
 import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
 import playerState from '@/store/player/state'
 import music from '@/utils/musicSdk'
 import { toast } from '@/utils/tools'
@@ -24,7 +22,6 @@ const readCurrentSong = () => {
 
 export default function Comments({ componentId }: { componentId: string }) {
   const t = useI18n()
-  const theme = useTheme()
   const pager = useRef<PagerView>(null)
   const [song, setSong] = useState(readCurrentSong)
   const [active, setActive] = useState<Tab>('hot')
@@ -56,13 +53,9 @@ export default function Comments({ componentId }: { componentId: string }) {
   return <PageContent>
     <Header componentId={componentId} musicInfo={song} />
     <View style={styles.tabs}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {online && tabs.map(({ id, label }, index) => <TouchableOpacity key={id} accessibilityRole="tab"
-          accessibilityLabel={label} accessibilityState={{ selected: active == id }} onPress={() => { pager.current?.setPage(index) }}
-          style={[styles.chip, { backgroundColor: theme[active == id ? 'c-accent' : 'c-surface-2'] }]}>
-          <Text size={font.secondary} color={theme[active == id ? 'c-on-accent' : 'c-text']}>{label}</Text>
-        </TouchableOpacity>)}
-      </ScrollView>
+      <View style={styles.spacer}>
+        {online && <ChipBar items={tabs} value={active} onChange={id => { if (id) pager.current?.setPage(id == 'hot' ? 0 : 1) }} />}
+      </View>
       <IconButton icon="available_updates" accessibilityLabel={t('comment_switch_current')} onPress={switchSong} />
     </View>
     {online
@@ -72,15 +65,13 @@ export default function Comments({ componentId }: { componentId: string }) {
             {visited[tab] && <List active={active == tab} tab={tab} musicInfo={online} onUpdateTotal={updateTotal} />}
           </View>)}
         </PagerView>
-      : <View style={styles.empty}><Text size={font.title}>{t('comment_not support')}</Text></View>}
+      : <View style={[styles.spacer, styles.empty]}><EmptyState icon="comment" title={t('comment_not support')} /></View>}
     <MiniPlayer componentId={componentId} />
   </PageContent>
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, paddingVertical: space.small },
-  chips: { gap: space.small },
-  chip: { minHeight: size.touch, minWidth: size.touch, paddingHorizontal: space.gutter, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  tabs: { flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
   spacer: { flex: 1 },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.gutter },
+  empty: { justifyContent: 'center' },
 })

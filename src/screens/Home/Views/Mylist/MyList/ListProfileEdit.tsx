@@ -1,75 +1,95 @@
-import { useRef, useState, forwardRef, useImperativeHandle } from 'react'
-import { View } from 'react-native'
-import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Input from '@/components/common/Input'
-import Text from '@/components/common/Text'
-import Button from '@/components/common/Button'
-import { useI18n } from '@/lang'
-import { useTheme } from '@/store/theme/hook'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { ChipBar, Cover, PillButton, Sheet, TextField, font, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { updateUserListPosition } from '@/core/list'
 import { applyListProfiles, getListProfiles } from '@/core/listProfile'
 import { isPortableCover, moveWithinGroup, resolveGroup } from '@/core/listProfile/helpers'
-import { updateUserListPosition } from '@/core/list'
-import { useSettingValue } from '@/store/setting/hook'
+import { useI18n } from '@/lang'
 import listState from '@/store/list/state'
+import { useSettingValue } from '@/store/setting/hook'
+import { useTheme } from '@/store/theme/hook'
+import { errorText } from '@/utils/errorText'
 import { toast } from '@/utils/tools'
+
+const coverSize = 76
+const report = (error: any) => { toast(errorText(error)) }
+
+interface Props {
+  list: LX.List.UserListInfo
+  initial: LX.List.UserListProfile
+  onClose: () => void
+}
+
+function ProfileSheet({ list, initial, onClose }: Props) {
+  const t = useI18n()
+  const theme = useTheme()
+  const customOrder = useSettingValue('list.librarySort') == 'custom'
+  const [profile, setProfile] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const cover = profile.coverUrl ?? ''
+
+  /** With an offset the playlist also moves among the others of its group, and the panel stays for the next step. */
+  const save = async(offset?: number) => {
+    if (busy) return
+    if (!listState.userList.some(item => item.id == list.id)) { toast(t('phase1_queue_changed')); return }
+    if (!isPortableCover(cover)) { toast(t('phase1_cover_invalid')); return }
+    setBusy(true)
+    try {
+      await applyListProfiles({ [list.id]: profile })
+      if (offset == null) onClose()
+      else await updateUserListPosition(0, moveWithinGroup(listState.userList, await getListProfiles(), list.id, offset))
+    } catch (error) { report(error) } finally { setBusy(false) }
+  }
+
+  return <Sheet title={t('phase1_profile_edit')} onClose={onClose}
+    header={<Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.name}>{list.name}</Text>}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+      <View style={styles.cover}>
+        <Cover uri={cover && isPortableCover(cover) ? cover : undefined} size={coverSize} />
+        <View style={styles.grow}>
+          <TextField label={t('phase1_cover_url')} value={cover} maxLength={2048} inputMode="url" autoCorrect={false}
+            onChangeText={coverUrl => { setProfile({ ...profile, coverUrl: coverUrl.trim() }) }} />
+        </View>
+      </View>
+      <TextField label={t('phase1_description')} value={profile.description ?? ''} multiline maxLength={4000}
+        onChangeText={description => { setProfile({ ...profile, description }) }} />
+      <View>
+        <Text size={font.secondary} color={theme['c-text-sub']}>{t('phase1_group')}</Text>
+        <ChipBar wrap raised value={profile.group ?? 'mine'} onChange={group => { if (group) setProfile({ ...profile, group: group as LX.List.UserListGroup }) }}
+          items={[{ id: 'mine', label: t('phase1_group_mine') }, { id: 'external', label: t('phase1_group_external') }]} />
+      </View>
+      {customOrder && <View style={styles.move}>
+        <PillButton icon="chevron-up" label={t('phase1_move_up')} disabled={busy} onPress={() => { void save(-1) }} />
+        <PillButton icon="chevron-down" label={t('phase1_move_down')} disabled={busy} onPress={() => { void save(1) }} />
+      </View>}
+    </ScrollView>
+    <View style={styles.footer}>
+      <PillButton label={t('cancel')} onPress={onClose} />
+      <PillButton primary label={t('metadata_edit_modal_confirm')} disabled={busy} onPress={() => { void save() }} />
+    </View>
+  </Sheet>
+}
 
 export interface ListProfileEditType { show: (list: LX.List.UserListInfo) => void }
 
 export default forwardRef<ListProfileEditType, {}>((_, ref) => {
-  const customOrder = useSettingValue('list.librarySort') == 'custom'
-  const t = useI18n()
-  const theme = useTheme()
-  const alertRef = useRef<ConfirmAlertType>(null)
-  const selected = useRef<LX.List.UserListInfo | null>(null)
-  const [profile, setProfile] = useState<LX.List.UserListProfile>({})
-  const [busy, setBusy] = useState(false)
-
+  const [target, setTarget] = useState<Pick<Props, 'list' | 'initial'> | null>(null)
   useImperativeHandle(ref, () => ({
     show(list) {
-      selected.current = list
       void getListProfiles().then(profiles => {
-        if (selected.current !== list) return
-        setProfile({ ...profiles[list.id], group: resolveGroup(list, profiles[list.id]) })
-        alertRef.current?.setVisible(true)
-      }).catch(error => { toast(String(error.message ?? error)) })
+        setTarget({ list, initial: { ...profiles[list.id], group: resolveGroup(list, profiles[list.id]) } })
+      }).catch(report)
     },
-  }))
+  }), [])
+  return target && <ProfileSheet {...target} onClose={() => { setTarget(null) }} />
+})
 
-  const save = async(offset?: number) => {
-    const list = selected.current
-    if (!list || busy) return
-    if (!listState.userList.some(item => item.id == list.id)) { toast(t('phase1_queue_changed')); return }
-    if (!isPortableCover(profile.coverUrl ?? '')) { toast(t('phase1_cover_invalid')); return }
-    setBusy(true)
-    try {
-      await applyListProfiles({ [list.id]: profile })
-      if (offset != null) {
-        const profiles = await getListProfiles()
-        await updateUserListPosition(0, moveWithinGroup(listState.userList, profiles, list.id, offset))
-      } else alertRef.current?.setVisible(false)
-    } catch (error: any) { toast(String(error.message ?? error)) } finally { setBusy(false) }
-  }
-
-  return (
-    <ConfirmAlert ref={alertRef} title={t('phase1_profile_edit')} disabledConfirm={busy} onConfirm={() => { void save() }}>
-      <View style={{ gap: 12 }}>
-        <Text>{selected.current?.name}</Text>
-        <Text size={12}>{t('phase1_cover_url')}</Text>
-        <Input value={profile.coverUrl ?? ''} maxLength={2048} autoCapitalize="none" onChangeText={coverUrl => { setProfile({ ...profile, coverUrl: coverUrl.trim() }) }} style={{ backgroundColor: theme['c-surface-2'] }} />
-        <Text size={12}>{t('phase1_description')}</Text>
-        <Input value={profile.description ?? ''} multiline maxLength={4000} onChangeText={description => { setProfile({ ...profile, description }) }} style={{ minHeight: 80, backgroundColor: theme['c-surface-2'] }} />
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          {(['mine', 'external'] as const).map(group => (
-            <Button key={group} onPress={() => { setProfile({ ...profile, group }) }} style={{ padding: 12, backgroundColor: profile.group == group ? theme['c-surface-2'] : 'transparent' }}>
-              <Text>{t(group == 'mine' ? 'phase1_group_mine' : 'phase1_group_external')}</Text>
-            </Button>
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <Button disabled={busy || !customOrder} onPress={() => { void save(-1) }} style={{ padding: 12 }}><Text>{t('phase1_move_up')}</Text></Button>
-          <Button disabled={busy || !customOrder} onPress={() => { void save(1) }} style={{ padding: 12 }}><Text>{t('phase1_move_down')}</Text></Button>
-        </View>
-      </View>
-    </ConfirmAlert>
-  )
+const styles = StyleSheet.create({
+  name: { paddingHorizontal: space.gutter },
+  body: { padding: space.gutter, gap: space.gutter },
+  cover: { flexDirection: 'row', alignItems: 'flex-end', gap: space.medium },
+  grow: { flex: 1 },
+  move: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small },
+  footer: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.small, paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })

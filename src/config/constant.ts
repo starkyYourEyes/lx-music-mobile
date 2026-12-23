@@ -114,9 +114,9 @@ export const UPDATE_REPO = 'starkyYourEyes/lx-music-mobile'
 
 
 export const NAV_MENUS = [
-  { id: 'nav_home', icon: 'home' },
-  { id: 'nav_search', icon: 'search-2' },
-  { id: 'nav_library', icon: 'album' },
+  { id: 'nav_home', icon: 'home', activeIcon: 'home-fill' },
+  { id: 'nav_search', icon: 'search-2', activeIcon: 'search-bold' },
+  { id: 'nav_library', icon: 'library', activeIcon: 'library-fill' },
 ] as const
 
 export const DRAWER_ENTRIES = [

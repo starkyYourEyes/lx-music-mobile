@@ -23,10 +23,10 @@ export const CoverCard = memo(({ coverNativeID, uri, title, subtitle = '', shape
   const theme = useTheme()
   return (
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={[title, subtitle].filter(Boolean).join(' · ')} onPress={onPress} onLongPress={onLongPress}
-      style={{ width: size, minWidth: sizes.touch, minHeight: sizes.touch, borderRadius: radius.card }}>
+      style={{ width: size, minWidth: sizes.touch, minHeight: sizes.touch, borderRadius: radius.cover }}>
       <Cover nativeID={coverNativeID} uri={uri} size={size} round={shape === 'round'} />
-      <Text numberOfLines={titleLines} ellipsizeMode="tail" size={font.title} color={theme['c-text']} style={{ marginTop: space.small }}>{title || ' '}</Text>
-      {(subtitle || reserveSubtitle) && <Text numberOfLines={1} ellipsizeMode="tail" size={font.secondary} color={theme['c-text-sub']}>{subtitle || ' '}</Text>}
+      <Text numberOfLines={titleLines} ellipsizeMode="tail" size={font.card} color={theme['c-text']} style={{ marginTop: space.small }}>{title || ' '}</Text>
+      {(subtitle || reserveSubtitle) && <Text numberOfLines={1} ellipsizeMode="tail" size={font.caption} color={theme['c-text-sub']}>{subtitle || ' '}</Text>}
     </TouchableOpacity>
   )
 })

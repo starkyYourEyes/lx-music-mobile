@@ -2,10 +2,11 @@ import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } 
 import { FlatList, Modal, ScrollView, TouchableOpacity, View } from 'react-native'
 import Text from '@/components/common/Text'
 import Image from '@/components/common/Image'
+import { PillButton } from '@/components/ui/PillButton'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
+import { errorText } from '@/utils/errorText'
 import { createStyle } from '@/utils/tools'
-import { scaleSizeW } from '@/utils/pixelRatio'
 import {
   cancelPlatformLogin, checkKugouLoginQr, createKugouLoginQr, generation,
   getAccountRevision, getPlatformStatus, initPlatformAccount,
@@ -21,13 +22,10 @@ import { PlatformSwitcher } from './AccountHeader'
 import { playDetailTrack } from '@/screens/ListDetail/playback'
 import LoginQrModal, { LoginQrCode, LoginQrPanel } from './LoginQrModal'
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
 const isPlayable = (song: LX.Music.MusicInfo) => song.source != 'kg' || !!song.meta.hash
-const actionMargin = 3
-const Action = ({ label, onPress, disabled = false }: { label: string, onPress: () => void, disabled?: boolean }) => {
-  const theme = useTheme()
-  return <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.action, { borderColor: theme['c-accent'], opacity: disabled ? 0.5 : 1 }]}><Text size={13}>{label}</Text></TouchableOpacity>
-}
+const Action = ({ label, onPress, disabled = false, primary }: { label: string, onPress: () => void, disabled?: boolean, primary?: boolean }) => (
+  <PillButton label={label} primary={primary} disabled={disabled} onPress={onPress} />
+)
 export const PlatformLogin = ({ provider, onDone, buttonInset }: { provider: Provider, onDone: () => void, buttonInset?: number }) => {
   const t = useI18n()
   const [visible, setVisible] = useState(false)
@@ -66,16 +64,16 @@ export const PlatformLogin = ({ provider, onDone, buttonInset }: { provider: Pro
   }, [provider, visible, refresh, t])
   const openQQ = async(desktop: boolean) => {
     setBusy(true)
-    setMessage('正在打开 QQ 音乐官方授权页…')
-    try { await loginQQ(desktop); if (mounted.current) { setMessage('登录成功'); done.current() } } catch (error) { if (mounted.current) setMessage(errorText(error)) } finally { if (mounted.current) setBusy(false) }
+    setMessage(t('ui_qq_opening'))
+    try { await loginQQ(desktop); if (mounted.current) { setMessage(t('ui_login_done')); done.current() } } catch (error) { if (mounted.current) setMessage(errorText(error)) } finally { if (mounted.current) setBusy(false) }
   }
   const close = useCallback(() => { setVisible(false) }, [])
   return <View>
-    <View style={[styles.actions, buttonInset != null && { paddingHorizontal: Math.max(0, buttonInset - scaleSizeW(actionMargin)) }]}>
+    <View style={[styles.actions, buttonInset != null && { paddingHorizontal: buttonInset }]}>
       {provider == 'qq_music' ? <>
-        <Action label={t('ui_qq_device')} disabled={busy} onPress={() => { void openQQ(false) }} />
+        <Action primary label={t('ui_qq_device')} disabled={busy} onPress={() => { void openQQ(false) }} />
         <Action label={t('ui_qq_remote')} disabled={busy} onPress={() => { void openQQ(true) }} />
-      </> : <Action label={t('ui_login_platform', { platform: t(provider == 'netease' ? 'ui_netease' : 'ui_kugou') })} onPress={() => { setVisible(true) }} />}
+      </> : <Action primary label={t('ui_login_platform', { platform: t(provider == 'netease' ? 'ui_netease' : 'ui_kugou') })} onPress={() => { setVisible(true) }} />}
     </View>
     {message && provider == 'qq_music' ? <Text size={12} style={styles.message}>{message}</Text> : null}
     {provider == 'netease' ? <LoginQrModal visible={visible} onClose={close} /> : null}
@@ -190,8 +188,7 @@ const styles = createStyle({
   flex: { flex: 1 },
   section: { padding: 20 },
   heading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingVertical: 4 },
-  action: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderRadius: 8, margin: actionMargin },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   message: { marginHorizontal: 12, marginVertical: 6 },
   song: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingVertical: 5, paddingHorizontal: 6 },
   cover: { width: 44, height: 44, borderRadius: 10, marginRight: 10 },

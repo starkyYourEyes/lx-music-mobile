@@ -4,7 +4,8 @@ import { isHorizontalMode } from '@/utils/common'
 export function getDetailLayout(width: number, height: number, viewport: number, scale: number) {
   const percent = Math.min(140, Math.max(80, scale))
   if (!isHorizontalMode(width, height)) {
-    return { horizontal: false, coverSize: Math.round(width * 0.6 * percent / 100) } as const
+    // The title stands beside the sleeve, so it never takes more than two fifths of the width.
+    return { horizontal: false, coverSize: Math.round(Math.min(width * 0.4, Math.min(width, 520) * 0.32 * percent / 100)) } as const
   }
 
   const maxHeaderHeight = Math.max(0, Math.floor(viewport - size.row))

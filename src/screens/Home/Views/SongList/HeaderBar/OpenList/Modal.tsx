@@ -1,9 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Input from '@/components/common/Input'
+import { type InputType } from '@/components/common/Input'
+import { TextField, font, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
-import { font, size, space } from '@/components/ui/tokens'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -18,6 +18,7 @@ export default forwardRef<ModalType, Props>(({ onOpenId }, ref) => {
   const theme = useTheme()
   const sourceNames = useSettingValue('common.sourceNameType')
   const alert = useRef<ConfirmAlertType>(null)
+  const input = useRef<InputType>(null)
   const pending = useRef<symbol>()
   const [source, setSource] = useState<LX.OnlineSource>('kw')
   const [text, setText] = useState('')
@@ -27,6 +28,8 @@ export default forwardRef<ModalType, Props>(({ onOpenId }, ref) => {
       setSource(platform)
       setText('')
       alert.current?.setVisible(true)
+      // The keyboard only comes up for a window that is already shown.
+      setTimeout(() => { input.current?.focus() }, 300)
     },
   }), [])
 
@@ -48,13 +51,11 @@ export default forwardRef<ModalType, Props>(({ onOpenId }, ref) => {
     }
   }
 
-  return <ConfirmAlert ref={alert} title={t('ui_open_playlist_id')} disabledConfirm={!text.trim()}
+  return <ConfirmAlert ref={alert} title={t('ui_open_playlist_id')} confirmText={t('songlist_open')} disabledConfirm={!text.trim()}
     onConfirm={() => { void confirm() }} onHide={() => { pending.current = undefined }}>
     <View style={styles.content}>
-      <Text size={font.title} color={theme['c-text']}>{t(`source_${sourceNames}_${source}`)}</Text>
-      <Input autoFocus clearBtn value={text} onChangeText={setText}
-        placeholder={t('songlist_open_input_placeholder')} accessibilityLabel={t('songlist_open_input_placeholder')}
-        style={[styles.input, { backgroundColor: theme['c-surface-2'] }]} returnKeyType="go" onSubmitEditing={() => { void confirm() }} />
+      <TextField ref={input} label={t(`source_${sourceNames}_${source}`)} clearBtn={!!text} value={text} onChangeText={setText} autoCapitalize="none" autoCorrect={false}
+        placeholder={t('songlist_open_input_placeholder')} returnKeyType="go" onSubmitEditing={() => { void confirm() }} />
       <Text size={font.secondary} color={theme['c-text-sub']}>{t('songlist_open_input_tip')}</Text>
     </View>
   </ConfirmAlert>
@@ -62,5 +63,4 @@ export default forwardRef<ModalType, Props>(({ onOpenId }, ref) => {
 
 const styles = StyleSheet.create({
   content: { gap: space.medium },
-  input: { minHeight: size.touch, paddingHorizontal: space.small },
 })

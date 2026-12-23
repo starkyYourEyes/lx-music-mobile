@@ -29,7 +29,8 @@ export function useNeteaseHome(active: boolean, account: string, loggedIn: boole
     const section: HomeSection = {
       id,
       title: t(titles[id]),
-      loading: !home || !!state.loadingSections[id],
+      // The sections are loaded one after the other: one that has not had its turn yet is not empty.
+      loading: !home || !state.loadedSections[id] || !!state.loadingSections[id],
       error: state.sectionErrors[id],
       onRefresh: () => { void refreshRecommendHomeSection(id) },
     }

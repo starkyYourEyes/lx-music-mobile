@@ -28,7 +28,8 @@ export const handleRemove = (listId: SelectInfo['listId'], musicInfo: SelectInfo
   if (selectedList.length) {
     void confirmDialog({
       message: global.i18n.t('list_remove_music_multi_tip', { num: selectedList.length }),
-      confirmButtonText: global.i18n.t('list_remove_tip_button'),
+      confirmButtonText: global.i18n.t('delete'),
+      danger: true,
     }).then(isRemove => {
       if (!isRemove) return
       void removeListMusics(listId, selectedList.map(s => s.id))
@@ -101,9 +102,8 @@ export const handleShowMusicSourceDetail = async(minfo: SelectInfo['musicInfo'])
 export const handleDislikeMusic = async(musicInfo: SelectInfo['musicInfo']) => {
   const confirm = await confirmDialog({
     message: musicInfo.singer ? global.i18n.t('lists_dislike_music_singer_tip', { name: musicInfo.name, singer: musicInfo.singer }) : global.i18n.t('lists_dislike_music_tip', { name: musicInfo.name }),
-    cancelButtonText: global.i18n.t('cancel_button_text_2'),
-    confirmButtonText: global.i18n.t('confirm_button_text'),
-    bgClose: false,
+    cancelButtonText: global.i18n.t('cancel'),
+    confirmButtonText: global.i18n.t('dislike'),
   })
   if (!confirm) return
   await addDislikeInfo([{ name: musicInfo.name, singer: musicInfo.singer }])
@@ -127,8 +127,7 @@ export const handleToggleSource = async(listId: string, musicInfo: LX.Music.Musi
   if (index > -1) {
     if (!await confirmDialog({
       message: global.i18n.t('music_toggle__duplicate_tip'),
-      cancelButtonText: global.i18n.t('dialog_cancel'),
-      confirmButtonText: global.i18n.t('dialog_confirm'),
+      confirmButtonText: global.i18n.t('ui_continue'),
     })) return false
     removeIds.push(id)
   }

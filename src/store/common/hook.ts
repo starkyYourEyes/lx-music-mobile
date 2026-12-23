@@ -1,6 +1,10 @@
 import { type COMPONENT_IDS } from '@/config/constant'
-import { useEffect, useState } from 'react'
+import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
+import { useEffect, useMemo, useState } from 'react'
 import state, { type InitState } from './state'
+
+const sources: LX.OnlineSource[] = ['kw', 'kg', 'tx', 'wy', 'mg']
 
 export const useFontSize = () => {
   const [value, update] = useState(state.fontSize)
@@ -110,16 +114,10 @@ export const useBgPic = () => {
 }
 
 
+/** What the platforms are called, by their real names or by their nicknames. */
 export const useSourceNames = () => {
-  const [value, update] = useState(state.sourceNames)
-
-  useEffect(() => {
-    global.state_event.on('sourceNamesUpdated', update)
-    return () => {
-      global.state_event.off('sourceNamesUpdated', update)
-    }
-  }, [])
-
-  return value
+  const t = useI18n()
+  const type = useSettingValue('common.sourceNameType')
+  return useMemo(() => Object.fromEntries(sources.map(source => [source, t(`source_${type}_${source}`)])) as Record<LX.OnlineSource, string>, [t, type])
 }
 

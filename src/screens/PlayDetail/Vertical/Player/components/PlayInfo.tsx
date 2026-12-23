@@ -21,7 +21,7 @@ export default function PlayInfo({ visible }: { visible: boolean }) {
         setPreview(null)
         global.app_event.setProgress(time)
       }}
-      minimumTrackTintColor={theme['c-accent']} maximumTrackTintColor={theme['c-divider']} thumbTintColor={theme['c-accent']} />
+      minimumTrackTintColor={theme['c-text']} maximumTrackTintColor={theme['c-text-sub']} thumbTintColor={theme['c-text']} />
     <View style={styles.times}>
       <Text size={font.caption} color={theme['c-text-sub']}>{formatPlayTime2(preview ?? nowPlayTime)}</Text>
       <Text size={font.caption} numberOfLines={1} color={theme['c-text-sub']} style={styles.status}>{status}</Text>
@@ -32,6 +32,6 @@ export default function PlayInfo({ visible }: { visible: boolean }) {
 
 const styles = StyleSheet.create({
   slider: { height: size.touch, marginHorizontal: -14 },
-  times: { flexDirection: 'row', alignItems: 'center', columnGap: space.small },
+  times: { flexDirection: 'row', alignItems: 'center', columnGap: space.small, marginTop: -space.small },
   status: { flex: 1, textAlign: 'center' },
 })

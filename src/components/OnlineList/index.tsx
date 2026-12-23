@@ -1,4 +1,4 @@
-import { useRef, forwardRef, useImperativeHandle } from 'react'
+import { useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { View } from 'react-native'
 // import LoadingMask, { LoadingMaskType } from '@/components/common/LoadingMask'
 import List, { SearchResultsList, type ListProps, type ListType, type Status, type RowInfoType } from './List'
@@ -18,6 +18,8 @@ export interface OnlineListProps {
   checkHomePagerIdle?: boolean
   rowType?: RowInfoType
   searchResults?: boolean
+  /** Songs are being selected: gets the way out of it, and nothing once it is over. */
+  onSelecting?: (exit?: () => void) => void
 }
 export interface OnlineListType {
   setList: (list: LX.Music.MusicInfoOnline[], isAppend?: boolean, showSource?: boolean) => void
@@ -33,6 +35,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
   checkHomePagerIdle = false,
   rowType,
   searchResults,
+  onSelecting,
 }, ref) => {
   const listRef = useRef<ListType>(null)
   const multipleModeBarRef = useRef<MultipleModeBarType>(null)
@@ -54,6 +57,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
   const hancelMultiSelect = () => {
     multipleModeBarRef.current?.show()
     listRef.current?.setIsMultiSelectMode(true)
+    onSelecting?.(hancelExitSelect)
   }
   const hancelSwitchSelectMode = (mode: SelectMode) => {
     multipleModeBarRef.current?.setSwitchMode(mode)
@@ -62,7 +66,12 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
   const hancelExitSelect = () => {
     multipleModeBarRef.current?.exitSelectMode()
     listRef.current?.setIsMultiSelectMode(false)
+    hancelSwitchSelectMode('single')
+    onSelecting?.()
   }
+  const leave = useRef(onSelecting)
+  leave.current = onSelecting
+  useEffect(() => () => { leave.current?.() }, [])
 
   const showMenu = (musicInfo: LX.Music.MusicInfoOnline, index: number, position?: Position, startSelection?: () => void) => {
     listMenuRef.current?.show({
@@ -80,15 +89,28 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
     }
   }
 
+  const showSelectionMenu = () => {
+    const song = listRef.current?.getSelectedList()[0]
+    if (song) showMenu(song, listRef.current.getList().indexOf(song))
+  }
+
   const MusicList = searchResults ? SearchResultsList : List
+  const bar = <MultipleModeBar
+    ref={multipleModeBarRef}
+    onMore={searchResults ? showSelectionMenu : undefined}
+    onSwitchMode={hancelSwitchSelectMode}
+    onSelectAll={isAll => listRef.current?.selectAll(isAll)}
+    onExitSelectMode={hancelExitSelect}
+  />
   return (
     <View style={styles.container}>
       <View style={{ flex: 1 }}>
+        {searchResults && bar}
         <MusicList
           ref={listRef}
           onShowMenu={showMenu}
           onMuiltSelectMode={hancelMultiSelect}
-          onSelectAll={isAll => multipleModeBarRef.current?.setIsSelectAll(isAll)}
+          onSelectAll={(isAll, count) => multipleModeBarRef.current?.setIsSelectAll(isAll, count)}
           onRefresh={onRefresh}
           onLoadMore={onLoadMore}
           onPlayList={onPlayList}
@@ -97,13 +119,7 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
           checkHomePagerIdle={checkHomePagerIdle}
           rowType={rowType}
         />
-        <MultipleModeBar
-          ref={multipleModeBarRef}
-          searchResults={searchResults}
-          onSwitchMode={hancelSwitchSelectMode}
-          onSelectAll={isAll => listRef.current?.selectAll(isAll)}
-          onExitSelectMode={hancelExitSelect}
-        />
+        {!searchResults && bar}
       </View>
       <ListMusicAdd ref={listMusicAddRef} onAdded={() => { hancelExitSelect() }} />
       <ListMusicMultiAdd ref={listMusicMultiAddRef} onAdded={() => { hancelExitSelect() }} />

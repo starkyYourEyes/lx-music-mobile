@@ -1,10 +1,11 @@
 import { showAlert } from '../showAlert'
-import { useMemo, useState, useEffect } from 'react'
-import { View, ScrollView } from 'react-native'
+import { useState, useEffect } from 'react'
+import { View, ScrollView, StyleSheet } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 
-import Button from '@/components/common/Button'
-import { createStyle, openUrl } from '@/utils/tools'
+import DialogActions from '@/components/common/DialogActions'
+import { font, space } from '@/components/ui/tokens'
+import { openUrl } from '@/utils/tools'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
@@ -24,17 +25,11 @@ const Content = () => {
     void openUrl('http://www.apache.org/licenses/LICENSE-2.0')
   }
 
-  const textLinkStyle = {
-    ...styles.text,
-    textDecorationLine: 'underline',
-    color: theme['c-accent'],
-    // fontSize: 15,
-  } as const
+  const textLinkStyle = { fontSize: 14, textDecorationLine: 'underline', color: theme['c-accent'] } as const
 
   return (
     <View style={styles.main}>
-      <Text style={styles.title} size={18} >许可协议</Text>
-      <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps={'always'}>
         {!settingState.setting['common.isAgreePact'] && <Text selectable style={styles.bold} >在使用本软件前，你（使用者）需签署本协议才可继续使用！{'\n'}</Text>}
         <Text selectable style={styles.text} >本项目基于 <Text onPress={openLicensePage} style={textLinkStyle}>Apache License 2.0</Text> 许可证发行，以下协议是对于 Apache License 2.0 的补充，如有冲突，以以下协议为准。{'\n'}</Text>
         <Text selectable style={styles.text} >词语约定：本协议中的“本项目”指 LX Music（洛雪音乐）移动版项目；“使用者”指签署本协议的使用者；“官方音乐平台”指对本项目内置的包括酷我、酷狗、咪咕等音乐源的官方平台统称；“版权数据”指包括但不限于图像、音频、名字等在内的他人拥有所属版权的数据。{'\n'}</Text>
@@ -66,14 +61,11 @@ const Content = () => {
 }
 
 const Footer = ({ componentId }: { componentId: string }) => {
-  const theme = useTheme()
   const isAgreePact = useSettingValue('common.isAgreePact')
-  // const checkUpdate = useDispatch('common', 'checkUpdate')
   const [time, setTime] = useState(5)
 
   const handleRejct = () => {
     exitApp()
-    // Navigation.dismissOverlay(componentId)
   }
 
   const handleConfirm = () => {
@@ -96,11 +88,6 @@ const Footer = ({ componentId }: { componentId: string }) => {
     }
   }
 
-
-  const confirmBtn = useMemo(() => {
-    if (isAgreePact) return { disabled: false, text: '关闭' }
-    return time ? { disabled: true, text: `接受（${time}）` } : { disabled: false, text: '接受' }
-  }, [isAgreePact, time])
 
   useEffect(() => {
     if (isAgreePact) return
@@ -127,97 +114,34 @@ const Footer = ({ componentId }: { componentId: string }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return (
-    <>
-      {
-        isAgreePact
-          ? null
-          : (
-              <Text selectable style={styles.tip} size={13}>若你（使用者）接受以上协议，请点击下面的“接受”按钮签署本协议；若不接受，请点击“不接受”后退出软件并清除本软件的所有数据。</Text>
-            )
-      }
-      <View style={styles.btns}>
-        {
-          isAgreePact
-            ? null
-            : (
-                <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleRejct}>
-                  <Text color={theme['c-on-accent']}>不接受</Text>
-                </Button>
-              )
-        }
-        <Button disabled={confirmBtn.disabled} style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={handleConfirm}>
-          <Text color={theme['c-on-accent']}>{isAgreePact ? confirmBtn.text : time ? `\u63a5\u53d7\uff08${time}\uff09` : '\u63a5\u53d7'}</Text>
-        </Button>
-      </View>
-    </>
-  )
+  return isAgreePact
+    ? <DialogActions actions={[{ label: '关闭', primary: true, onPress: handleConfirm }]} />
+    : <>
+        <Text selectable style={styles.tip} size={font.secondary}>若你（使用者）接受以上协议，请点击下面的“接受”按钮签署本协议；若不接受，请点击“不接受”后退出软件并清除本软件的所有数据。</Text>
+        <DialogActions actions={[
+          { label: '不接受', onPress: handleRejct },
+          { label: time ? `接受（${time}）` : '接受', primary: true, disabled: time > 0, onPress: handleConfirm },
+        ]} />
+      </>
 }
 
 const PactModal = ({ componentId }: { componentId: string }) => {
+  const isAgreePact = useSettingValue('common.isAgreePact')
   return (
-    <ModalContent>
+    <ModalContent title="许可协议" onBack={isAgreePact ? () => { void Navigation.dismissOverlay(componentId) } : undefined}>
       <Content />
       <Footer componentId={componentId} />
     </ModalContent>
   )
 }
 
-const styles = createStyle({
-  main: {
-    // flexGrow: 0,
-    flexShrink: 1,
-    marginTop: 15,
-    marginBottom: 10,
-  },
-  content: {
-    flexGrow: 0,
-    marginLeft: 5,
-    marginRight: 5,
-    paddingLeft: 10,
-    paddingRight: 10,
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: 15,
-  },
-  part: {
-    marginBottom: 10,
-  },
-  text: {
-    fontSize: 14,
-    textAlignVertical: 'bottom',
-    marginBottom: 5,
-  },
-  bold: {
-    fontSize: 14,
-    textAlignVertical: 'bottom',
-    fontWeight: 'bold',
-  },
-  tip: {
-    textAlignVertical: 'bottom',
-    fontWeight: 'bold',
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingBottom: 15,
-  },
-  btns: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    paddingBottom: 15,
-    paddingLeft: 15,
-    // paddingRight: 15,
-  },
-  btn: {
-    flex: 1,
-    paddingTop: 10,
-    paddingBottom: 10,
-    paddingLeft: 10,
-    paddingRight: 10,
-    alignItems: 'center',
-    borderRadius: 8,
-    marginRight: 15,
-  },
+const styles = StyleSheet.create({
+  main: { flexShrink: 1 },
+  scroll: { flexGrow: 0 },
+  content: { paddingHorizontal: space.panel },
+  text: { fontSize: 14 },
+  bold: { fontSize: 14, fontWeight: font.bold },
+  tip: { fontWeight: font.bold, paddingHorizontal: space.panel, paddingTop: space.medium },
 })
 
 export default PactModal

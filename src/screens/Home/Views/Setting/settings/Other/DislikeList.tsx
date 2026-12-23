@@ -1,29 +1,27 @@
-import { memo, useRef } from 'react'
+import { memo, useState } from 'react'
 import { SettingRow } from '@/components/ui'
 import { toast } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { state, useRuleNum } from '@/store/dislikeList'
-import DislikeEditModal, { type DislikeEditModalType } from './DislikeEditModal'
+import SettingGroup from '../../components/Section'
+import DislikeEditModal from './DislikeEditModal'
 import { overwirteDislikeInfo } from '@/core/dislikeList'
 
 export default memo(() => {
   const t = useI18n()
-  const modalRef = useRef<DislikeEditModalType>(null)
+  const [rules, setRules] = useState<string | null>(null)
   const ruleNum = useRuleNum()
 
-  const handleShow = () => {
-    modalRef.current?.show(state.dislikeInfo.rules)
-  }
-
   const handleSave = async(rules: string) => {
+    setRules(null)
     if (state.dislikeInfo.rules.trim() == rules.trim()) return
     await overwirteDislikeInfo(rules)
     toast(t('setting__other_dislike_list_saved_tip'))
   }
 
-  return <>
+  return <SettingGroup>
     <SettingRow title={t('setting__other_dislike_list')} description={t('setting__other_dislike_list_label', { num: ruleNum })}
-      control={{ type: 'link', onPress: handleShow }} />
-    <DislikeEditModal ref={modalRef} onSave={handleSave} />
-  </>
+      control={{ type: 'link', onPress: () => { setRules(state.dislikeInfo.rules) } }} />
+    {rules != null && <DislikeEditModal rules={rules} onSave={rules => { void handleSave(rules) }} onClose={() => { setRules(null) }} />}
+  </SettingGroup>
 })

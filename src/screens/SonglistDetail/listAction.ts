@@ -27,8 +27,7 @@ export const handleCollect = async(id: string, source: Source, name: string) => 
   if (targetList) {
     const confirm = await confirmDialog({
       message: global.i18n.t('duplicate_list_tip', { name: targetList.name }),
-      cancelButtonText: global.i18n.t('list_import_part_button_cancel'),
-      confirmButtonText: global.i18n.t('confirm_button_text'),
+      confirmButtonText: global.i18n.t('list_sync'),
     })
     if (!confirm) return
     void syncSourceList(targetList)

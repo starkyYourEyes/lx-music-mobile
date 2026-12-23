@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Modal, View, type ScrollViewProps } from 'react-native'
+import { AppState, StyleSheet, type ScrollViewProps } from 'react-native'
 import { useNavigationComponentDidAppear, useNavigationComponentDidDisappear } from '@/navigation'
 import { useHorizontalMode } from '@/utils/hooks'
+import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import PageContent from '@/components/PageContent'
+import { Backdrop } from '@/components/ui'
 import StatusBar from '@/components/common/StatusBar'
-import { GradientView } from '@/components/ui'
 import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 import { getTargetMusicInfo } from '@/core/player/helpers'
 import { useI18n } from '@/lang'
 import { useStatusbarHeight } from '@/store/common/hook'
 import { usePlayerMusicInfo, usePlayMusicInfo } from '@/store/player/hook'
-import { useTheme } from '@/store/theme/hook'
 import { useUserApiList } from '@/store/userApi/hook'
 import { screenkeepAwake, screenUnkeepAwake } from '@/utils/nativeModules/utils'
 import { useCoverColor } from '@/utils/useCoverColor'
+import Layer from './components/Layer'
 import Horizontal from './Horizontal'
 import Vertical from './Vertical'
 import Lyric from './Vertical/Lyric'
@@ -36,7 +37,6 @@ export default ({ componentId }: { componentId: string }) => {
   const [foreground, setForeground] = useState(AppState.currentState == 'active')
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const visible = focused && foreground
-  const theme = useTheme()
   const statusHeight = useStatusbarHeight()
   const info = usePlayerMusicInfo()
   const { musicInfo } = usePlayMusicInfo()
@@ -53,6 +53,11 @@ export default ({ componentId }: { componentId: string }) => {
   const layoutProps = { componentId, info, song, sourceName, visible: visible && !lyricsOpen, scrollProps }
   const pageStyle = { flex: 1, paddingTop: statusHeight }
   const closeLyrics = () => { setLyricsOpen(false) }
+  useBackHandler(useCallback(() => {
+    if (!lyricsOpen || !focused) return false
+    setLyricsOpen(false)
+    return true
+  }, [lyricsOpen, focused]))
   const keepAwake = visible && (lyricsOpen || horizontal)
 
   useEffect(() => {
@@ -75,16 +80,15 @@ export default ({ componentId }: { componentId: string }) => {
   return (
     <PageContent>
       <StatusBar />
-      <GradientView colors={[color, theme['c-bg']]} style={pageStyle}>
+      <Backdrop color={color} />
+      <Layer shown={!lyricsOpen} style={pageStyle}>
         {horizontal
           ? <Horizontal {...layoutProps} statusHeight={statusHeight} />
-          : <Vertical {...layoutProps} color={color} onOpenLyrics={() => { setLyricsOpen(true) }} />}
-      </GradientView>
-      {lyricsOpen && <Modal visible animationType="none" statusBarTranslucent supportedOrientations={['portrait', 'landscape']} onRequestClose={closeLyrics}>
-        <View style={[pageStyle, { backgroundColor: color }]}>
-          <Lyric visible={visible} direction={direction} onClose={closeLyrics} />
-        </View>
-      </Modal>}
+          : <Vertical {...layoutProps} onOpenLyrics={() => { setLyricsOpen(true) }} />}
+      </Layer>
+      {lyricsOpen && <Layer entering style={[StyleSheet.absoluteFill, pageStyle]}>
+        <Lyric visible={visible} direction={direction} onClose={closeLyrics} />
+      </Layer>}
     </PageContent>
   )
 }

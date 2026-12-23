@@ -1,16 +1,16 @@
 import { useState } from 'react'
 
-import { View } from 'react-native'
+import { TouchableOpacity } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
-import Text from '@/components/common/Text'
+import Text from '@/components/ui/Text'
+import { font } from '@/components/ui/tokens'
 import { useSettingValue } from '@/store/setting/hook'
-import Slider, { type SliderProps } from '@/components/common/Slider'
+import { type SliderProps } from '@/components/common/Slider'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import styles from './style'
+import SliderRow from './SliderRow'
 import { setPlaybackRate, updateMetaData } from '@/plugins/player'
 import { setPlaybackRate as setLyricPlaybackRate } from '@/core/lyric'
-import ButtonPrimary from '@/components/common/ButtonPrimary'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 
@@ -51,23 +51,16 @@ export default () => {
     updateSetting({ 'player.playbackRate': 1 })
   }
 
-  return (
-    <View style={styles.container}>
-      <Text>{t('play_detail_setting_playback_rate')}</Text>
-      <View style={styles.content}>
-        <Text style={styles.label} color={theme['c-font-label']}>{`${((isSliding ? sliderSize : playbackRate) / 100).toFixed(2)}x`}</Text>
-        <Slider
-          minimumValue={MIN_VALUE}
-          maximumValue={MAX_VALUE}
-          onSlidingComplete={handleSlidingComplete}
-          onValueChange={handleValueChange}
-          onSlidingStart={handleSlidingStart}
-          step={1}
-          value={playbackRate}
-        />
-      </View>
-      <ButtonPrimary onPress={handleReset}>{t('play_detail_setting_playback_rate_reset')}</ButtonPrimary>
-    </View>
-  )
+  const shown = isSliding ? sliderSize : playbackRate
+  return <SliderRow label={t('play_detail_setting_playback_rate')} value={{ shown: `${(shown / 100).toFixed(2)}x`, position: playbackRate }}
+    action={shown == 100 ? null : <TouchableOpacity accessibilityRole="button" hitSlop={12} onPress={handleReset}>
+      <Text size={font.secondary} color={theme['c-accent']}>{t('play_detail_setting_playback_rate_reset')}</Text>
+    </TouchableOpacity>}
+    minimumValue={MIN_VALUE}
+    maximumValue={MAX_VALUE}
+    onSlidingComplete={handleSlidingComplete}
+    onValueChange={handleValueChange}
+    onSlidingStart={handleSlidingStart}
+    step={1}
+  />
 }
-

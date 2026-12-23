@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 test('feedback dialogs keep button order and dispatch only the selected action or dismissal', async() => {
   let request
@@ -19,6 +20,35 @@ test('feedback dialogs keep button order and dispatch only the selected action o
     request.options.onResult(null)
   }
   assert.deepEqual(actions, ['yes', 'cancel', 'dismiss'])
+})
+
+test('a question about removing something marks only its last button', async() => {
+  const shown = []
+  const previous = global.i18n
+  global.i18n = { t: key => key }
+  let ask
+  let tip
+  try {
+    ({ confirmDialog: ask, tipDialog: tip } = require('../helpers/load-functions.cjs')('src/utils/tools.ts', {
+      '@/navigation/showAlert': { showAlert: (title, message, buttons) => { shown.push(buttons.map(button => button.style)); buttons.at(-1).onPress() } },
+      'react-native': { Platform: { OS: 'android', constants: {} }, StyleSheet: { create: styles => styles } },
+    }))
+    assert.equal(await ask({ message: 'Remove?', danger: true }), true)
+    assert.equal(await ask({ message: 'Import?' }), true)
+    await tip({ message: 'Done' })
+  } finally {
+    global.i18n = previous
+  }
+  assert.deepEqual(shown, [[undefined, 'destructive'], [undefined, undefined], [undefined]])
+
+  let request
+  const { showAlert } = load('src/navigation/showAlert.ts', {
+    './dialogHost': { presentDialog: dialog => { request = dialog; return 'dialog' } }, 'react-native': { Alert: {} },
+  })
+  for (const [style, danger] of [['destructive', true], [undefined, false]]) {
+    showAlert('Title', 'Body', [{ text: 'cancel' }, { text: 'yes', style }])
+    assert.equal(request.options.danger, danger)
+  }
 })
 
 test('startup alerts use the native dialog before Home is mounted', () => {
@@ -58,8 +88,9 @@ test('toast uses the active palette and preserves foreground position and backgr
 test('both QR login panels expose localized refresh and close actions', () => {
   const calls = []
   const { LoginQrPanel } = load('src/screens/Home/Views/Recommend/components/LoginQrModal.tsx', {
+    '@/utils/errorText': errorTexts,
     react: { memo: fn => fn }, 'react-native': { StyleSheet: { create: value => value }, Modal: 'Modal', View: 'View', ScrollView: 'Scroll', Pressable: 'Button' },
-    '@/components/common/Image': 'Image', '@/components/common/Text': 'Text', '@/components/ui/Text': 'Text',
+    '@/components/common/Image': 'Image', '@/components/ui/Text': 'Text', '@/components/ui/BehindBars': {},
     '@/components/common/DialogActions': 'Actions', '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/utils/tools': { createStyle: value => value }, '@/store/theme/hook': { useTheme: () => ({}) },
     '@/lang': { useI18n: () => key => key }, '@/core/netease': {}, '@/store/netease/action': {}, '@/core/netease/helpers': {},

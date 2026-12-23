@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 const directory = 'src/screens/Home/Views/Recommend/components/'
 const value = 'https://example.com/login?key=fixture'
@@ -43,7 +44,8 @@ function setup(t) {
     '@/lang': { useI18n: () => translate },
   }
   const modal = load(directory + 'LoginQrModal.tsx', {
-    ...mocks, '@/components/ui/Text': 'Text', '@/components/common/DialogActions': 'Actions',
+    '@/utils/errorText': errorTexts,
+    ...mocks, '@/components/ui/Text': 'Text', '@/components/ui/BehindBars': {}, '@/components/common/DialogActions': 'Actions',
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'), '@/core/netease': {},
     '@/store/netease/action': {}, '@/core/netease/helpers': {}, '@/shared/platform-api/netease/account': {},
   })
@@ -88,10 +90,10 @@ test('KuGou login passes the QR response image and URL to LoginQrCode', async t 
   const { mocks, modal, render } = setup(t)
   const qr = Promise.resolve({ url: value, image })
   const { PlatformLogin } = load(directory + 'PlatformHub.tsx', {
-    ...mocks, './LoginQrModal': modal, './AccountHeader': {}, '@/components/common/Text': 'Text',
+    ...mocks, '@/utils/errorText': errorTexts, './LoginQrModal': modal, './AccountHeader': {}, '@/components/common/Text': 'Text', '@/components/ui/PillButton': {},
     '@/core/platform': { createKugouLoginQr: () => qr, cancelPlatformLogin() {} },
     '@/core/platform/catalog': {}, '@/core/platform/session': {}, '@/core/list': {}, '@/core/listProfile': {},
-    '@/store/privateFm/action': {}, '@/screens/ListDetail/playback': {}, '@/utils/pixelRatio': {},
+    '@/store/privateFm/action': {}, '@/screens/ListDetail/playback': {},
     '@/utils/tools': { createStyle: styles => styles },
   })
   const login = () => render(PlatformLogin, { provider: 'kugou', onDone() {} })

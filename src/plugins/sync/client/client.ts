@@ -61,7 +61,7 @@ const heartbeatTools = {
       this.failedNum = 0
       sendSyncStatus({
         status: false,
-        message: 'Connect error',
+        message: SYNC_CODE.connectError,
       })
       throw new Error('connect error')
     }
@@ -79,7 +79,7 @@ const heartbeatTools = {
       console.log(dateFormat(new Date()), 'reconnnect...')
       sendSyncStatus({
         status: false,
-        message: `Try reconnnect... (${this.failedNum})`,
+        message: `${SYNC_CODE.reconnecting} (${this.failedNum})`,
       })
       connect(client.data.urlInfo, client.data.keyInfo)
     }, waitTime)
@@ -111,13 +111,13 @@ const heartbeatTools = {
         this.failedNum = 0
         sendSyncStatus({
           status: false,
-          message: 'Connect error',
+          message: SYNC_CODE.connectError,
         })
         throw new Error('connect error')
       }
       sendSyncStatus({
         status: false,
-        message: 'Connect timeout, try reconnect...',
+        message: SYNC_CODE.connectTimeout,
       })
       this.reConnnect()
     }, 2 * 60 * 1000)
@@ -161,7 +161,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
     funcsObj: {
       ...callObj,
       finished() {
-        toast('Sync connected')
+        toast(global.i18n.t('sync_connected'))
         client!.isReady = true
         sendSyncStatus({
           status: true,
@@ -227,7 +227,7 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
     }
   }
 
-  const initMessage = 'Wait syncing...'
+  const initMessage = SYNC_CODE.syncing
   client.addEventListener('open', () => {
     log.info('connect')
     // const store = getStore()
@@ -267,13 +267,14 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
         if (!status.message || status.message == initMessage) {
           sendSyncStatus({
             status: false,
-            message: 'failed',
+            message: SYNC_CODE.syncFailed,
           })
         }
         break
     }
   })
   client.addEventListener('error', ({ message }) => {
+    log.warn('sync socket error: ', message)
     sendSyncStatus({
       status: false,
       message,

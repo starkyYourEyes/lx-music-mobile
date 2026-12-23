@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const React = require('react')
 const Renderer = require('react-shallow-renderer')
 const load = require('../helpers/load-ts-module.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 
 const directory = 'src/screens/Home/Views/Mylist/'
 const tokens = load('src/components/ui/tokens.ts')
@@ -16,27 +17,24 @@ const layoutModule = () => load(directory + 'libraryLayout.ts', {
   '@/components/ui/tokens': tokens, '@/components/ui/cardLayout': load('src/components/ui/cardLayout.ts', { './tokens': tokens }),
 })
 
-test('横屏隐藏搜索和音乐库的大标题并保留音乐库操作，竖屏显示大标题', () => {
+test('横屏由侧栏显示头像，搜索和音乐库不再重复头像与标题，音乐库操作仍在', () => {
   const mocks = {
-    'react-native': { ...native, TextInput: 'TextInput' }, '@/lang': lang, '@/store/theme/hook': theme,
-    '@/store/common/hook': { useNavActiveId: () => 'nav_search', useStatusbarHeight: () => 24, useFontSize: () => 1 },
-    '@/utils/tools': { createStyle: styles => styles }, '@/utils/pixelRatio': { scaleSizeH: value => value },
-    '@/store/setting/hook': { useSettingValue: () => 'left' }, '@/config/constant': { HEADER_HEIGHT: 56 },
-    '@/components/common/StatusBar': 'StatusBar', '@/components/common/Text': 'Text', './DrawerAccount': { AccountAvatar: 'Avatar' },
+    'react-native': native, '@/lang': lang, '@/store/theme/hook': theme, '../../Vertical/DrawerAccount': { AccountButton: 'Avatar' },
+    '@/components/ui': { ...tokens, ChipBar: 'ChipBar', IconButton: 'IconButton', SearchField: 'SearchField' },
   }
   const { LibraryHeader } = load(directory + 'LibraryHeader.tsx', {
-    ...mocks, '@/components/ui': { ...tokens, IconButton: 'IconButton' }, '@/components/ui/Text': 'Text',
-    '../../Vertical/DrawerAccount': { AccountAvatar: 'Avatar' }, '@/core/common': {}, '@/components/common/Icon': {},
+    ...mocks, '@/components/ui/Text': 'Text', '@/core/common': {}, '@/components/common/Icon': {},
   })
+  const SearchHeader = load('src/screens/Home/Views/Search/Header.tsx', { ...mocks, '@/components/PlatformPicker': 'PlatformPicker' }).default
   function elements(node) {
     if (!React.isValidElement(node)) return []
     if (typeof node.type == 'function') return elements(node.type(node.props))
     return [node, ...React.Children.toArray(node.props.children).flatMap(elements)]
   }
-  for (const [layout, landscape] of [['Vertical', false], ['Horizontal', true]]) {
-    const Header = load('src/screens/Home/' + layout + '/Header.tsx', mocks).default
-    const search = elements(Header())
-    assert.equal(search.some(node => node.props.children === 'nav_search'), !landscape, layout + ' 搜索标题')
+  for (const [layout, landscape] of [['竖屏', false], ['横屏', true]]) {
+    const search = elements(SearchHeader.render({ landscape, value: '', sources: [] }, null))
+    assert.equal(search.some(node => node.type == 'Avatar'), !landscape, layout + ' 搜索头像')
+    assert.ok(search.some(node => node.type == 'SearchField'), layout + ' 搜索框')
     const library = elements(LibraryHeader({ landscape, query: null }))
     assert.equal(library.some(node => node.props.children === 'nav_library'), !landscape, layout + ' 音乐库标题')
     assert.equal(library.some(node => node.type == 'Avatar'), !landscape, layout + ' 音乐库头像')
@@ -66,11 +64,11 @@ for (const [name, width, height, landscape, columns] of [
 
 test('大字号横屏网格保留两行标题、一行副标题和最小封面', () => {
   const { getLibraryGridLayout } = layoutModule()
-  // At double font size the three lines need 135 dp, even in a shorter viewport.
+  // At double font size the three lines need 120 dp, even in a shorter viewport.
   const layout = getLibraryGridLayout(480, 199, true, 2)
   assert.equal(layout.columns, 4)
   assert.equal(layout.side, 2 * tokens.size.cover)
-  assert.equal(layout.rowHeight, 247)
+  assert.equal(layout.rowHeight, 232)
 })
 
 function loadLibraryList() {
@@ -90,8 +88,10 @@ test('音乐库网格标题最多两行，列表标题和副标题各一行', ()
     renderer.render(React.createElement(List, { sections, grid, landscape: false, scrollKey: 'all' }))
     const list = renderer.getRenderOutput().props.children.props
     const row = list.renderItem({ item: list.data[0], index: 0 })
-    const labels = row.props.children[0].props.children[0].props.children[1].props.children
-    assert.deepEqual(labels.map(label => label.props.numberOfLines), [grid ? 2 : 1, 1])
+    const [title, detail] = row.props.children[0].props.children[0].props.children[1].props.children
+    const subtitle = React.Children.toArray(detail.props.children).at(-1)
+    assert.deepEqual([title, subtitle].map(label => label.props.children), ['Playlist title', 'Author'])
+    assert.deepEqual([title, subtitle].map(label => label.props.numberOfLines), [grid ? 2 : 1, 1])
   }
   renderer.unmount()
 })
@@ -118,17 +118,23 @@ const flatStyle = style => Object.assign({}, ...[style].flat(Infinity))
 test('平台歌单登录按钮外沿与页面左边距对齐', () => {
   const platform = { providers: [{ id: 'netease' }], getPlatformStatus: () => ({ loggedIn: false }), getAccountRevision: () => 0 }
   const { PlatformLogin } = load('src/screens/Home/Views/Recommend/components/PlatformHub.tsx', {
+    '@/utils/errorText': errorTexts,
     'react-native': native, '@/components/common/Text': 'Text', '@/components/common/Image': 'Image',
     '@/lang': lang, '@/store/theme/hook': theme, '@/core/platform': platform, '@/core/platform/catalog': {},
     '@/core/platform/session': {}, '@/core/list': {}, '@/core/listProfile': {}, '@/store/privateFm/action': {},
     '@/screens/ListDetail/playback': {}, './LoginQrModal': 'Modal', './AccountHeader': {},
-    '@/components/ui/tokens': tokens, '@/utils/tools': { createStyle: style => style }, '@/utils/pixelRatio': { scaleSizeW: dp => dp },
+    '@/utils/tools': { createStyle: style => style },
+    '@/components/ui/PillButton': load('src/components/ui/PillButton.tsx', {
+      'react-native': native, '@/components/common/Icon': {}, '@/store/theme/hook': theme, './Text': 'Text', './tokens': tokens,
+    }),
   })
   const PlatformLists = load(directory + 'PlatformLists.tsx', {
+    '@/utils/errorText': errorTexts,
     'react-native': native, '@/components/ui': { ...tokens, ChipBar: 'ChipBar' }, '@/components/ui/Text': 'Text',
     '@/lang': lang, '@/core/platform': platform, '@/core/platform/catalog': {}, '@/core/platform/session': {},
     '../../Vertical/DrawerAccount': { platformNames: { netease: 'home_netease' } }, '@/navigation': {}, '@/store/common/state': {},
     '../Recommend/components/PlatformHub': { PlatformLogin }, './LibraryHeader': {}, './MyList/List': 'LibraryList',
+    '@/screens/ListDetail/playback': {}, '@/store/player/hook': { usePlayInfo: () => ({}) }, '@/store/theme/hook': theme,
     './librarySort': {}, '@/utils/tools': {}, '@/utils/imageUri': load('src/utils/imageUri.ts'),
   }).default
   const renderer = new Renderer()
@@ -195,12 +201,13 @@ test('平台歌单按实测列表高度扣除选择器和分组标题', () => {
   page().onLayout(layout(480, 400))
   list().ListHeaderComponent.props.onLayout(layout(480, 44))
   assert.equal(list().data[1].entries.length, 2)
-  for (const height of [268, 250]) {
+  // A smaller cover keeps the first row in view, down to the size that still has room for the menu button.
+  for (const [height, columns, bottom] of [[268, 3, 268], [260, 4, 260], [250, 4, 260]]) {
     page().onLayout(layout(480, height))
     const { offset, length } = list().getItemLayout(null, 1)
     assert.equal(offset, 88)
-    assert.equal(offset + length, 268)
-    assert.equal(list().data[1].entries.length, 4)
+    assert.equal(offset + length, bottom)
+    assert.equal(list().data[1].entries.length, columns)
   }
   renderer.unmount()
 })
@@ -211,12 +218,13 @@ test('横向标签随文字伸展并以屏幕两侧边距限制长词', () => {
   })
   const item = { id: 'platform', label: 'Platform playlists' }
   const list = ChipBar({ items: [item], value: item.id, onChange() {} }).props
-  const chip = list.renderItem({ item }).props
-  const style = Object.assign({}, ...chip.style.flat())
+  const touch = list.renderItem({ item }).props
+  const style = flatStyle(touch.style)
   assert.equal(style.width, undefined)
-  assert.equal(style.minWidth, tokens.size.chip)
+  assert.equal(style.minWidth, tokens.size.touch)
+  assert.equal(style.minHeight, tokens.size.touch)
   assert.equal(style.maxWidth, 328)
-  assert.ok(style.paddingHorizontal > 0)
+  assert.ok(flatStyle(touch.children.props.style).paddingHorizontal > 0)
   assert.equal(list.getItemLayout, undefined)
 })
 

@@ -2,13 +2,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../../helpers/load-ts-module.cjs')
 
-test('search result actions preserve the chosen track and the multi-selection', () => {
+test('search result actions preserve the chosen track and the multi-selection', async() => {
   let sheet
   const previousFrame = global.requestAnimationFrame
   global.requestAnimationFrame = callback => callback()
   let startSelections = 0
   const dispatched = []
-  const musicInfo = { id: 'a', name: 'Song', singer: 'Singer', meta: { picUrl: 'cover' } }
+  const musicInfo = { id: 'a', name: 'Song', singer: 'Singer', meta: {} }
   const selectInfo = { musicInfo, selectedList: [], index: 0, single: false }
   const menu = load('src/components/OnlineList/ListMenu.tsx', {
     react: {
@@ -19,13 +19,15 @@ test('search result actions preserve the chosen track and the multi-selection', 
       useImperativeHandle: (ref, build) => { ref.current = build() },
     },
     '@/lang': { useI18n: () => key => key },
-    '@/components/common/Menu': {},
+    '@/components/common/Menu': {}, '@/components/TrackArtwork': { knownCover: song => song === musicInfo ? 'cover' : undefined },
     '@/core/dislikeList': { hasDislike: song => song === musicInfo },
+    '@/core/favorite': { isFavorite: async song => song === musicInfo, setFavorite: (...args) => { dispatched.push(args) } },
     '@/components/ui/ActionSheet': {
       ...load('src/components/ui/musicActionItems.ts'),
       ActionSheet: { show: options => { sheet = options } },
     },
   }).default
+  const opened = async() => new Promise(resolve => setImmediate(resolve))
   const ref = {}
   const record = id => info => { dispatched.push([id, info]) }
   menu({
@@ -34,21 +36,25 @@ test('search result actions preserve the chosen track and the multi-selection', 
   }, ref)
   try {
     ref.current.show(selectInfo, undefined, () => { startSelections++ })
+    await opened()
   } finally { global.requestAnimationFrame = previousFrame }
   assert.ok(sheet, 'search results open a bottom action sheet')
   assert.deepEqual(sheet.header, { title: 'Song', subtitle: 'Singer', cover: 'cover' })
-  assert.deepEqual(sheet.items.map(item => item.id), ['play', 'playLater', 'add', 'copyName', 'musicSourceDetail', 'dislike', 'selectTracks'])
+  assert.deepEqual(sheet.items.map(item => item.id), ['play', 'playLater', 'favorite', 'add', 'copyName', 'musicSourceDetail', 'selectTracks', 'dislike'])
   assert.equal(sheet.items.find(item => item.id === 'dislike').disabled, true)
   for (const id of ['play', 'playLater', 'add', 'copyName', 'musicSourceDetail', 'selectTracks']) sheet.onSelect(id)
   assert.deepEqual(dispatched, ['play', 'later', 'add', 'share', 'detail'].map(id => [id, selectInfo]))
   assert.equal(startSelections, 1)
+  sheet.onSelect('favorite')
+  assert.deepEqual(dispatched.pop(), [musicInfo, false], 'it is one of the liked songs already')
   const next = { ...musicInfo, id: 'b', name: 'Another song' }
   const batch = { ...selectInfo, musicInfo: next, selectedList: [musicInfo, next], index: 1 }
   ref.current.show(batch)
-  assert.ok(!sheet.items.some(item => item.id === 'selectTracks'))
-  assert.equal(sheet.items.find(item => item.id === 'dislike').disabled, false)
-  for (const id of ['add', 'playLater', 'dislike']) sheet.onSelect(id)
-  assert.deepEqual(dispatched.slice(-3), [['add', batch], ['later', batch], ['dislike', batch]])
+  await opened()
+  assert.deepEqual(sheet.header, { title: 'list_selected' })
+  assert.deepEqual(sheet.items.map(item => item.id), ['playLater', 'add'], 'the other actions are for one song')
+  for (const id of ['add', 'playLater']) sheet.onSelect(id)
+  assert.deepEqual(dispatched.slice(-2), [['add', batch], ['later', batch]])
 })
 
 test('long-pressing the only search result lets the selection bar clear it in one press', t => {
@@ -60,18 +66,17 @@ test('long-pressing the only search result lets the selection bar clear it in on
     Animated: { View: 'AnimatedView', Value: class {} }, StyleSheet: { create: styles => styles, hairlineWidth: 1 },
   }
   const shared = {
-    react, 'react-native': native,
-    '@/components/common/Text': 'Text', '@/components/ui/Text': 'UiText',
-    '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
+    react, 'react-native': native, '@/components/common/Text': 'Text',
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), Refresh: 'Refresh' },
     '@/store/theme/hook': { useTheme: () => ({}) },
     '@/utils/tools': { createStyle: styles => styles, getRowInfo: () => ({ rowWidth: '100%' }) },
   }
   const bar = load('src/components/OnlineList/MultipleModeBar.tsx', {
-    ...shared, '@/components/common/Button': 'Button', '@/utils/pixelRatio': { scaleSizeH: value => value }, '@/theme': { BorderWidths: { normal: 1 } },
+    ...shared, '@/components/common/Button': 'Button', '@/components/ui/SelectionBar': { SelectionBar: 'SelectionBar' }, '@/utils/pixelRatio': { scaleSizeH: value => value }, '@/theme': { BorderWidths: { normal: 1 } },
   })
   const List = load('src/components/OnlineList/List.tsx', {
     ...shared, './ListItem': { SearchTrack: 'SearchTrack' }, './MultipleModeBar': bar, './listAction': {},
-    '@/lang': {}, '@/store/setting/state': {}, '@/store/setting/hook': { useSettingValue: () => true },
+    '@/lang': { useI18n: () => key => key }, '@/store/setting/state': {}, '@/store/setting/hook': { useSettingValue: () => true },
     '@/store/player/hook': {}, '@/core/player/helpers': require('../../../src/core/player/helpers.js'),
   }).default
   const previousFrame = global.requestAnimationFrame
@@ -84,18 +89,21 @@ test('long-pressing the only search result lets the selection bar clear it in on
   const listRenderer = new Renderer()
   const barRenderer = new Renderer()
   const song = { id: '1', source: 'wy' }
-  barRenderer.render(React.createElement(bar.default, { ref: barRef, searchResults: true, onSelectAll: all => listRef.current.selectAll(all) }))
+  barRenderer.render(React.createElement(bar.default, { ref: barRef, onMore() {}, onSelectAll: all => listRef.current.selectAll(all) }))
   listRenderer.render(React.createElement(List, {
     ref: listRef, searchRows: { currentKey: '', visibleKeys: new Set() },
-    onSelectAll: all => barRef.current.setIsSelectAll(all),
+    onSelectAll: (all, count) => barRef.current.setIsSelectAll(all, count),
     onMuiltSelectMode: () => { barRef.current.show(); listRef.current.setIsMultiSelectMode(true) },
   }))
   listRef.current.setList([song], false, false)
   const row = listRenderer.getRenderOutput().props.renderItem({ item: song, index: 0 })
   row.props.children.props.onLongPress()
   assert.deepEqual(listRef.current.getSelectedList(), [song])
-  const button = barRenderer.getRenderOutput().props.children.find(child => child.props.children?.props?.children === 'list_select_unall')
-  assert.ok(button, 'the toolbar offers to clear the selection immediately')
-  button.props.onPress()
+  const selection = barRenderer.getRenderOutput()
+  assert.equal(selection.type, 'SelectionBar')
+  assert.equal(selection.props.count, 1)
+  assert.equal(selection.props.allSelected, true, 'the bar offers to clear the selection immediately')
+  selection.props.onAll()
   assert.deepEqual(listRef.current.getSelectedList(), [])
+  assert.equal(barRenderer.getRenderOutput().props.count, 0)
 })

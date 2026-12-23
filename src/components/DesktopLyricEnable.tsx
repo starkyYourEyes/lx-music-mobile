@@ -15,7 +15,6 @@ export interface DesktopLyricEnableType {
 export default forwardRef<DesktopLyricEnableType, {}>((props, ref) => {
   const t = useI18n()
   const [visible, setVisible] = useState(false)
-  // const setIsShowDesktopLyric = useDispatch('common', 'setIsShowDesktopLyric')
   const confirmAlertRef = useRef<ConfirmAlertType>(null)
 
   useImperativeHandle(ref, () => ({
@@ -65,7 +64,6 @@ export default forwardRef<DesktopLyricEnableType, {}>((props, ref) => {
             onCancel={handleTipsCancel}
             onConfirm={handleTipsConfirm}
             bgHide={false}
-            closeBtn={false}
             cancelText={t('disagree')}
             confirmText={t('agree_go')}
             text={t('setting_lyric_desktop_permission_tip')} />

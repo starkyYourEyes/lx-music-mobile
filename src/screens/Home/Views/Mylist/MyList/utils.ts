@@ -142,3 +142,11 @@ export const filterDuplicateMusic = async(list: LX.Music.MusicInfo[], isFilterVa
   duplicateNames.sort((a, b) => a.localeCompare(b))
   return duplicateNames.map(name => listMap.get(name)!).flat()
 }
+
+/** Without the given entries. The last one left of a group is no duplicate any more and goes as well. */
+export const withoutDuplicates = (list: DuplicateMusicItem[], removed: DuplicateMusicItem[]) => {
+  const rest = list.filter(item => !removed.includes(item))
+  const sizes = new Map<string, number>()
+  for (const { group } of rest) sizes.set(group, (sizes.get(group) ?? 0) + 1)
+  return rest.filter(({ group }) => sizes.get(group)! > 1)
+}

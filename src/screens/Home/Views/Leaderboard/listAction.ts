@@ -24,8 +24,7 @@ export const handleCollect = async(id: string, name: string, source: LX.OnlineSo
   if (targetList) {
     const confirm = await confirmDialog({
       message: global.i18n.t('duplicate_list_tip', { name: targetList.name }),
-      cancelButtonText: global.i18n.t('list_import_part_button_cancel'),
-      confirmButtonText: global.i18n.t('confirm_button_text'),
+      confirmButtonText: global.i18n.t('list_sync'),
     })
     if (!confirm) return
     await syncSourceList(targetList)

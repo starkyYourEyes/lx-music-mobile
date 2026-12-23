@@ -7,23 +7,29 @@ import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useI18n } from '@/lang'
 import { usePlaybackListName } from '@/components/player/usePlaybackListName'
 import { usePlayMusicInfo } from '@/store/player/hook'
+import { useTheme } from '@/store/theme/hook'
 import MoreBtn from '../Player/components/MoreBtn'
 
 export default function Header({ componentId }: { componentId: string }) {
   const t = useI18n()
+  const theme = useTheme()
   const { listId, isTempPlay } = usePlayMusicInfo()
   const name = usePlaybackListName(listId) ?? (isTempPlay ? t('phase1_queue_later') : '')
 
   return <View style={styles.header} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}>
-    <View style={styles.down}><IconButton icon="chevron-right" accessibilityLabel={t('player_collapse')} onPress={() => { void pop(componentId) }} /></View>
-    <Text size={font.secondary} numberOfLines={1} style={styles.title}>{name ? t('player_now_from', { name }) : t('phase1_queue_current')}</Text>
-    <PartyLauncher buttonSize={size.touch} iconSize={size.icon} />
+    <IconButton icon="chevron-down" accessibilityLabel={t('player_collapse')} onPress={() => { void pop(componentId) }} />
+    <View style={styles.from}>
+      <Text size={font.caption} numberOfLines={1} color={theme['c-text-sub']}>{t('player_now_playing')}</Text>
+      {name ? <Text size={font.secondary} numberOfLines={1} style={styles.name}>{name}</Text> : null}
+    </View>
+    <PartyLauncher />
     <MoreBtn />
   </View>
 }
 
 const styles = StyleSheet.create({
   header: { height: size.header, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.small },
-  down: { transform: [{ rotate: '90deg' }] },
-  title: { flex: 1, textAlign: 'center', fontWeight: font.bold },
+  // One button on the left, two on the right: the padding keeps the text in the middle of the screen.
+  from: { flex: 1, paddingLeft: size.touch, alignItems: 'center' },
+  name: { fontWeight: font.medium },
 })

@@ -1,61 +1,52 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
-import { ScrollView, View } from 'react-native'
-import Popup, { type PopupType, type PopupProps } from '@/components/common/Popup'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import { ScrollView, StyleSheet } from 'react-native'
+import { Sheet, space } from '@/components/ui'
 import { useI18n } from '@/lang'
 
+import SettingArtwork from './settings/SettingArtwork'
 import SettingLyricProgress from './settings/SettingLyricProgress'
 import SettingVolume from './settings/SettingVolume'
 import SettingPlaybackRate from './settings/SettingPlaybackRate'
 import SettingLrcFontSize from './settings/SettingLrcFontSize'
 import SettingLrcAlign from './settings/SettingLrcAlign'
 
-export interface SettingPopupProps extends Omit<PopupProps, 'children'> {
-  section?: 'playback' | 'lyrics'
+export interface SettingPopupProps {
+  section: 'playback' | 'lyrics'
   direction: 'vertical' | 'horizontal'
+  onHide?: () => void
 }
 
 export interface SettingPopupType {
   show: () => void
 }
 
-export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction, section, ...props }, ref) => {
+export default forwardRef<SettingPopupType, SettingPopupProps>(({ direction, section, onHide }, ref) => {
   const [visible, setVisible] = useState(false)
-  const popupRef = useRef<PopupType>(null)
-  // console.log('render import export')
   const t = useI18n()
+  useImperativeHandle(ref, () => ({ show() { setVisible(true) } }), [])
 
-  useImperativeHandle(ref, () => ({
-    show() {
-      if (visible) popupRef.current?.setVisible(true)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          popupRef.current?.setVisible(true)
-        })
-      }
-    },
-  }))
+  if (!visible) return null
+  return <Sheet onClose={() => {
+    setVisible(false)
+    onHide?.()
+  }} title={t(section == 'lyrics' ? 'player_lyric_settings' : 'setting_player')}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {section == 'playback'
+        ? <>
+            <SettingVolume />
+            <SettingPlaybackRate />
+            <SettingArtwork />
+          </>
+        : <>
+            <SettingLrcFontSize direction={direction} />
+            <SettingLrcAlign />
+            <SettingLyricProgress />
+          </>}
+    </ScrollView>
+  </Sheet>
+})
 
-
-  return (
-    visible
-      ? (
-        <Popup ref={popupRef} title={t(section == 'lyrics' ? 'player_lyric_settings' : section == 'playback' ? 'setting_player' : 'play_detail_setting_title')} {...props}>
-          <ScrollView>
-            <View onStartShouldSetResponder={() => true}>
-              {section != 'lyrics' && <>
-                <SettingVolume />
-                <SettingPlaybackRate />
-              </>}
-              {section != 'playback' && <>
-                <SettingLrcFontSize direction={direction} />
-                <SettingLrcAlign />
-                <SettingLyricProgress />
-              </>}
-            </View>
-          </ScrollView>
-        </Popup>
-        )
-      : null
-  )
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 0 },
+  content: { paddingBottom: space.large },
 })

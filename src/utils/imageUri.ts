@@ -13,3 +13,17 @@ export const firstImageUri = (...uris: Array<string | null | undefined>): string
   }
   return undefined
 }
+
+// A song row, a card, the artwork of the player.
+const widths = [200, 500, 1000]
+
+/**
+ * The address of a picture for a view that is `pixels` wide. The NetEase server scales a picture on request:
+ * its originals are up to 1800 pixels wide, which is 13 MB of memory for a cover as large as a fingertip.
+ */
+export const scaledUri = (uri: string, pixels: number) => {
+  if (!/^https?:\/\/p\d*\.music\.126\.net\/[^?#]+$/i.test(uri)) return uri
+  // Nobody sees that a picture is a tenth too small.
+  const width = widths.find(width => width >= pixels * 0.9) ?? widths[widths.length - 1]
+  return `${uri}?param=${width}y${width}`
+}

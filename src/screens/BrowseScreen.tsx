@@ -11,7 +11,7 @@ export default function BrowseScreen({ componentId, kind, source, tagId }: Brows
   const t = useI18n()
   const songList = useRef<SongListType>(null)
   return <StackPage componentId={componentId} name={COMPONENT_IDS.browse} title={t(kind == 'leaderboard' ? 'nav_top' : 'ui_browse_songlists')}
-    right={kind == 'songlist' && <IconButton icon="dots-vertical" accessibilityLabel={t('ui_open_menu')} onPress={() => { songList.current?.showMenu() }} />}>
+    right={kind == 'songlist' && <IconButton icon="link" accessibilityLabel={t('ui_open_playlist_id')} onPress={() => { songList.current?.openLink() }} />}>
     {kind == 'leaderboard' ? <Leaderboard componentId={componentId} initialSource={source} /> : <SongList ref={songList} componentId={componentId} initialSource={source} initialTag={tagId} />}
   </StackPage>
 }

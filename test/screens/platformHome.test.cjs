@@ -1,6 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
+const loadFunctions = require('../helpers/load-functions.cjs')
+const errorTexts = require('../helpers/error-text.cjs')
 const { normalizeRecommendHomeSectionOrder } = require('../../src/core/netease/helpers.js')
 
 const dir = 'src/screens/Home/Views/Recommend/'
@@ -41,6 +43,7 @@ function setup(provider, loggedIn = true) {
     },
   }
   const cache = load(dir + 'platformHome.ts', {
+    '@/utils/errorText': errorTexts,
     '@/core/platform': service, '@/core/songlist': { getList: async() => ({ list: [] }) },
   })
   const fmActions = {
@@ -56,14 +59,16 @@ function setup(provider, loggedIn = true) {
   }
   const tools = { toast: msg => events.push(['toast', msg]) }
   const { usePlatformHome } = load(dir + 'usePlatformHome.ts', {
+    '@/utils/errorText': errorTexts,
     react, '@/lang': lang, '@/core/platform': service, './platformHome': cache,
     '@/store/privateFm/action': fmActions, '@/utils/tools': tools, './components/SongSection': {},
   })
   global.i18n = { t: key => key }
   global.app_event = { on() {}, off() {} }
   const Page = load(dir + 'index.tsx', {
-    react, 'react-native': { View: 'View' }, 'react-native-navigation': {}, '@/store/Provider': {},
-    '@/components/ui': { space: {}, radius: {}, font: {} }, '@/components/ui/Text': 'Text',
+    '@/utils/errorText': errorTexts,
+    react, 'react-native': { View: 'View', StyleSheet: { create: styles => styles } }, 'react-native-navigation': {}, '@/store/Provider': {},
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), EmptyState: 'Empty' }, '@/components/ui/Text': 'Text',
     '@/config/constant': { LIST_IDS: { TEMP: 'temp', LOVE: 'love' } }, '@/core/list': { getListMusics: async() => [] },
     '@/core/netease/helpers': { normalizeRecommendHomeSectionOrder }, '@/core/platform': service, '@/lang': lang,
     '@/shared/platform-api/netease/dailyCategory': {},
@@ -85,7 +90,7 @@ function setup(provider, loggedIn = true) {
     '@/utils/tools': tools, '@/utils/imageUri': load('src/utils/imageUri.ts'), '../../Vertical/DrawerAccount': { useDrawerAccounts: () => ({ [provider]: { loggedIn } }) },
     './components/AccountHeader': 'Header', './components/PlatformHub': { PlatformLogin: 'Login' },
     './components/SpecialCards': 'Cards', './quickGrid': load(dir + 'quickGrid.ts'),
-    './homeShelf': { HomeFeed: 'Feed', playSection: async(section, index) => events.push([section.queueId, section.songs[index].id]) },
+    './homeShelf': { ...loadFunctions(dir + 'homeShelf.tsx'), HomeFeed: 'Feed', playSection: async(section, index) => events.push([section.queueId, section.songs[index].id]) },
     './useNeteaseHome': { useNeteaseHome: () => ({ sections: [], state: {} }) }, './usePlatformHome': { usePlatformHome },
   }).default
   const render = () => {
@@ -204,7 +209,7 @@ test('QQ 双栏共用 home 刷新，保留排序、空栏规则和全屏入口',
   results.home = new Error('offline')
   songs.onRefresh()
   await tick()
-  assert.deepEqual(sorted().slice(0, 2).map(s => [s.id, s.error]), split.map(id => [id, 'Error: offline']))
+  assert.deepEqual(sorted().slice(0, 2).map(s => [s.id, s.error]), split.map(id => [id, 'offline']))
 })
 
 test('网易云首页仅为已登录用户预取 FM，失败时静默显示图标', async() => {
@@ -284,3 +289,38 @@ test('我喜欢卡片封面先用存下来的自建歌单，存过就不再请�
   }
 })
 
+
+test('整页都加载失败时只提示一次并可以重试，单个栏目失败只影响自己', async() => {
+  const { render, results, calls } = setup('qq_music')
+  results.home = new Error('登录已失效')
+  render()
+  await tick()
+  const message = feed => feed.header.props.children.find(child => child?.type == 'Empty')
+  const partly = render().feed
+  assert.equal(message(partly), undefined)
+  assert.deepEqual(partly.sections.map(section => [section.id, section.error]), [['brush', undefined], ['home_playlists', '登录已失效'], ['home_songs', '登录已失效']])
+  results.brush = new Error('ui_load_failed')
+  partly.onRefresh()
+  await tick()
+  const { feed } = render()
+  assert.deepEqual(feed.sections.map(section => section.id), ['brush', 'home_playlists', 'home_songs'], '刷新失败时保留已经加载的内容')
+  assert.equal(message(feed), undefined)
+
+  const offline = setup('qq_music')
+  for (const id of modules.qq_music) offline.results[id] = new Error('ui_load_failed')
+  offline.render()
+  await tick()
+  const failed = offline.render().feed
+  assert.deepEqual(failed.sections, [])
+  assert.equal(message(failed).props.title, 'home_load_failed')
+  assert.equal(message(failed).props.action.label, 'ui_retry')
+  offline.calls.length = 0
+  for (const id of modules.qq_music) delete offline.results[id]
+  message(failed).props.action.onPress()
+  await tick()
+  assert.deepEqual([...offline.calls].sort(), [...modules.qq_music].sort())
+  const recovered = offline.render().feed
+  assert.equal(message(recovered), undefined)
+  assert.equal(recovered.sections.length, 3)
+  assert.ok(calls.length)
+})

@@ -140,6 +140,8 @@ export const confirmDialog = async({
   cancelButtonText = global.i18n.t('dialog_cancel'),
   confirmButtonText = global.i18n.t('dialog_confirm'),
   bgClose = true,
+  /** The confirmed action removes something for good. */
+  danger = false,
 }) => {
   return new Promise<boolean>(resolve => {
     showAlert(title, message, [
@@ -151,6 +153,7 @@ export const confirmDialog = async({
       },
       {
         text: confirmButtonText,
+        style: danger ? 'destructive' : undefined,
         onPress() {
           resolve(true)
         },

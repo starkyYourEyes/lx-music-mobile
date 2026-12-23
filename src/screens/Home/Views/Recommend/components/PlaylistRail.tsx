@@ -7,6 +7,7 @@ import { LIST_IDS } from '@/config/constant'
 import { pause, play } from '@/core/player/player'
 import { playSonglist } from '@/core/init/deeplink/playSonglist'
 import { NETEASE_PRIVATE_RADAR_PLAYLIST_ID } from '@/shared/platform-api/netease/playlist'
+import { errorText } from '@/utils/errorText'
 import { toast } from '@/utils/tools'
 import type { RecentPlaylist } from '@/store/recommend/recentPlaylists'
 
@@ -25,7 +26,7 @@ export default function PlaylistItem({ item, full, onOpen }: Props) {
   const subtitle = item.author.length ? item.author : item.play_count ?? ''
   const open = () => { onOpen(item) }
   const toggle = () => {
-    if (!current) void playSonglist(item.source, item.id, 1, item).catch(error => { toast(String(error)) })
+    if (!current) void playSonglist(item.source, item.id, 1, item).catch(error => { toast(errorText(error)) })
     else if (playing) void pause()
     else play()
   }

@@ -1,8 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native'
-import { Icon } from '@/components/common/Icon'
-import { Cover } from '@/components/ui/Cover'
 import Text from '@/components/ui/Text'
-import { PlayButton, font, radius, size, space } from '@/components/ui'
+import { PlayButton, RecordSleeve, font, radius, size, space } from '@/components/ui'
 import { radioCardCover } from '@/components/ui/cardLayout'
 import { LIST_IDS } from '@/config/constant'
 import { pause, play } from '@/core/player/player'
@@ -23,7 +21,7 @@ interface Props {
   onRetry?: () => void
 }
 
-// 电台卡片：左边封面，右边小标题、歌名、歌手。没在播时显示预取的第一首，播放中显示当前这首
+// 电台卡片：左边封套，右边小标题、歌名、歌手。没在播时显示预取的第一首，播放中显示当前这首，唱片从封套里滑出来
 export default function RadioCard({ title, radioId, preview, loading, error, onStart, onRetry }: Props) {
   const theme = useTheme()
   const t = useI18n()
@@ -50,14 +48,11 @@ export default function RadioCard({ title, radioId, preview, loading, error, onS
   return <View style={styles.wrap}>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={[title, current?.name, current?.singer].filter(Boolean).join(' · ')}
       onPress={press} style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
-      {current?.cover ? <Cover size={radioCardCover} uri={current.cover} />
-        : <View style={[styles.icon, { backgroundColor: theme['c-surface-2'] }]}>
-          <Icon name="volume-higt" rawSize={size.iconLarge} color={theme['c-accent']} />
-        </View>}
+      <RecordSleeve uri={current?.cover} size={radioCardCover} out={active} />
       <View style={styles.text}>
         <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{title}</Text>
         <Text numberOfLines={1} size={font.title} style={styles.name}>{status}</Text>
-        <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{current?.singer ?? ' '}</Text>
+        <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']}>{current?.singer ?? (error && onRetry ? t('ui_retry') : ' ')}</Text>
       </View>
       <PlayButton playing={active && playing} size={size.playSmall} accessibilityLabel={label} onPress={press} />
     </TouchableOpacity>
@@ -67,7 +62,6 @@ export default function RadioCard({ title, radioId, preview, loading, error, onS
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: space.gutter, paddingTop: space.small },
   card: { flexDirection: 'row', alignItems: 'center', padding: space.medium, borderRadius: radius.card },
-  icon: { width: radioCardCover, height: radioCardCover, borderRadius: radius.cover, justifyContent: 'center', alignItems: 'center' },
-  text: { flex: 1, marginHorizontal: space.medium, justifyContent: 'center' },
-  name: { fontWeight: font.bold, marginVertical: space.tiny },
+  text: { flex: 1, marginRight: space.small, justifyContent: 'center' },
+  name: { fontWeight: font.bold, marginVertical: 2 },
 })

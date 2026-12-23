@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Image from '@/components/common/Image'
 import Text from '@/components/ui/Text'
+import { BehindBars } from '@/components/ui/BehindBars'
 import DialogActions from '@/components/common/DialogActions'
 import { font, radius, space } from '@/components/ui/tokens'
 import { useTheme } from '@/store/theme/hook'
@@ -10,6 +11,7 @@ import { cancelLoginQr, checkLoginQr, createLoginQr } from '@/core/netease'
 import { setNeteaseAccountStatus } from '@/store/netease/action'
 import { createLoginQrRenderSpec } from '@/core/netease/helpers'
 import { isNeteaseQrAuthorized, shouldContinueNeteaseQrPolling } from '@/shared/platform-api/netease/account'
+import { errorText } from '@/utils/errorText'
 
 interface Props {
   visible: boolean
@@ -17,10 +19,6 @@ interface Props {
 }
 
 const qrSize = 220
-
-const getErrorMessage = (err: unknown) => {
-  return err instanceof Error ? err.message : String(err)
-}
 
 export const QrCodeMatrix = memo(({ value }: { value: string }) => {
   const theme = useTheme()
@@ -76,8 +74,9 @@ export function LoginQrPanel({ visible, title, message, children, onClose, onRef
 }) {
   const theme = useTheme()
   const t = useI18n()
-  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-    <View style={styles.mask}>
+  return <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
+    <View style={[styles.mask, { backgroundColor: theme['c-scrim'] }]}>
+      <BehindBars />
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose} />
       <View style={[styles.panel, { backgroundColor: theme['c-surface-1'] }]}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
@@ -87,7 +86,7 @@ export function LoginQrPanel({ visible, title, message, children, onClose, onRef
         </ScrollView>
         <DialogActions actions={[
           { label: t('close'), onPress: onClose },
-          { label: t('ui_refresh_qr'), onPress: onRefresh, primary: true },
+          { label: t('ui_refresh_qr'), onPress: onRefresh },
         ]} />
       </View>
     </View>
@@ -136,7 +135,7 @@ export default memo(({ visible, onClose }: Props) => {
           if (shouldContinueNeteaseQrPolling(result.code)) schedulePoll(key)
         }).catch((err: Error) => {
           if (canceled) return
-          setMessage(getErrorMessage(err))
+          setMessage(errorText(err))
           schedulePoll(key)
         })
       }, 2000) as unknown as number
@@ -154,7 +153,7 @@ export default memo(({ visible, onClose }: Props) => {
     }
 
     void start().catch((err: Error) => {
-      if (!canceled) setMessage(getErrorMessage(err))
+      if (!canceled) setMessage(errorText(err))
     })
 
     return () => {
@@ -171,12 +170,12 @@ export default memo(({ visible, onClose }: Props) => {
 })
 
 const styles = StyleSheet.create({
-  mask: { flex: 1, padding: space.gutter, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  panel: { maxHeight: '100%', width: '100%', maxWidth: 360, borderRadius: radius.card, overflow: 'hidden' },
+  mask: { flex: 1, padding: space.large, alignItems: 'center', justifyContent: 'center' },
+  panel: { maxHeight: '100%', width: '100%', maxWidth: 360, borderRadius: radius.sheet, overflow: 'hidden' },
   scroll: { flexGrow: 0 },
-  body: { alignItems: 'center', padding: space.gutter, gap: space.medium },
+  body: { alignItems: 'center', paddingTop: space.large, paddingHorizontal: space.panel, gap: space.gutter },
   title: { fontWeight: font.bold, textAlign: 'center' },
-  qr: { width: qrSize, height: qrSize, alignItems: 'center', justifyContent: 'center' },
+  qr: { width: qrSize, height: qrSize, borderRadius: radius.card, backgroundColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   qrRow: { flexDirection: 'row' },
   message: { textAlign: 'center' },
 })

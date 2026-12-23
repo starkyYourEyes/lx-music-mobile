@@ -15,13 +15,13 @@ export interface DialogProps {
   closeBtn?: boolean
   title?: string
   children: React.ReactNode | React.ReactNode[]
-  height?: number | `${number}%`
 }
 
 export interface DialogType {
   setVisible: (visible: boolean) => void
 }
 
+/** A short question or a single field. Lists and forms belong on a `Sheet`. */
 export default forwardRef<DialogType, DialogProps>(({
   onHide,
   keyHide = true,
@@ -29,7 +29,6 @@ export default forwardRef<DialogType, DialogProps>(({
   closeBtn = true,
   title = '',
   children,
-  height,
 }: DialogProps, ref) => {
   const theme = useTheme()
   const t = useI18n()
@@ -43,14 +42,14 @@ export default forwardRef<DialogType, DialogProps>(({
   }))
 
   return (
-    <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(0,0,0,0.45)" ref={modalRef}>
-      <View style={{ ...styles.centeredView, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
-        <View style={{ ...styles.modalView, height, backgroundColor: theme['c-surface-1'] }} onStartShouldSetResponder={() => true}>
-          {(!!title || closeBtn) && <View style={[styles.header, { backgroundColor: theme['c-surface-2'] }]}>
-            <Text style={styles.title} size={font.title} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+    <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor={theme['c-scrim']} ref={modalRef}>
+      <View style={[styles.centeredView, { paddingBottom: keyboardShown ? keyboardHeight : 0 }]}>
+        <View style={[styles.modalView, { backgroundColor: theme['c-surface-1'] }]} onStartShouldSetResponder={() => true}>
+          {(!!title || closeBtn) && <View style={styles.header}>
+            <Text style={styles.title} size={font.sectionTitle} color={theme['c-text']} accessibilityRole="header" numberOfLines={2}>{title}</Text>
             {closeBtn && <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} style={styles.closeBtn}
               onPress={() => modalRef.current?.setVisible(false)}>
-              <Icon name="close" color={theme['c-text']} rawSize={size.iconSmall} />
+              <Icon name="close" color={theme['c-text-sub']} rawSize={size.icon} />
             </TouchableOpacity>}
           </View>}
           {children}
@@ -61,9 +60,10 @@ export default forwardRef<DialogType, DialogProps>(({
 })
 
 const styles = StyleSheet.create({
-  centeredView: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  modalView: { maxWidth: '90%', minWidth: '60%', maxHeight: '78%', borderRadius: radius.card, overflow: 'hidden', elevation: 3 },
-  header: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, marginHorizontal: space.gutter, fontWeight: font.bold },
-  closeBtn: { width: size.touch, height: size.touch, justifyContent: 'center', alignItems: 'center' },
+  centeredView: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.large },
+  modalView: { width: '100%', maxWidth: 400, maxHeight: '86%', borderRadius: radius.sheet, paddingTop: space.panel, overflow: 'hidden' },
+  header: { flexDirection: 'row', paddingLeft: space.panel, paddingBottom: space.small },
+  title: { flex: 1, marginRight: space.panel, fontWeight: font.bold },
+  // As high as the title: the room above it belongs to the touch area as well.
+  closeBtn: { width: size.touch, height: size.touch, marginTop: -space.small, marginBottom: -space.small, marginRight: space.small, justifyContent: 'center', alignItems: 'center' },
 })

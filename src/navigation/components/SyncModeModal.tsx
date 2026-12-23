@@ -1,219 +1,83 @@
 import { useEffect, useState } from 'react'
-import { View, ScrollView } from 'react-native'
-
-import Button from '@/components/common/Button'
-import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import Text from '@/components/common/Text'
-import { useI18n } from '@/lang'
-import ModalContent from './ModalContent'
-import syncState from '@/store/sync/state'
-import CheckBox from '@/components/common/CheckBox'
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native'
+import DialogActions from '@/components/common/DialogActions'
+import Text from '@/components/ui/Text'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { font, radius, size, space } from '@/components/ui/tokens'
 import { setSyncModeComponentId } from '@/core/sync'
+import { useI18n } from '@/lang'
+import syncState from '@/store/sync/state'
+import { useTheme } from '@/store/theme/hook'
+import ModalContent from './ModalContent'
 
+type Mode = LX.Sync.Dislike.SyncMode
+type Type = keyof LX.Sync.ModeTypes
 
-const styles = createStyle({
-  main: {
-    // flexGrow: 0,
-    flexShrink: 1,
-    marginTop: 15,
-    marginLeft: 15,
-    // marginRight: 15,
-    marginBottom: 15,
-  },
-  content: {
-    flexGrow: 0,
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: 10,
-    marginRight: 15,
-  },
-  btnGroup: {
-    marginTop: 10,
-  },
-  btns: {
-    flexDirection: 'row',
-    // justifyContent: 'center',
-    justifyContent: 'flex-start',
-    marginTop: 5,
-    marginBottom: 5,
-    // paddingBottom: 15,
-    // paddingLeft: 15,
-    // paddingRight: 15,
-  },
-  btn: {
-    // flex: 1,
-    paddingTop: 9,
-    paddingBottom: 9,
-    paddingLeft: 8,
-    paddingRight: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-    marginRight: 15,
-    minWidth: 100,
-  },
-  tips: {
-    paddingLeft: 15,
-    paddingRight: 15,
-    paddingBottom: 10,
-  },
-  tipTitle: {
-    fontWeight: 'bold',
-  },
-  tip: {
-    // paddingLeft: 15,
-    // paddingRight: 15,
-    paddingBottom: 5,
-  },
-})
+const modes: Array<Exclude<Mode, 'cancel'>> = ['merge_local_remote', 'merge_remote_local', 'overwrite_local_remote', 'overwrite_remote_local']
 
+/** The answer for the server. Only playlists can be replaced as a whole. */
+export const syncModeAnswer = (type: Type, mode: Mode, full: boolean): LX.Sync.ModeType => type == 'list'
+  ? { type, mode: full && (mode == 'overwrite_local_remote' || mode == 'overwrite_remote_local') ? `${mode}_full` : mode }
+  : { type, mode }
 
-const ListModeModal = () => {
-  const theme = useTheme()
+function SyncModes({ type }: { type: Type }) {
   const t = useI18n()
-  const [isOverwrite, setOverwrite] = useState(false)
+  const theme = useTheme()
+  const [mode, setMode] = useState<typeof modes[number]>('merge_local_remote')
+  const [full, setFull] = useState(false)
+  const answer = (mode: Mode) => { global.app_event.selectSyncMode(syncModeAnswer(type, mode, full)) }
+  const overwrite = mode.startsWith('overwrite')
 
-  const handleSelectMode = (mode: LX.Sync.List.SyncMode) => {
-    if (mode.startsWith('overwrite') && isOverwrite) mode += '_full'
-    global.app_event.selectSyncMode({ type: 'list', mode })
+  const describe = (mode: typeof modes[number]) => {
+    const local = mode.endsWith('local_remote')
+    const sides = { side: t(local ? 'sync__side_local' : 'sync__side_remote'), other: t(local ? 'sync__side_remote' : 'sync__side_local') }
+    if (mode.startsWith('merge')) return t(type == 'list' ? 'sync__list_merge_tip' : 'sync__dislike_merge_tip', sides)
+    return t(type != 'list' ? 'sync__dislike_overwrite_tip' : full ? 'sync__list_overwrite_full_tip' : 'sync__list_overwrite_tip', sides)
   }
 
-  return (
-    <>
-      <View style={styles.main}>
-        <Text style={styles.title} size={16}>{t('sync__list_mode_title', { name: syncState.serverName })}</Text>
-        <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-          <View style={{ ...styles.btnGroup, marginTop: 0 }}>
-            <Text size={14}>{t('sync__mode_merge_tip')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('merge_local_remote') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_merge_btn_local_remote')}</Text>
-              </Button>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('merge_remote_local') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_merge_btn_remote_local')}</Text>
-              </Button>
-            </View>
+  return <ModalContent title={t(type == 'list' ? 'sync__list_mode_title' : 'sync__dislike_mode_title')} onBack={() => { answer('cancel') }}>
+    <Text size={font.secondary} color={theme['c-text-sub']} style={styles.tip}>{t('sync__mode_tip', { name: syncState.serverName })}</Text>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.list} persistentScrollbar>
+      {modes.map(id => {
+        const selected = id == mode
+        return <TouchableOpacity key={id} accessibilityRole="radio" accessibilityState={{ selected }} style={[styles.option, { backgroundColor: theme[selected ? 'c-surface-2' : 'c-surface-1'] }]}
+          onPress={() => { setMode(id) }}>
+          <View style={[styles.radio, { borderColor: theme[selected ? 'c-accent' : 'c-text-sub'] }]}>
+            {selected && <View style={[styles.dot, { backgroundColor: theme['c-accent'] }]} />}
           </View>
-          <View style={styles.btnGroup}>
-            <Text size={14}>{t('sync__mode_overwrite_label')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('overwrite_local_remote') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_local_remote')}</Text>
-              </Button>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('overwrite_remote_local') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_remote_local')}</Text>
-              </Button>
-            </View>
-            <View>
-              <CheckBox check={isOverwrite} onChange={setOverwrite} label={t('sync__mode_overwrite')} />
-            </View>
+          <View style={styles.text}>
+            <Text size={font.title - 1} style={styles.label}>{t(`sync__mode_${id}`)}</Text>
+            <Text size={font.secondary} color={theme['c-text-sub']}>{describe(id)}</Text>
           </View>
-          <View style={styles.btnGroup}>
-            <Text size={14}>{t('sync__mode_other_label')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('cancel') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_cancel')}</Text>
-              </Button>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-      <View style={styles.tips}>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_merge_tip')}</Text>
-          {t('sync__list_mode_merge_tip_desc')}
-        </Text>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_overwrite_tip')}</Text>
-          {t('sync__list_mode_overwrite_tip_desc')}
-        </Text>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_other_tip')}</Text>
-          {t('sync__list_mode_other_tip_desc')}
-        </Text>
-      </View>
-    </>
-  )
+        </TouchableOpacity>
+      })}
+      {type == 'list' && overwrite && <View style={styles.full}>
+        <Text size={font.title - 1} style={styles.text}>{t('sync__mode_overwrite')}</Text>
+        <ToggleSwitch accessibilityLabel={t('sync__mode_overwrite')} value={full} onValueChange={setFull} />
+      </View>}
+    </ScrollView>
+    <DialogActions actions={[
+      { label: t('sync__mode_cancel'), onPress: () => { answer('cancel') } },
+      { label: t('sync__mode_start'), primary: true, danger: overwrite, onPress: () => { answer(mode) } },
+    ]} />
+  </ModalContent>
 }
 
-
-const DislikeModeModal = () => {
-  const theme = useTheme()
-  const t = useI18n()
-  const handleSelectMode = (mode: LX.Sync.Dislike.SyncMode) => {
-    global.app_event.selectSyncMode({ type: 'dislike', mode })
-  }
-
-  return (
-    <>
-      <View style={styles.main}>
-        <Text style={styles.title} size={16}>{t('sync__dislike_mode_title', { name: syncState.serverName })}</Text>
-        <ScrollView style={styles.content} keyboardShouldPersistTaps={'always'}>
-          <View style={{ ...styles.btnGroup, marginTop: 0 }}>
-            <Text size={14}>{t('sync__mode_merge_tip')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('merge_local_remote') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_merge_btn_local_remote')}</Text>
-              </Button>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('merge_remote_local') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_merge_btn_remote_local')}</Text>
-              </Button>
-            </View>
-          </View>
-          <View style={styles.btnGroup}>
-            <Text size={14}>{t('sync__mode_overwrite_label')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('overwrite_local_remote') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_local_remote')}</Text>
-              </Button>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('overwrite_remote_local') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_remote_local')}</Text>
-              </Button>
-            </View>
-          </View>
-          <View style={styles.btnGroup}>
-            <Text size={14}>{t('sync__mode_other_label')}</Text>
-            <View style={styles.btns}>
-              <Button style={{ ...styles.btn, backgroundColor: theme['c-accent'] }} onPress={() => { handleSelectMode('cancel') }}>
-                <Text size={13} color={theme['c-on-accent']}>{t('sync__mode_overwrite_btn_cancel')}</Text>
-              </Button>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-      <View style={styles.tips}>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_merge_tip')}</Text>
-          {t('sync__dislike_mode_merge_tip_desc')}
-        </Text>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_overwrite_tip')}</Text>
-          {t('sync__dislike_mode_overwrite_tip_desc')}
-        </Text>
-        <Text style={styles.tip} size={12} color={theme['c-text-sub']}>
-          <Text style={styles.tipTitle} size={12}>{t('sync__mode_other_tip')}</Text>
-          {t('sync__dislike_mode_other_tip_desc')}
-        </Text>
-      </View>
-    </>
-  )
-}
-
-export default ({ componentId }: { componentId: string }) => {
+export default function SyncModeModal({ componentId }: { componentId: string }) {
   useEffect(() => {
     setSyncModeComponentId(componentId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return (
-    <ModalContent>
-      {
-        syncState.type == 'list' ? <ListModeModal />
-          : syncState.type == 'dislike' ? <DislikeModeModal />
-            : null
-      }
-    </ModalContent>
-  )
+  }, [componentId])
+  return syncState.type ? <SyncModes type={syncState.type} /> : null
 }
 
+const styles = StyleSheet.create({
+  tip: { paddingHorizontal: space.panel, paddingBottom: space.small },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  list: { paddingHorizontal: space.small },
+  option: { flexDirection: 'row', gap: space.medium, padding: space.medium, borderRadius: radius.card },
+  radio: { width: 20, height: 20, marginTop: 1, borderRadius: radius.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10, borderRadius: radius.pill },
+  text: { flex: 1, gap: 2 },
+  label: { fontWeight: font.medium },
+  full: { minHeight: size.touch, flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingHorizontal: space.medium },
+})

@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const load = require('../helpers/load-ts-module.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -79,12 +80,12 @@ test('liked-heart renderers use love-fill only for saved songs', () => {
   const sources = {
     playerBar: 'src/components/player/PlayerBar/components/ControlBtn.tsx',
     playerPage: 'src/screens/PlayDetail/Vertical/Player/index.tsx',
-    trackActions: 'src/screens/ListDetail/TrackActions.tsx',
-    songSection: 'src/screens/Home/Views/Recommend/components/SongSection.tsx',
   }
   const contents = Object.fromEntries(Object.entries(sources).map(([name, file]) => [name, fs.readFileSync(path.join(root, file), 'utf8')]))
   assert.match(contents.playerBar, /name=\{saved \? 'love-fill' : 'love'\}/)
   assert.match(contents.playerPage, /icon=\{favorite \? 'love-fill' : 'love'\}/)
-  assert.match(contents.trackActions, /icon: saved \? 'love-fill' : 'love'/)
-  assert.match(contents.songSection, /icon: saved \? 'love-fill' : 'love'/)
+  // The menus of the home page, the lists and the search results are all made here.
+  const { buildMusicActionItems } = load('src/components/ui/musicActionItems.ts')
+  const icon = favorite => buildMusicActionItems({ favorite }).find(item => item.id == 'favorite')?.icon
+  assert.deepEqual([true, false, undefined].map(icon), ['love-fill', 'love', undefined])
 })

@@ -11,16 +11,22 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.WritableArray;
+import com.facebook.react.modules.network.OkHttpClientProvider;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 public class CoverColorModule extends ReactContextBaseJavaModule {
   private static final int TIMEOUT_MS = 8000;
@@ -46,7 +52,8 @@ public class CoverColorModule extends ReactContextBaseJavaModule {
       workers.execute(() -> {
         WritableArray pixels = null;
         try {
-          pixels = decode(sourceFor(Uri.parse(uri)), size);
+          // Local songs give a plain path.
+          pixels = decode(sourceFor(uri.startsWith("/") ? Uri.fromFile(new File(uri)) : Uri.parse(uri)), size);
         } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
           // Missing, unreadable or oversized covers use the theme accent in JS.
         }
@@ -79,27 +86,26 @@ public class CoverColorModule extends ReactContextBaseJavaModule {
     throw new IOException("Unsupported cover URI");
   }
 
+  // The client of the image view: it also follows a redirect from http to https, which covers of older albums answer with.
   private static byte[] download(Uri uri) throws IOException {
-    HttpURLConnection connection = (HttpURLConnection) new URL(uri.toString()).openConnection();
-    try {
-      connection.setConnectTimeout(TIMEOUT_MS);
-      connection.setReadTimeout(TIMEOUT_MS);
-      int status = connection.getResponseCode();
-      if (status < 200 || status >= 300 || connection.getContentLength() > MAX_DOWNLOAD_BYTES) {
+    OkHttpClient client = OkHttpClientProvider.getOkHttpClient().newBuilder()
+      .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      .build();
+    try (Response response = client.newCall(new Request.Builder().url(uri.toString()).build()).execute()) {
+      ResponseBody body = response.body();
+      if (!response.isSuccessful() || body == null || body.contentLength() > MAX_DOWNLOAD_BYTES) {
         throw new IOException("Invalid cover response");
       }
-      try (InputStream input = connection.getInputStream()) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int count;
-        while ((count = input.read(buffer)) != -1) {
-          if (output.size() + count > MAX_DOWNLOAD_BYTES) throw new IOException("Cover too large");
-          output.write(buffer, 0, count);
-        }
-        return output.toByteArray();
+      InputStream input = body.byteStream();
+      ByteArrayOutputStream output = new ByteArrayOutputStream();
+      byte[] buffer = new byte[8192];
+      int count;
+      while ((count = input.read(buffer)) != -1) {
+        if (output.size() + count > MAX_DOWNLOAD_BYTES) throw new IOException("Cover too large");
+        output.write(buffer, 0, count);
       }
-    } finally {
-      connection.disconnect();
+      return output.toByteArray();
     }
   }
 

@@ -1,19 +1,14 @@
 import { useState } from 'react'
 
-import { View } from 'react-native'
-import { useTheme } from '@/store/theme/hook'
-import Text from '@/components/common/Text'
 import { useSettingValue } from '@/store/setting/hook'
-import Slider, { type SliderProps } from '@/components/common/Slider'
+import { type SliderProps } from '@/components/common/Slider'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import styles from './style'
-
+import SliderRow from './SliderRow'
 
 const LrcFontSize = ({ direction }: {
   direction: 'horizontal' | 'vertical'
 }) => {
-  const theme = useTheme()
   const settingKey = direction == 'horizontal' ? 'playDetail.horizontal.style.lrcFontSize' : 'playDetail.vertical.style.lrcFontSize'
   const lrcFontSize = useSettingValue(settingKey)
   const [sliderSize, setSliderSize] = useState(lrcFontSize)
@@ -32,23 +27,14 @@ const LrcFontSize = ({ direction }: {
     updateSetting({ [settingKey]: value })
   }
 
-  return (
-    <View style={styles.container}>
-      <Text>{t('play_detail_setting_lrc_font_size')}</Text>
-      <View style={styles.content}>
-        <Text style={styles.label} color={theme['c-font-label']}>{isSliding ? sliderSize : lrcFontSize}</Text>
-        <Slider
-          minimumValue={100}
-          maximumValue={300}
-          onSlidingComplete={handleSlidingComplete}
-          onValueChange={handleValueChange}
-          onSlidingStart={handleSlidingStart}
-          step={2}
-          value={lrcFontSize}
-        />
-      </View>
-    </View>
-  )
+  return <SliderRow label={t('play_detail_setting_lrc_font_size')} value={{ shown: String((isSliding ? sliderSize : lrcFontSize) / 10), position: lrcFontSize }}
+    minimumValue={100}
+    maximumValue={300}
+    onSlidingComplete={handleSlidingComplete}
+    onValueChange={handleValueChange}
+    onSlidingStart={handleSlidingStart}
+    step={2}
+  />
 }
 
 export default LrcFontSize

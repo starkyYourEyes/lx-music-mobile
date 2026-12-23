@@ -13,6 +13,7 @@ import { buildLocalMusicInfo, buildLocalMusicInfoByFilePath } from '@/screens/Ho
 export const handleFileLXMCAction = async(file: FileType) => {
   if (!(await confirmDialog({
     message: global.i18n.t('deep_link_file_lxmc_confirm_tip', { name: file.name }),
+    confirmButtonText: global.i18n.t('list_import'),
   }))) return
 
   handleImportList(file.path)
@@ -30,6 +31,7 @@ export const handleFileMusicAction = async(file: FileType) => {
 export const handleFileJSAction = async(file: FileType) => {
   if (!(await confirmDialog({
     message: global.i18n.t('deep_link_file_js_confirm_tip', { name: file.name }),
+    confirmButtonText: global.i18n.t('user_api_btn_import'),
   }))) return
 
   handleImportLocalFile(file.path)

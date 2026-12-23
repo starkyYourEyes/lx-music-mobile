@@ -15,14 +15,16 @@ test('cover swipes skip tracks only for deliberate horizontal movement', () => {
 })
 
 test('dragging lyrics selects the timestamp under the guide including the first and last lines', () => {
-  const { lyricIndexAtOffset } = load('src/screens/PlayDetail/Vertical/lyricPosition.ts')
-  assert.equal(lyricIndexAtOffset(-10, 80, 4, 400), 0)
-  assert.equal(lyricIndexAtOffset(39, 80, 4, 400), 0)
-  assert.equal(lyricIndexAtOffset(41, 80, 4, 400), 1)
-  assert.equal(lyricIndexAtOffset(320, 80, 4, 400), 3)
-  assert.equal(lyricIndexAtOffset(0, 80, 0, 400), -1)
-  assert.equal(lyricIndexAtOffset(350, 600, 4, 400), 0)
-  assert.equal(lyricIndexAtOffset(410, 600, 4, 400), 1)
+  const { lyricIndexAt, lyricOffsets, lyricScrollTarget } = load('src/screens/PlayDetail/Vertical/lyricPosition.ts')
+  // The second line wraps, the last one was not on screen yet.
+  const offsets = lyricOffsets(4, new Map([[0, 60], [1, 100], [2, 60]]), 72)
+  assert.deepEqual(offsets, [0, 60, 160, 220, 292])
+  for (const [position, line] of [[-10, 0], [0, 0], [59, 0], [60, 1], [159, 1], [160, 2], [220, 3], [900, 3]]) {
+    assert.equal(lyricIndexAt(offsets, position), line, `at ${position}`)
+  }
+  // Following the song puts the middle of a line under the guide, so a drag from there starts at the same line.
+  for (let line = 0; line < 4; line++) assert.equal(lyricIndexAt(offsets, lyricScrollTarget(offsets, line)), line)
+  assert.equal(lyricIndexAt(lyricOffsets(0, new Map(), 72), 0), -1)
 })
 
 test('now playing reports the resolved audio source for streams and cache hits', async() => {
@@ -68,19 +70,22 @@ test('cached playback reports the cache as its source', async(t) => {
 
 test('the song information card uses the cache label in its source field', () => {
   const token = load('src/components/ui/tokens.ts')
-  const sourceFields = []
   const Vertical = load('src/screens/PlayDetail/Vertical/index.tsx', {
     'react-native': { ScrollView: 'Scroll', TouchableOpacity: 'Button', View: 'View', StyleSheet: { create: val => val } },
     '@/components/common/Icon': { Icon: 'Icon' }, '@/components/ui': token, '@/components/ui/Text': 'Text',
-    '@/lang': { useI18n: () => (key, values) => {
-      if (key == 'player_platform') sourceFields.push(values.name)
-      return key
-    } },
-    '@/navigation': {}, '@/plugins/lyric': {}, '@/store/common/hook': { useSourceNames: () => ({}) },
+    '@/lang': { useI18n: () => key => key },
+    '@/navigation': {}, '@/plugins/lyric': {}, '@/store/common/hook': { useSourceNames: () => ({ kw: 'Kuwo' }) },
     '@/store/theme/hook': { useTheme: () => ({}) }, './components/Header': 'Header', './Pic': 'Cover', './Player': 'Player',
   }).default
-  Vertical({ componentId: 'player', info: { fromCache: true }, song: null, sourceName: 'Cache · Saved source' })
-  assert.deepEqual(sourceFields, ['Cache · Saved source'])
+  const sourceField = (info, song) => {
+    const page = Vertical({ componentId: 'player', info, song, sourceName: 'Cache · Saved source' })
+    const card = page.props.children[1].props.children.at(-1)
+    return card.props.children.find(row => row.props.label == 'player_platform').props.value
+  }
+  assert.equal(sourceField({ fromCache: true }, { source: 'kw' }), 'Cache · Saved source')
+  assert.equal(sourceField({}, { source: 'kw' }), 'Kuwo')
+  assert.equal(sourceField({}, { source: 'local' }), 'player_local')
+  assert.equal(sourceField({}, null), '—')
 })
 
 test('seeking and changing lyric language keep the highlighted line at the paused position', async() => {
@@ -103,36 +108,66 @@ test('seeking and changing lyric language keep the highlighted line at the pause
   assert.deepEqual(calls.slice(4), [12000, 'pause', 24000])
 })
 
-test('the sleep timer offers cancel while waiting for the track to finish, including after reopening', () => {
+function loadTimer(react, timer) {
+  const messages = []
+  const module = load('src/components/TimeoutExitEditModal.tsx', {
+    react: { forwardRef: fn => fn, ...react },
+    'react-native': { StyleSheet: { create: value => value }, TouchableOpacity: 'Button', View: 'View' },
+    '@/components/ui': { ...load('src/components/ui/tokens.ts'), PillButton: 'Pill', SettingRow: 'Row', Sheet: 'Sheet', TextField: 'Field' },
+    '@/components/ui/Text': 'Text', '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/store/setting/hook': {}, '@/store/setting/state': {}, '@/core/common': {},
+    '@/utils/tools': { toast: message => { messages.push(message) } }, '@/core/player/timeoutExit': timer,
+  }, ['Running'])
+  return { ...module, messages }
+}
+
+test('the timer button changes only when the timer starts, waits for the song or ends', () => {
   let notify
-  let buttons
-  const { useTimeInfo } = load('src/components/TimeoutExitEditModal.tsx', {
-    react: {
-      forwardRef: fn => fn, useEffect: fn => fn(),
-      useState: initial => [initial, next => { buttons = typeof next == 'function' ? next(buttons ?? initial) : next }],
-    },
-    '@/lang': { useI18n: () => key => key },
-    '@/components/common/ConfirmAlert': {}, '@/components/common/Text': {}, 'react-native': {},
-    '@/components/common/Input': {}, './common/CheckBox': {},
-    '@/utils/tools': { createStyle: styles => styles },
-    '@/store/setting/hook': {}, '@/store/setting/state': {}, '@/core/common': {}, '@/store/theme/hook': {},
-    '@/core/player/timeoutExit': {
-      onTimeUpdate(fn) {
-        notify = fn
-        fn(-1, true)
-        return () => {}
-      },
+  let info
+  const states = []
+  const { useTimeInfo } = loadTimer({
+    useEffect: fn => fn(),
+    useState: initial => [initial, update => {
+      const next = update(info ?? initial)
+      if (next !== info) states.push(next)
+      info = next
+    }],
+  }, {
+    onTimeUpdate(fn) {
+      notify = fn
+      fn(-1, true)
+      return () => {}
     },
   })
   useTimeInfo()
-  assert.equal(buttons?.cancelText, 'timeout_exit_btn_wait_cancel')
-  notify(5, false)
-  assert.equal(buttons.cancelText, 'timeout_exit_btn_cancel')
-  notify(-1, false)
+  for (const time of [5, 4, 3]) notify(time, false)
   notify(-1, true)
-  assert.equal(buttons.isPlayedStop, true)
   notify(-1, false)
-  assert.equal(buttons.isPlayedStop, false)
+  assert.deepEqual(states, [
+    { active: false, isPlayedStop: true }, { active: true, isPlayedStop: false },
+    { active: false, isPlayedStop: true }, { active: false, isPlayedStop: false },
+  ])
+})
+
+test('the sleep timer offers cancel while waiting for the track to finish, including after reopening', () => {
+  const calls = []
+  let info
+  const { Running, formatTime, messages } = loadTimer({}, {
+    useTimeoutExitTimeInfo: () => info,
+    cancelTimeoutExit: () => { calls.push('cancel') }, stopTimeoutExit: () => { calls.push('stop') },
+  })
+  const button = () => Running().props.children[1].props
+  info = { time: -1, isPlayedStop: false }
+  assert.equal(Running(), null)
+  info = { time: -1, isPlayedStop: true }
+  assert.equal(button().label, 'timeout_exit_btn_wait_cancel')
+  button().onPress()
+  info = { time: 65, isPlayedStop: false }
+  assert.equal(button().label, 'timeout_exit_btn_cancel')
+  button().onPress()
+  assert.deepEqual(calls, ['cancel', 'stop'])
+  assert.deepEqual(messages, ['timeout_exit_tip_cancel'])
+  assert.deepEqual([0, 65, 3599, 3600, 5025].map(formatTime), ['00:00', '01:05', '59:59', '1:00:00', '1:23:45'])
 })
 
 test('temporary playback lists use cached playlist, chart and recommendation names', async() => {

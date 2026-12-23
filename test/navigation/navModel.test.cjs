@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const load = require('../helpers/load-ts-module.cjs')
 
 const constants = load('src/config/constant.ts')
+const miniDrag = load('src/components/player/PlayerBar/miniDrag.ts')
+const styleOf = node => Object.assign({}, ...[node.props.style].flat())
 
 test('three tabs plus drawer entries', () => {
   assert.deepEqual(constants.NAV_MENUS.map(item => item.id), ['nav_home', 'nav_search', 'nav_library'])
@@ -61,45 +63,49 @@ test('mini player switches on a long swipe or directional fling', () => {
   assert.equal(resolveSwipeAction({ dx: 9, vx: 0.59, width }), null)
 })
 
-test('mini progress stays on the bottom edge and only seeks when enabled', () => {
+test('mini progress stays on the bottom edge and only offers seeking when enabled', () => {
   let allowSeek = true
   const progress = { nowPlayTime: 15, maxPlayTime: 30 }
   const seeks = []
   const ProgressLine = load('src/components/player/PlayerBar/components/PlayInfo.tsx', {
-    react: { useRef: current => ({ current }), useState: value => [value, () => {}] },
-    'react-native': { View: 'View', StyleSheet: { create: styles => styles } },
+    'react-native': { View: 'View', StyleSheet: { create: styles => styles } }, '../miniDrag': miniDrag,
     '@/lang': { useI18n: () => key => key },
     '@/store/common/hook': { useComponentIds: () => ({ home: 'home' }) },
     '@/store/player/hook': { useProgress: () => progress },
     '@/store/setting/hook': { useSettingValue: () => allowSeek },
     '@/store/theme/hook': { useTheme: () => ({}) },
-    '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
   }).default
-  const touch = (pageX, locationX) => ({ nativeEvent: { pageX, locationX } })
   global.app_event = { setProgress: time => seeks.push(time) }
   for (const [allowed, duration] of [[true, 30], [false, 30], [true, 0]]) {
     allowSeek = allowed
     progress.maxPlayTime = duration
-    const bar = ProgressLine({})
-    const { Children } = require('react')
-    const children = Children.toArray(bar.props.children)
-    assert.equal(children.length, 1, 'the progress line is the only visible row')
-    const style = Object.assign({}, ...[bar.props.style].flat())
-    assert.equal(style.position, 'absolute')
-    assert.equal(style.bottom, 0)
-    assert.equal(style.height, 44)
-    assert.equal(Object.assign({}, ...[children[0].props.style].flat()).height, 2)
-    bar.props.onLayout({ nativeEvent: { layout: { width: 200 } } })
-    assert.equal(bar.props.onStartShouldSetResponder(), allowed && duration > 0)
-    if (allowed && duration > 0) {
-      bar.props.onResponderGrant(touch(58, 50))
-      bar.props.onResponderRelease(touch(58, 50))
-      bar.props.onResponderGrant(touch(58, 50))
-      bar.props.onResponderMove(touch(158, 150))
-      bar.props.onResponderRelease(touch(158, 150))
-    }
+    const enabled = allowed && duration > 0
+    const bar = ProgressLine({ preview: null })
+    const line = bar.props.children
+    assert.equal(bar.props.style.position, 'absolute')
+    assert.equal(bar.props.style.bottom, 0)
+    assert.equal(styleOf(line).height, 2)
+    assert.equal(line.props.children.props.style.width, duration ? '50%' : '0%')
+    assert.equal(bar.props.accessible, enabled)
+    assert.equal(bar.props.accessibilityActions.length, enabled ? 2 : 0)
+    for (const actionName of ['increment', 'decrement']) bar.props.onAccessibilityAction({ nativeEvent: { actionName } })
+    // While a finger drags along the edge the line shows where the song will continue.
+    const dragged = ProgressLine({ preview: 0.9 }).props.children
+    assert.equal(dragged.props.children.props.style.width, enabled ? '90%' : duration ? '50%' : '0%')
   }
-  assert.deepEqual(seeks, [7.5, 22.5])
+  assert.deepEqual(seeks.map(time => Math.round(time * 10) / 10), [16.5, 13.5])
+})
+
+test('only a drag that starts on the bottom edge seeks, the rest of the bar changes the song', () => {
+  const { resolveMiniDrag, seekEdge } = miniDrag
+  const drag = options => resolveMiniDrag({ dx: 20, dy: 0, fromBottom: 30, canSeek: true, canSwipe: true, ...options })
+  assert.equal(drag({}), 'swipe')
+  assert.equal(drag({ fromBottom: seekEdge }), 'seek')
+  assert.equal(drag({ fromBottom: seekEdge + 1 }), 'swipe')
+  assert.equal(drag({ fromBottom: 4, canSeek: false }), 'swipe')
+  assert.equal(drag({ canSwipe: false }), null, 'landscape has buttons for the previous and next song')
+  assert.equal(drag({ fromBottom: 4, canSwipe: false }), 'seek')
+  for (const [dx, dy] of [[8, 0], [-8, 0], [20, 14], [0, 40]]) assert.equal(drag({ dx, dy }), null, 'taps and vertical moves stay with the buttons')
 })
 
 test('locating a song selects its library tab and preserves the request until the list mounts', async() => {
@@ -130,19 +136,22 @@ function miniPlayerFixture() {
   const settings = { ...defaults }
   const calls = []
   const layout = { horizontal: false }
+  const progress = { maxPlayTime: 200 }
   let responder
   const { MiniPlayer } = load('src/components/player/PlayerBar/index.tsx', {
-    react: { useMemo: create => create(), useRef: current => ({ current }) },
+    react: { useMemo: create => create(), useRef: current => ({ current }), useState: value => [value, next => { calls.push(['preview', next]) }] },
     'react-native': {
       Animated: { Value: class { stopAnimation() {} setValue() {} }, spring: () => ({ start() {} }), View: 'Row' },
       PanResponder: { create: options => { responder = options; return { panHandlers: {} } } },
       StyleSheet: { create: styles => styles }, View: 'View', TouchableOpacity: 'Track',
     },
+    '@/store/theme/hook': { useTheme: () => ({ 'c-surface-1': '#1A1A1A' }) }, '@/store/setting/state': { setting: settings },
+    './miniDrag': miniDrag, '@/components/ui/CrossFade': { CrossFade: 'CrossFade' },
     '@/utils/hooks': { useKeyboard: () => ({}), useHorizontalMode: () => layout.horizontal },
-    '@/utils/useCoverColor': { useCoverColor: () => 'rgb(65, 80, 90)' },
-    '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: 'song' }) },
+    '@/utils/useCoverColor': { useCoverColor: (url, _visible, fallback) => url ? 'rgb(65, 80, 90)' : fallback },
+    '@/store/player/hook': { usePlayerMusicInfo: () => ({ id: 'song', pic: layout.pic }) },
     '@/store/setting/hook': { useSettingValue: key => settings[key] },
-    '@/store/player/state': {}, '@/store/common/state': {}, '@/config/constant': constants, '@/navigation': {},
+    '@/store/player/state': { progress }, '@/store/common/state': {}, '@/config/constant': constants, '@/navigation': {},
     '@/lang': { useI18n: () => key => key },
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
     '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next') },
@@ -150,15 +159,21 @@ function miniPlayerFixture() {
     './components/Pic': 'Cover', './components/Title': 'Title',
     './components/PlayInfo': 'Progress', './components/ControlBtn': 'Controls',
   })
-  return { render: () => MiniPlayer({}), settings, layout, calls, getResponder: () => responder }
+  const render = () => {
+    const tree = MiniPlayer({})
+    // The bar is 300 wide and its bottom edge is at 700.
+    const card = tree.ref
+    card.current = { measure: done => { done(0, 0, 300, 58, 10, 642) } }
+    return tree
+  }
+  return { render, settings, layout, calls, getResponder: () => responder }
 }
 
 test('mini player counts the movement before PanResponder takes over a press', () => {
   const { render, calls, getResponder } = miniPlayerFixture()
-  const tree = render()
+  render()
   const responder = getResponder()
-  tree.props.onLayout({ nativeEvent: { layout: { width: 300 } } })
-  const touch = (pageX, pageY = 0) => ({ nativeEvent: { pageX, pageY } })
+  const touch = (pageX, pageY = 660) => ({ nativeEvent: { pageX, pageY } })
   responder.onStartShouldSetPanResponderCapture(touch(200))
   assert.equal(responder.onMoveShouldSetPanResponderCapture(touch(185), { dx: -15, dy: 1 }), true)
   // RN resets dx at grant. The finger has already moved 15 dp.
@@ -169,14 +184,36 @@ test('mini player counts the movement before PanResponder takes over a press', (
   responder.onStartShouldSetPanResponderCapture(touch(200))
   assert.equal(responder.onMoveShouldSetPanResponderCapture(touch(185), { dx: -15, dy: 0 }), true)
   responder.onPanResponderGrant(touch(185), { dx: 0 })
-  responder.onPanResponderRelease(touch(96, 120), { dx: -89, dy: 120, vx: -1 })
+  responder.onPanResponderRelease(touch(96, 780), { dx: -89, dy: 120, vx: -1 })
   assert.deepEqual(calls, ['next'])
+})
+
+test('dragging along the bottom edge of the mini player moves the progress to the finger', () => {
+  const { render, settings, calls, getResponder } = miniPlayerFixture()
+  const times = []
+  global.app_event = { setProgress: time => { times.push(time) } }
+  render()
+  const responder = getResponder()
+  const touch = (pageX, pageY = 695) => ({ nativeEvent: { pageX, pageY } })
+  const drag = () => {
+    responder.onStartShouldSetPanResponderCapture(touch(40))
+    assert.equal(responder.onMoveShouldSetPanResponderCapture(touch(60), { dx: 20, dy: 0 }), true)
+    responder.onPanResponderGrant(touch(60), { dx: 0 })
+    responder.onPanResponderMove(touch(160), { dx: 100 })
+    responder.onPanResponderRelease(touch(235), { dx: 175, vx: 1 })
+  }
+  drag()
+  assert.deepEqual(calls, [['preview', 0.5], ['preview', null]])
+  assert.deepEqual(times, [150])
+  settings['common.allowProgressBarSeek'] = false
+  drag()
+  assert.deepEqual(calls.slice(2), ['prev'], 'without seeking the whole bar changes the song')
+  assert.deepEqual(times, [150])
 })
 
 test('mini player applies saved opacity to the cover tint and saved floating dimensions only in portrait', () => {
   const { Children } = require('react')
   const { render, settings, layout } = miniPlayerFixture()
-  const styleOf = node => Object.assign({}, ...[node.props.style].flat())
   for (const [opacity, radius, margin, horizontal] of [[100, 16, 2, false], [35, 32, 15, false], [0, 0, 0, false], [35, 32, 15, true]]) {
     Object.assign(settings, { 'playBar.backgroundOpacity': opacity, 'playBar.borderRadius': radius, 'playBar.marginHorizontal': margin })
     layout.horizontal = horizontal
@@ -186,11 +223,26 @@ test('mini player applies saved opacity to the cover tint and saved floating dim
     assert.equal(style.marginHorizontal ?? 0, horizontal ? 0 : margin + '%')
     assert.equal(style.opacity ?? 1, 1)
     const children = Children.toArray(card.props.children)
-    const tint = children.find(node => styleOf(node).backgroundColor === 'rgb(65, 80, 90)')
-    assert.ok(tint)
-    assert.equal(styleOf(tint).opacity, opacity / 100)
-    assert.equal(tint.props.pointerEvents, 'none')
-    assert.equal(Children.count(tint.props.children), 0)
+    const panel = children.find(node => node.props.children?.type === 'CrossFade')
+    assert.equal(styleOf(panel).opacity, opacity / 100)
+    assert.equal(panel.props.pointerEvents, 'none')
     assert.ok(children.some(node => node.type === 'Progress'))
+  }
+  const tint = () => Children.toArray(render().props.children).find(node => node.props.children?.type === 'CrossFade').props.children.props.value
+  assert.equal(tint(), '#1A1A1A', 'without a cover the bar stays neutral')
+  layout.pic = 'https://test/cover.jpg'
+  assert.equal(tint(), 'rgb(65, 80, 90)')
+})
+
+test('swiping the mini player moves the song and leaves the buttons in place', () => {
+  const { Children } = require('react')
+  const { render, layout } = miniPlayerFixture()
+  for (const horizontal of [false, true]) {
+    layout.horizontal = horizontal
+    const row = Children.toArray(render().props.children).find(node => node.props.pointerEvents === 'box-none')
+    const [window, controls] = Children.toArray(row.props.children)
+    assert.equal(controls.type, 'Controls')
+    assert.equal(window.props.style.overflow, 'hidden')
+    assert.equal(!!window.props.children.props.style.transform, !horizontal)
   }
 })

@@ -1,239 +1,121 @@
-import { useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react'
-import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Text from '@/components/common/Text'
-import { View } from 'react-native'
-import Input, { type InputType } from '@/components/common/Input'
-import { createStyle, toast } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
-import { cancelTimeoutExit, getTimeoutExitTime, onTimeUpdate, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
-import { useI18n } from '@/lang'
-import CheckBox from './common/CheckBox'
-import { useSettingValue } from '@/store/setting/hook'
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
+import { StyleSheet, TouchableOpacity, View } from 'react-native'
+import { PillButton, SettingRow, Sheet, TextField, font, radius, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
 import { updateSetting } from '@/core/common'
+import { cancelTimeoutExit, onTimeUpdate, startTimeoutExit, stopTimeoutExit, useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
+import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
 import settingState from '@/store/setting/state'
+import { useTheme } from '@/store/theme/hook'
+import { toast } from '@/utils/tools'
 
-const MAX_MIN = 1440
-const rxp = /([1-9]\d*)/
-const formatTime = (time: number) => {
-  // let d = parseInt(time / 86400)
-  // d = d ? d.toString() + ':' : ''
-  // time = time % 86400
-  let h = Math.trunc(time / 3600)
-  let hStr = h ? h.toString() + ':' : ''
-  time = time % 3600
-  const m = Math.trunc(time / 60).toString().padStart(2, '0')
-  const s = Math.trunc(time % 60).toString().padStart(2, '0')
-  return `${hStr}${m}:${s}`
-}
-const Status = () => {
-  const theme = useTheme()
-  const t = useI18n()
-  const exitTimeInfo = useTimeoutExitTimeInfo()
-  return (
-    <View style={styles.tip}>
-      {
-      exitTimeInfo.time < 0
-        ? (
-            <Text>{t('timeout_exit_tip_off')}</Text>
-          )
-        : (
-            <Text>{t('timeout_exit_tip_on', { time: formatTime(exitTimeInfo.time) })}</Text>
-          )
-      }
-      {exitTimeInfo.isPlayedStop ? <Text color={theme['c-text-sub']} size={13}>{t('timeout_exit_btn_wait_tip')}</Text> : null}
-    </View>
-  )
+const MAX_MINUTES = 1440
+const PRESETS = [10, 20, 30, 45, 60, 90]
+
+export const formatTime = (time: number) => {
+  const hours = Math.trunc(time / 3600)
+  const minutes = Math.trunc(time % 3600 / 60).toString().padStart(2, '0')
+  const seconds = Math.trunc(time % 60).toString().padStart(2, '0')
+  return `${hours ? `${hours}:` : ''}${minutes}:${seconds}`
 }
 
-
-interface TimeInputType {
-  setText: (text: string) => void
-  getText: () => string
-  focus: () => void
-}
-const TimeInput = forwardRef<TimeInputType, {}>((props, ref) => {
-  const theme = useTheme()
-  const [text, setText] = useState('')
-  const inputRef = useRef<InputType>(null)
-  const t = useI18n()
-
-  useImperativeHandle(ref, () => ({
-    getText() {
-      return text.trim()
-    },
-    setText(text) {
-      setText(text)
-    },
-    focus() {
-      inputRef.current?.focus()
-    },
-  }))
-
-  return (
-    <Input
-      ref={inputRef}
-      placeholder={t('timeout_exit_input_tip')}
-      value={text}
-      onChangeText={setText}
-      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
-    />
-  )
-})
-
-
-const Setting = () => {
-  const t = useI18n()
-  const timeoutExitPlayed = useSettingValue('player.timeoutExitPlayed')
-  const onCheckChange = (check: boolean) => {
-    updateSetting({ 'player.timeoutExitPlayed': check })
-  }
-
-  return (
-    <View style={styles.checkbox}>
-      <CheckBox check={timeoutExitPlayed} label={t('timeout_exit_label_isPlayed')} onChange={onCheckChange} />
-    </View>
-  )
-}
-
+/** For the button that opens the timer; it only changes when the timer starts or ends, not every second. */
 export const useTimeInfo = () => {
-  const [exitTimeInfo, setExitTimeInfo] = useState({
-    cancelText: '',
-    confirmText: '',
-    isPlayedStop: false,
-    active: false,
-  })
-  const t = useI18n()
-
+  const [info, setInfo] = useState({ active: false, isPlayedStop: false })
   useEffect(() => {
     return onTimeUpdate((time, isPlayedStop) => {
       const active = time >= 0
-      const cancelText = isPlayedStop ? t('timeout_exit_btn_wait_cancel') : active ? t('timeout_exit_btn_cancel') : ''
-      const confirmText = active ? t('timeout_exit_btn_update') : ''
-      setExitTimeInfo(previous =>
-        previous.active == active && previous.isPlayedStop == isPlayedStop && previous.cancelText == cancelText && previous.confirmText == confirmText
-          ? previous
-          : { active, isPlayedStop, cancelText, confirmText })
+      setInfo(previous => previous.active == active && previous.isPlayedStop == isPlayedStop ? previous : { active, isPlayedStop })
     })
-  }, [t])
+  }, [])
+  return info
+}
 
-  return exitTimeInfo
+function Running() {
+  const t = useI18n()
+  const theme = useTheme()
+  const { time, isPlayedStop } = useTimeoutExitTimeInfo()
+  if (!isPlayedStop && time < 0) return null
+  const cancel = () => {
+    if (isPlayedStop) cancelTimeoutExit()
+    else {
+      stopTimeoutExit()
+      toast(t('timeout_exit_tip_cancel'))
+    }
+  }
+  return <View style={[styles.running, { backgroundColor: theme['c-surface-2'] }]}>
+    <View style={styles.grow}>
+      {isPlayedStop
+        ? <Text size={font.title} color={theme['c-text']}>{t('timeout_exit_btn_wait_tip')}</Text>
+        : <>
+            <Text size={font.largeTitle} color={theme['c-text']} style={styles.time}>{formatTime(time)}</Text>
+            <Text size={font.secondary} color={theme['c-text-sub']}>{t('timeout_exit_left')}</Text>
+          </>}
+    </View>
+    <PillButton label={t(isPlayedStop ? 'timeout_exit_btn_wait_cancel' : 'timeout_exit_btn_cancel')} onPress={cancel} />
+  </View>
+}
+
+function TimerSheet({ onClose }: { onClose: () => void }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const finishSong = useSettingValue('player.timeoutExitPlayed')
+  const [text, setText] = useState(settingState.setting['player.timeoutExit'])
+  const custom = parseInt(text)
+  const start = (minutes: number) => {
+    if (minutes > MAX_MINUTES) {
+      toast(t('timeout_exit_tip_max', { num: MAX_MINUTES }))
+      return
+    }
+    cancelTimeoutExit()
+    startTimeoutExit(minutes * 60)
+    updateSetting({ 'player.timeoutExit': String(minutes) })
+    toast(t('timeout_exit_tip_on', { time: formatTime(minutes * 60) }))
+    onClose()
+  }
+  return <Sheet title={t('timeout_exit_title')} onClose={onClose}>
+    <View style={styles.body}>
+      <Running />
+      <View style={styles.presets}>
+        {PRESETS.map(minutes => <TouchableOpacity key={minutes} style={[styles.preset, { backgroundColor: theme['c-surface-2'] }]}
+          accessibilityRole="button" accessibilityLabel={minutes + ' ' + t('timeout_exit_min')} onPress={() => { start(minutes) }}>
+          <Text size={font.sectionTitle} color={theme['c-text']} style={styles.number}>{minutes}</Text>
+          <Text size={font.caption} color={theme['c-text-sub']}>{t('timeout_exit_min')}</Text>
+        </TouchableOpacity>)}
+      </View>
+      <View style={styles.custom}>
+        <View style={styles.grow}>
+          <TextField value={text} onChangeText={text => { setText(text.replace(/\D/g, '')) }} placeholder={t('timeout_exit_input_tip')}
+            inputMode="numeric" maxLength={4} selectTextOnFocus returnKeyType="done" onSubmitEditing={() => { if (custom > 0) start(custom) }} />
+        </View>
+        <PillButton primary label={t('timeout_exit_start')} disabled={!(custom > 0)} onPress={() => { start(custom) }} />
+      </View>
+    </View>
+    <SettingRow title={t('timeout_exit_label_isPlayed')}
+      control={{ type: 'switch', value: finishSong, onChange: value => { updateSetting({ 'player.timeoutExitPlayed': value }) } }} />
+    <View style={styles.end} />
+  </Sheet>
 }
 
 export interface TimeoutExitEditModalType {
   show: () => void
 }
-interface TimeoutExitEditModalProps {
-  timeInfo: ReturnType<typeof useTimeInfo>
-}
 
-export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>(({ timeInfo }, ref) => {
-  const alertRef = useRef<ConfirmAlertType>(null)
-  const timeInputRef = useRef<TimeInputType>(null)
+export default forwardRef<TimeoutExitEditModalType, {}>((props, ref) => {
   const [visible, setVisible] = useState(false)
-  const t = useI18n()
-
-  const handleShow = () => {
-    alertRef.current?.setVisible(true)
-    requestAnimationFrame(() => {
-      if (settingState.setting['player.timeoutExit']) timeInputRef.current?.setText(settingState.setting['player.timeoutExit'])
-      //   setTimeout(() => {
-      //     timeInputRef.current?.focus()
-      //   }, 300)
-    })
-  }
-  useImperativeHandle(ref, () => ({
-    show() {
-      if (visible) handleShow()
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShow()
-        })
-      }
-    },
-  }))
-
-  const handleCancel = () => {
-    if (timeInfo.isPlayedStop) {
-      cancelTimeoutExit()
-      return
-    }
-    if (!timeInfo.active) return
-    stopTimeoutExit()
-    toast(t('timeout_exit_tip_cancel'))
-  }
-  const handleConfirm = () => {
-    let timeStr = timeInputRef.current?.getText() ?? ''
-    if (rxp.test(timeStr)) {
-      // if (timeStr != RegExp.$1) toast(t('input_error'))
-      timeStr = RegExp.$1
-      if (parseInt(timeStr) > MAX_MIN) {
-        toast(t('timeout_exit_tip_max', { num: MAX_MIN }))
-        // timeStr = timeStr.substring(0, timeStr.length - 1)
-        return
-      }
-    } else {
-      if (timeStr.length) toast(t('input_error'))
-      timeStr = ''
-    }
-    if (!timeStr) return
-    const time = parseInt(timeStr)
-    cancelTimeoutExit()
-    startTimeoutExit(time * 60)
-    toast(t('timeout_exit_tip_on', { time: formatTime(getTimeoutExitTime()) }))
-    updateSetting({ 'player.timeoutExit': String(time) })
-    alertRef.current?.setVisible(false)
-  }
-
-  return (
-    visible
-      ? <ConfirmAlert
-          ref={alertRef}
-          cancelText={timeInfo.cancelText}
-          confirmText={timeInfo.confirmText}
-          onCancel={handleCancel}
-          onConfirm={handleConfirm}
-        >
-          <View style={styles.alertContent}>
-            <Status />
-            <View style={styles.inputContent}>
-              <TimeInput ref={timeInputRef} />
-              <Text style={styles.inputLabel}>{t('timeout_exit_min')}</Text>
-            </View>
-            <Setting />
-          </View>
-        </ConfirmAlert>
-      : null
-  )
+  useImperativeHandle(ref, () => ({ show() { setVisible(true) } }), [])
+  return visible ? <TimerSheet onClose={() => { setVisible(false) }} /> : null
 })
 
-const styles = createStyle({
-  alertContent: {
-    flexShrink: 1,
-    flexDirection: 'column',
-  },
-  tip: {
-    marginBottom: 8,
-  },
-  checkbox: {
-    marginTop: 5,
-  },
-  inputContent: {
-    marginTop: 8,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // borderRadius: 4,
-    // paddingTop: 2,
-    // paddingBottom: 2,
-  },
-  inputLabel: {
-    marginLeft: 8,
-  },
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: space.gutter, paddingTop: space.small, paddingBottom: space.small, gap: space.medium },
+  grow: { flex: 1 },
+  running: { flexDirection: 'row', alignItems: 'center', gap: space.medium, borderRadius: radius.card, padding: space.gutter },
+  time: { fontWeight: font.bold, fontVariant: ['tabular-nums'], includeFontPadding: false },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.small },
+  preset: { flexGrow: 1, flexBasis: '30%', minHeight: size.row, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' },
+  number: { fontWeight: font.bold, includeFontPadding: false },
+  custom: { flexDirection: 'row', alignItems: 'center', gap: space.small },
+  end: { height: space.small },
 })
-
-

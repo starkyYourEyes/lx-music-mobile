@@ -6,83 +6,81 @@ import { font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
-import { commentPreview, type Comment } from '../utils'
+import { type Comment } from '../utils'
 import CommentImage from './CommentImage'
-import CommentText from './CommentText'
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const defaultUser = require('@/resources/images/defaultUser.jpg')
 
-function Preview({ text }: { text: string }) {
-  const [excerpt, setExcerpt] = useState<string>()
-  return <View style={styles.excerpt}>
-    <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.measure}>
-      <Text size={font.title} numberOfLines={2} onTextLayout={({ nativeEvent }) => { setExcerpt(commentPreview(nativeEvent.lines)) }}>{text}</Text>
-    </View>
-    <Text selectable size={font.title} numberOfLines={2}>{excerpt ?? text}</Text>
-  </View>
-}
+const textSize = font.title - 1
 
-const CommentFloor = memo(({ comment, onOpen, onClose, showAvatar = true }: {
-  comment: Comment
-  showAvatar?: boolean
-  onOpen?: () => void
-  onClose?: () => void
-}) => {
+function Head({ comment, avatar, children }: { comment: Comment, avatar: boolean, children: React.ReactNode }) {
   const t = useI18n()
   const theme = useTheme()
   const [failed, setFailed] = useState<string | number>()
-  const secondary = theme['c-text-sub']
-  return <View>
-    <View style={styles.row}>
-      {showAvatar ? <Image url={comment.avatar && failed != comment.avatar ? comment.avatar : defaultUser} style={styles.avatar} onError={setFailed} /> : <View style={styles.avatar} />}
-      <View style={styles.body}>
-        <View style={styles.meta}>
-          <Text selectable numberOfLines={1} size={font.title} style={styles.name}>{comment.userName}</Text>
-          {comment.likedCount != null && <View style={styles.likes}>
-            <Icon name="thumbs-up" rawSize={size.iconSmall} color={secondary} />
-            <Text numberOfLines={1} size={font.caption} color={secondary}>{comment.likedCount}</Text>
-          </View>}
-        </View>
-        <Text numberOfLines={1} size={font.caption} color={secondary}>
-          {[comment.timeStr, comment.location && t('location', { location: comment.location })].filter(Boolean).join(' · ')}
-        </Text>
-        {onOpen
-          ? <View style={styles.preview}>
-              <Preview text={comment.text} />
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('comment_show_text')} style={styles.details} onPress={onOpen}>
-                {comment.images?.length ? <Icon name="album" rawSize={size.iconSmall} color={secondary} /> : null}
-                {comment.reply?.length ? <Icon name="comment" rawSize={size.iconSmall} color={secondary} /> : null}
-                <Icon name="chevron-right" rawSize={size.iconSmall} color={secondary} />
-              </TouchableOpacity>
-            </View>
-          : <>
-              {onClose ? <Text selectable size={font.title} style={styles.text}>{comment.text}</Text> : <CommentText text={comment.text} />}
-              {comment.images?.map((url, index) => <CommentImage key={index} url={url} />)}
-              {onClose && <TouchableOpacity accessibilityRole="button" style={styles.toggle} onPress={onClose}>
-                <Text size={font.secondary} color={theme['c-accent']}>{t('comment_hide_text')}</Text>
-              </TouchableOpacity>}
-            </>}
+  const color = theme['c-text-sub']
+  const meta = [
+    // The second does not matter to anybody.
+    comment.timeStr?.replace(/(\d\d:\d\d):\d\d$/, '$1'),
+    comment.location && t('location', { location: comment.location }),
+  ].filter(Boolean).join(' · ')
+  return <View style={styles.row}>
+    {avatar ? <Image url={comment.avatar && failed != comment.avatar ? comment.avatar : defaultUser} style={styles.avatar} onError={setFailed} /> : <View style={styles.avatar} />}
+    <View style={styles.body}>
+      <View style={styles.line}>
+        <Text numberOfLines={1} size={font.secondary} color={color} style={styles.name}>{comment.userName}</Text>
+        {comment.likedCount != null && <View style={styles.likes}>
+          <Icon name="thumbs-up" rawSize={size.iconSmall} color={color} />
+          <Text numberOfLines={1} size={font.caption} color={color}>{comment.likedCount}</Text>
+        </View>}
       </View>
+      {meta ? <Text numberOfLines={1} size={font.caption} color={color} style={styles.meta}>{meta}</Text> : null}
+      {children}
     </View>
-    {!onOpen && comment.reply?.map((reply, i) => <View key={reply.id ?? i} style={[styles.reply, { borderColor: theme['c-divider'] }]}>
-      <CommentFloor comment={reply} />
-    </View>)}
   </View>
+}
+
+/** A comment in the list: its first lines, and what else there is once it is opened. */
+export const CommentRow = memo(({ comment, showAvatar, onOpen }: { comment: Comment, showAvatar: boolean, onOpen: (comment: Comment) => void }) => {
+  const t = useI18n()
+  const theme = useTheme()
+  const more = [comment.images?.length && t('comment_images'), comment.reply?.length && t('comment_replies', { num: comment.reply.length })].filter(Boolean).join(' · ')
+  return <TouchableOpacity accessibilityRole="button" style={styles.preview} onPress={() => { onOpen(comment) }}>
+    <Head comment={comment} avatar={showAvatar}>
+      <Text size={textSize} numberOfLines={5}>{comment.text?.trim()}</Text>
+      {more ? <View style={styles.likes}>
+        <Text size={font.secondary} style={styles.more}>{more}</Text>
+        <Icon name="chevron-right" rawSize={size.iconSmall} color={theme['c-text-sub']} />
+      </View> : null}
+    </Head>
+  </TouchableOpacity>
 })
 
+/** A comment on its own page, with everything that belongs to it. */
+export default function CommentFloor({ comment }: { comment: Comment }) {
+  const t = useI18n()
+  const theme = useTheme()
+  return <>
+    <Head comment={comment} avatar>
+      <Text selectable size={textSize}>{comment.text?.trim()}</Text>
+      {comment.images?.map((url, index) => <CommentImage key={index} url={url} />)}
+    </Head>
+    {comment.reply?.length ? <View style={[styles.replies, { borderTopColor: theme['c-divider'] }]}>
+      <Text size={font.secondary} color={theme['c-text-sub']} style={styles.more}>{t('comment_replies', { num: comment.reply.length })}</Text>
+      {comment.reply.map((reply, index) => <CommentFloor key={reply.id ?? index} comment={reply} />)}
+    </View> : null}
+  </>
+}
+
 const styles = StyleSheet.create({
+  preview: { paddingHorizontal: space.gutter, paddingVertical: space.medium },
   row: { flexDirection: 'row', gap: space.medium },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
-  body: { flex: 1, minWidth: 0 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space.small },
-  name: { flex: 1, minWidth: 0 },
+  avatar: { width: 36, height: 36, borderRadius: 18 },
+  body: { flex: 1, minWidth: 0, gap: space.tiny },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.small },
+  name: { flex: 1, minWidth: 0, fontWeight: font.medium },
   likes: { flexDirection: 'row', alignItems: 'center', gap: space.tiny },
-  preview: { flexDirection: 'row', alignItems: 'center' },
-  excerpt: { flex: 1, minWidth: 0 },
-  measure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
-  details: { flexDirection: 'row', minWidth: size.touch, minHeight: size.touch, alignItems: 'center', justifyContent: 'center', gap: space.tiny },
-  text: { marginTop: space.small },
-  toggle: { minHeight: size.touch, alignSelf: 'flex-start', justifyContent: 'center' },
-  reply: { marginTop: space.medium, paddingTop: space.medium, paddingLeft: space.medium, borderTopWidth: StyleSheet.hairlineWidth },
+  // Belongs to the name, not to what follows.
+  meta: { marginTop: -space.tiny, marginBottom: space.tiny },
+  more: { fontWeight: font.medium },
+  replies: { marginTop: space.gutter, paddingTop: space.gutter, gap: space.gutter, borderTopWidth: StyleSheet.hairlineWidth },
 })
-export default CommentFloor

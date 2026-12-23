@@ -62,7 +62,7 @@ export default function VersionDialog({ dismiss, onClosed }: { dismiss: () => bo
               : <Text size={font.secondary} color={theme['c-text-sub']}>{t('version_label_size', { size: sizeFormate(info.apkSize) })}</Text>}
           </View>
         : null}
-      {view.tip ? <Text size={font.secondary} color={theme['c-text-sub']} style={styles.tip}>{t(view.tip)}</Text> : null}
+      {view.tip ? <Text size={font.secondary} color={theme['c-text-sub']}>{t(view.tip)}</Text> : null}
       {view.showChangelog && sections.length
         ? <ScrollView style={styles.changelog}>
             {sections.map(section => <View key={section.version} style={styles.section}>
@@ -90,11 +90,10 @@ export default function VersionDialog({ dismiss, onClosed }: { dismiss: () => bo
 }
 
 const styles = StyleSheet.create({
-  body: { flexShrink: 1, margin: space.gutter, gap: space.medium },
+  body: { flexShrink: 1, paddingHorizontal: space.panel, gap: space.medium },
   versionBlock: { gap: space.tiny },
   versionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
   bold: { fontWeight: font.bold },
-  tip: { lineHeight: 18 },
   changelog: { flexGrow: 0 },
   section: { marginBottom: space.medium, gap: space.tiny },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: space.small },

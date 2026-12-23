@@ -1,32 +1,22 @@
-import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
-import Modal, { type MusicAddModalType as ModalType, type MusicAddModalProps as ModalProps, type SelectInfo } from './MusicAddModal'
+import { forwardRef, useImperativeHandle, useState } from 'react'
+import AddToListSheet from '../AddToListSheet'
 
+export interface SelectInfo {
+  musicInfo: LX.Music.MusicInfo
+  listId: string
+  isMove: boolean
+}
 export interface MusicAddModalProps {
-  onAdded?: ModalProps['onAdded']
+  onAdded?: () => void
 }
 export interface MusicAddModalType {
   show: (info: SelectInfo) => void
 }
 
 export default forwardRef<MusicAddModalType, MusicAddModalProps>(({ onAdded }, ref) => {
-  const musicAddModalRef = useRef<ModalType>(null)
-  const [visible, setVisible] = useState(false)
-
+  const [selection, setSelection] = useState<{ songs: LX.Music.MusicInfo[], fromId: string, move: boolean } | null>(null)
   useImperativeHandle(ref, () => ({
-    show(listInfo) {
-      if (visible) musicAddModalRef.current?.show(listInfo)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          musicAddModalRef.current?.show(listInfo)
-        })
-      }
-    },
-  }))
-
-  return (
-    visible
-      ? <Modal ref={musicAddModalRef} onAdded={onAdded} />
-      : null
-  )
+    show({ musicInfo, listId, isMove }) { setSelection({ songs: [musicInfo], fromId: listId, move: isMove }) },
+  }), [])
+  return selection && <AddToListSheet {...selection} onAdded={onAdded} onClose={() => { setSelection(null) }} />
 })

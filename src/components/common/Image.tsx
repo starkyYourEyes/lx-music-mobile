@@ -1,11 +1,11 @@
 import { useTheme } from '@/store/theme/hook'
 import { BorderRadius } from '@/theme'
+import { artworkWidth, usePicture } from '@/utils/hooks/usePicture'
 import { createStyle } from '@/utils/tools'
-import { type ComponentProps, memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ComponentProps, memo } from 'react'
 import { View, type ViewProps, StyleSheet, Image as FastImage } from 'react-native'
 // import FastImage, { type FastImageProps } from 'react-native-fast-image'
-import Text from './Text'
-import { useLayout } from '@/utils/hooks'
+import { Icon } from './Icon'
 // export type { OnLoadEvent } from 'react-native-fast-image'
 
 export interface ImageProps extends ViewProps {
@@ -13,6 +13,8 @@ export interface ImageProps extends ViewProps {
   url?: string | number | null
   cache?: boolean
   resizeMode?: ComponentProps<typeof FastImage>['resizeMode']
+  /** The artwork of the play page: decoded in full, once for all its places. Other pictures take no more memory than they show. */
+  artwork?: boolean
   onError?: (url: string | number) => void
 }
 
@@ -23,46 +25,40 @@ export const defaultHeaders = {
 
 const EmptyPic = memo(({ style, nativeID }: { style: ImageProps['style'], nativeID: ImageProps['nativeID'] }) => {
   const theme = useTheme()
-  const { onLayout, width } = useLayout()
-  const size = width * 0.36
-
+  const { width } = StyleSheet.flatten(style) ?? {}
   return (
-    <View style={StyleSheet.compose({ ...styles.emptyPic, backgroundColor: theme['c-surface-2'], gap: size * 0.1 }, style)} onLayout={onLayout} nativeID={nativeID}>
-      <Text size={size} color={theme['c-text-sub']}>L</Text>
-      <Text size={size} color={theme['c-text-sub']} style={styles.text}>X</Text>
+    <View style={StyleSheet.compose(styles.emptyPic, style)} nativeID={nativeID}>
+      <Icon name="album" rawSize={typeof width == 'number' ? Math.min(width / 2, 72) : 24} color={theme['c-text-sub']} />
     </View>
   )
 })
 
-const Image = memo(({ url, cache, resizeMode = 'cover', style, onError, nativeID }: ImageProps) => {
-  const [isError, setError] = useState(false)
-  const handleError = useCallback(() => {
-    setError(true)
-    onError?.(url!)
-  }, [onError, url])
-  useEffect(() => {
-    setError(false)
-  }, [url])
-  let uri = typeof url == 'number'
+const Image = memo(({ url, cache, resizeMode = 'cover', artwork, style, onError, nativeID }: ImageProps) => {
+  const theme = useTheme()
+  const { width } = StyleSheet.flatten(style) ?? {}
+  // The place of the picture is visible while it loads.
+  const box: ImageProps['style'] = [{ backgroundColor: theme['c-surface-2'] }, style]
+  const uri = typeof url == 'number'
     ? FastImage.resolveAssetSource(url).uri
     : url?.startsWith('/')
       ? 'file://' + url
       : url
-  const showDefault = useMemo(() => !uri || isError, [isError, uri])
+  const { picture, fail } = usePicture(uri ?? undefined, artwork ? artworkWidth : typeof width == 'number' ? width : undefined)
   return (
-    showDefault ? <EmptyPic style={style} nativeID={nativeID} />
+    !picture ? <EmptyPic style={box} nativeID={nativeID} />
       : (
           <FastImage
-            style={style}
+            style={box}
             source={{
-              uri: uri!,
+              uri: picture,
               headers: defaultHeaders,
               cache: cache === false ? 'reload' : 'force-cache',
               // priority: FastImage.priority.normal,
               // cache: cache === false ? 'web' : 'immutable',
             }}
-            onError={handleError}
+            onError={() => { if (fail()) onError?.(url!) }}
             resizeMode={resizeMode}
+            resizeMethod={artwork ? 'auto' : 'resize'}
             nativeID={nativeID}
           />
         )
@@ -84,11 +80,7 @@ export default Image
 const styles = createStyle({
   emptyPic: {
     borderRadius: BorderRadius.normal,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  text: {
-    paddingLeft: 2,
   },
 })

@@ -1,5 +1,6 @@
 import { NativeModules } from 'react-native'
 import { hslToRgb, parseRgb, rgbToHsl } from './color'
+import { scaledUri } from './imageUri'
 
 export interface CoverPalette {
   /** Base accent, used for glows and the progress ring: "r, g, b" */
@@ -101,13 +102,19 @@ export const coverBackground = (accent: string, mode: Mode) => {
 }
 
 const sampleAccent = async(url: string) => {
-  const pixels: number[] | null = await NativeModules.CoverColor.samplePixels(url, SAMPLE_SIZE)
+  const pixels: number[] | null = await NativeModules.CoverColor.samplePixels(scaledUri(url, SAMPLE_SIZE), SAMPLE_SIZE)
   const rgb = pixels && pickAccentFromPixels(pixels)
   if (!rgb) return null
   const accent = `rgb(${buildCoverPalette(rgb).accent})`
   if (accents.size >= CACHE_LIMIT) accents.delete(accents.keys().next().value!)
   accents.set(url, accent)
   return accent
+}
+
+/** The background of a cover that has been looked at before. */
+export const knownCoverColor = (url: string, mode: Mode) => {
+  const accent = accents.get(url)
+  return accent ? coverBackground(accent, mode) : null
 }
 
 export const getCoverColor = async(url: string | null | undefined, mode: Mode, fallbackAccent: string): Promise<string> => {

@@ -11,9 +11,12 @@ import { navigations } from '@/navigation'
 import commonState from '@/store/common/state'
 import { useMyList } from '@/store/list/hook'
 import listState from '@/store/list/state'
+import { usePlayInfo } from '@/store/player/hook'
+import { useRecentPlayList } from '@/store/recentPlay/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import settingState from '@/store/setting/state'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
+import { errorText } from '@/utils/errorText'
 import { toast } from '@/utils/tools'
 import { LibraryControls, LibraryHeader, LibrarySectionHeading } from '../LibraryHeader'
 import { filterLibraryLists, librarySidebarWidth, sortLibraryLists, type LibraryFilter } from '../librarySort'
@@ -28,7 +31,7 @@ import ListMusicSort, { type ListMusicSortType } from './ListMusicSort'
 import DuplicateMusic, { type DuplicateMusicType } from './DuplicateMusic'
 import ListProfileEdit, { type ListProfileEditType } from './ListProfileEdit'
 
-const report = (error: Error) => { toast(String(error.message ?? error)) }
+const report = (error: Error) => { toast(errorText(error)) }
 
 export default function MyList() {
   const t = useI18n()
@@ -38,6 +41,8 @@ export default function MyList() {
   const theme = useTheme()
   const allLists = useMyList()
   const { profiles, collapsed } = useListProfiles()
+  const { playerListId } = usePlayInfo()
+  const recent = useRecentPlayList()
   const sort = useSettingValue('list.librarySort')
   const grid = useSettingValue('list.libraryView') == 'grid'
   const [filter, setFilter] = useState<LibraryFilter>(null)
@@ -84,9 +89,11 @@ export default function MyList() {
     const group = id == LIST_IDS.WEBDAV || id == LIST_IDS.LOVE ? undefined : resolveGroup(info as LX.List.UserListInfo, profiles[id])
     const name = id == LIST_IDS.LOVE ? t('library_liked') : info.name
     const summary = summaries[id]
+    const cover = id == LIST_IDS.LOVE ? undefined : profiles[id]?.coverUrl ? profiles[id].coverUrl : summary?.cover
+    const count = summary && t('detail_tracks', { count: summary.count })
     const menu = () => {
       const position = Math.max(0, listState.userList.findIndex(item => item.id == id))
-      showListMenu(info, name, {
+      showListMenu(info, { title: name, cover, subtitle: count }, {
         create: () => nameEdit.current?.showCreate(position),
         rename: list => nameEdit.current?.show(list),
         profile: list => profile.current?.show(list),
@@ -108,8 +115,10 @@ export default function MyList() {
       id,
       name,
       group,
-      cover: profiles[id]?.coverUrl ? profiles[id].coverUrl : summary?.cover,
-      subtitle: profiles[id]?.description ? profiles[id].description : summary && t('library_tracks', { count: summary.count }),
+      art: id == LIST_IDS.LOVE ? 'love' : id == LIST_IDS.WEBDAV ? 'cloud' : undefined,
+      current: id == playerListId,
+      cover,
+      subtitle: profiles[id]?.description ? profiles[id].description : count,
       onPress: () => {
         setActiveList(id)
         navigations.pushListDetailScreen(commonState.componentIds.home!, { kind: 'my', listId: id })
@@ -124,12 +133,13 @@ export default function MyList() {
   const sections: Section[] = []
   const pinned: Entry[] = []
   if (!filter || filter == 'playlist' || (filter == 'local' && summaries[LIST_IDS.LOVE]?.local)) {
-    pinned.push({ ...entry(listState.loveList), pinned: 'love' })
+    pinned.push(entry(listState.loveList))
     if (filter != 'local') {
       pinned.push({
         id: '__recent_play',
         name: t('recent_play'),
-        pinned: 'recent',
+        art: 'recent',
+        subtitle: recent.length ? t('detail_tracks', { count: recent.length }) : undefined,
         onPress: () => { navigations.pushRecentPlayScreen(commonState.componentIds.home!) },
       })
     }
@@ -163,7 +173,7 @@ export default function MyList() {
       <View style={styles.results}>
         {filter == 'platform'
           ? <PlatformLists controls={listHeader} grid={grid} landscape={landscape} sort={sort} query={search} />
-          : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} landscape={landscape} header={listHeader} scrollKey={filter ?? 'all'}
+          : <LibraryList key={String(filter) + grid} sections={sections} grid={grid} landscape={landscape} header={listHeader} scrollKey={filter ?? 'all'} searching={!!search}
               onVisible={setVisibleIds} onDrop={sort == 'custom' ? drop : undefined} />}
       </View>
     </View>

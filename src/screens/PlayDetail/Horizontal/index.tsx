@@ -18,7 +18,7 @@ export default function Horizontal({ componentId, visible, info, song, sourceNam
       <Header componentId={componentId} />
       <ScrollView {...scrollProps} contentContainerStyle={styles.controls}>
         <Player info={info} song={song} sourceName={sourceName} visible={visible}
-          artwork={<Pic uri={info.pic} size={coverSize} />} onComment={() => { navigations.pushCommentScreen(componentId) }} />
+          artwork={<Pic uri={info.pic} size={coverSize} visible={visible} />} onComment={() => { navigations.pushCommentScreen(componentId) }} />
       </ScrollView>
     </View>
     <View style={[styles.pane, styles.lyrics, { borderColor: theme['c-divider'] }]}>

@@ -1,66 +1,11 @@
-import { useState, useRef, useImperativeHandle, forwardRef } from 'react'
-import { View } from 'react-native'
-
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import Text from '@/components/common/Text'
-import Input, { type InputType } from '@/components/common/Input'
-import { useTheme } from '@/store/theme/hook'
+import { type InputType } from '@/components/common/Input'
+import { TextField, font, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
-import { createStyle } from '@/utils/tools'
-
-interface TitleType {
-  updateTitle: (musicInfo: SelectInfo['musicInfo'], selectedList: SelectInfo['selectedList']) => void
-}
-const Title = forwardRef<TitleType, {}>((props, ref) => {
-  const [title, setTitle] = useState('')
-
-  useImperativeHandle(ref, () => ({
-    updateTitle(musicInfo, selectedList) {
-      setTitle(selectedList.length
-        ? global.i18n.t('change_position_music_multi_title', { num: selectedList.length })
-        : global.i18n.t('change_position_music_title', { name: musicInfo.name }))
-    },
-  }))
-
-  return (
-    <Text style={{ marginBottom: 5 }}>{title}</Text>
-  )
-})
-
-interface PositionInputType {
-  getText: () => string
-  setText: (text: string) => void
-  focus: () => void
-}
-const PositionInput = forwardRef<PositionInputType, {}>((props, ref) => {
-  const theme = useTheme()
-  const t = useI18n()
-  const [text, setText] = useState('')
-  const inputRef = useRef<InputType>(null)
-
-  useImperativeHandle(ref, () => ({
-    getText() {
-      return text.trim()
-    },
-    setText(text) {
-      setText(text)
-    },
-    focus() {
-      inputRef.current?.focus()
-    },
-  }))
-
-  return (
-    <Input
-      placeholder={t('change_position_tip')}
-      value={text}
-      onChangeText={setText}
-      ref={inputRef}
-      style={{ ...styles.input, backgroundColor: theme['c-surface-2'] }}
-    />
-  )
-})
-
+import { useTheme } from '@/store/theme/hook'
 
 export interface SelectInfo {
   musicInfo: LX.Music.MusicInfo
@@ -69,7 +14,6 @@ export interface SelectInfo {
   listId: string
   single: boolean
 }
-const initSelectInfo = {}
 
 interface MusicPositionModalProps {
   onUpdatePosition: (info: SelectInfo, position: number) => void
@@ -79,96 +23,40 @@ export interface MusicPositionModalType {
   show: (listInfo: SelectInfo) => void
 }
 
-
 export default forwardRef<MusicPositionModalType, MusicPositionModalProps>(({ onUpdatePosition }, ref) => {
-  const alertRef = useRef<ConfirmAlertType>(null)
-  const titleRef = useRef<TitleType>(null)
-  const inputRef = useRef<PositionInputType>(null)
-  const selectedInfo = useRef<SelectInfo>(initSelectInfo as SelectInfo)
-  const [visible, setVisible] = useState(false)
-
-  const handleShow = () => {
-    alertRef.current?.setVisible(true)
-    requestAnimationFrame(() => {
-      titleRef.current?.updateTitle(selectedInfo.current.musicInfo, selectedInfo.current.selectedList)
-      setTimeout(() => {
-        inputRef.current?.focus()
-      }, 300)
-    })
-  }
+  const t = useI18n()
+  const theme = useTheme()
+  const dialog = useRef<ConfirmAlertType>(null)
+  const input = useRef<InputType>(null)
+  const [info, setInfo] = useState<SelectInfo | null>(null)
+  const [text, setText] = useState('')
   useImperativeHandle(ref, () => ({
     show(listInfo) {
-      selectedInfo.current = listInfo
-
-      if (visible) handleShow()
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          handleShow()
-        })
-      }
+      setInfo(listInfo)
+      setText('')
+      dialog.current?.setVisible(true)
+      // The keyboard only comes up for a window that is already shown.
+      setTimeout(() => { input.current?.focus() }, 300)
     },
-  }))
+  }), [])
 
-
-  const verify = () => {
-    let result = /^[1-9]\d*/.exec(inputRef.current?.getText() ?? '')
-    let num = result ? parseInt(result[0]) : ''
-    inputRef.current?.setText(num.toString())
-    return num
+  const position = parseInt(text)
+  const save = () => {
+    if (!info || !(position > 0)) return
+    dialog.current?.setVisible(false)
+    onUpdatePosition(info, position - 1)
   }
-  const handleSetMusicPosition = () => {
-    let num = verify()
-    if (num == '') return
-    alertRef.current?.setVisible(false)
-    onUpdatePosition(selectedInfo.current, num as number - 1)
-  }
-
-  return (
-    visible
-      ? <ConfirmAlert
-          ref={alertRef}
-          onConfirm={handleSetMusicPosition}
-          onHide={() => inputRef.current?.setText('')}
-        >
-        <View style={styles.content}>
-          <Title ref={titleRef} />
-          <PositionInput ref={inputRef} />
-        </View>
-      </ConfirmAlert>
-      : null
-  )
+  return <ConfirmAlert ref={dialog} title={t('change_position')} disabledConfirm={!(position > 0)} onConfirm={save}>
+    <View style={styles.content}>
+      {info && <Text size={font.secondary} color={theme['c-text-sub']}>
+        {info.selectedList.length
+          ? t('change_position_music_multi_title', { num: info.selectedList.length })
+          : t('change_position_music_title', { name: info.musicInfo.name })}
+      </Text>}
+      <TextField ref={input} value={text} onChangeText={text => { setText(text.replace(/\D/g, '')) }} inputMode="numeric" maxLength={6}
+        placeholder={t('change_position_tip')} returnKeyType="done" onSubmitEditing={save} />
+    </View>
+  </ConfirmAlert>
 })
 
-const styles = createStyle({
-  content: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'column',
-  },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 260,
-    borderRadius: 4,
-    // paddingTop: 2,
-    // paddingBottom: 2,
-  },
-
-  // tagTypeList: {
-  //   flexDirection: 'row',
-  //   flexWrap: 'wrap',
-  // },
-  // tagButton: {
-  //   // marginRight: 10,
-  //   borderRadius: 4,
-  //   marginRight: 10,
-  //   marginBottom: 10,
-  // },
-  // tagButtonText: {
-  //   paddingLeft: 12,
-  //   paddingRight: 12,
-  //   paddingTop: 8,
-  //   paddingBottom: 8,
-  // },
-})
+const styles = StyleSheet.create({ content: { gap: space.medium } })

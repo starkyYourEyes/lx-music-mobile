@@ -10,10 +10,14 @@ import { platformNames } from '../../Vertical/DrawerAccount'
 import { navigations } from '@/navigation'
 import type { ListDetailParams } from '@/screens/ListDetail/model'
 import commonState from '@/store/common/state'
+import { useTheme } from '@/store/theme/hook'
 import { PlatformLogin } from '../Recommend/components/PlatformHub'
 import { LibrarySectionHeading } from './LibraryHeader'
 import LibraryList, { type Section } from './MyList/List'
 import { sortLibraryLists } from './librarySort'
+import { isCurrentList } from '@/screens/ListDetail/playback'
+import { usePlayInfo } from '@/store/player/hook'
+import { errorText, loadErrorText } from '@/utils/errorText'
 import { toast } from '@/utils/tools'
 
 // 平台"我喜欢"打开和首页卡片同一个页面（每次现拉、可删除）；其他歌单仍是普通平台歌单
@@ -37,7 +41,7 @@ function useCatalog(provider: Provider, kind: LX.PlatformPlaylistKind, loggedIn:
       setItems(cached)
       const latest = await refreshPlatformPlaylists(provider, kind)
       if (active) setItems(latest)
-    })().catch(error => { if (active) setError(String(error.message ?? error)) })
+    })().catch(error => { if (active) setError(loadErrorText(error)) })
       .finally(() => { if (active) setBusy(false) })
     return () => { active = false }
   }, [provider, kind, loggedIn, revision])
@@ -76,6 +80,8 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
   const created = useCatalog(provider, 'created', loggedIn)
   const collected = useCatalog(provider, 'collected', loggedIn)
   const likedCover = useLatestLikedCover(provider, loggedIn)
+  const { playerListId } = usePlayInfo()
+  const theme = useTheme()
   const sections: Section[] = []
   if (loggedIn) {
     for (const [kind, catalog] of [['created', created], ['collected', collected]] as const) {
@@ -84,6 +90,8 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
         name: item.name,
         kind: 'platform' as const,
         cover: item.liked ? firstImageUri(item.coverUrl, likedCover) : item.coverUrl,
+        art: item.liked ? 'love' as const : undefined,
+        current: isCurrentList(platformListTarget(provider, item), playerListId),
         onPress: () => {
           navigations.pushListDetailScreen(commonState.componentIds.home!, platformListTarget(provider, item))
         },
@@ -98,10 +106,12 @@ function AccountLists({ provider, selector, loggedIn, controls, grid, landscape,
   }
   const header = <>
     {controls}{selector}
-    {!loggedIn && <PlatformLogin buttonInset={space.gutter} provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) }) }} />}
-    {[created.error, collected.error].filter(Boolean).map((error, i) => <Text key={i} size={font.secondary}>{error}</Text>)}
+    {!loggedIn && <PlatformLogin buttonInset={space.gutter} provider={provider} onDone={() => { void initPlatformAccount(provider).catch(error => { toast(errorText(error)) }) }} />}
+    {/* Without a network both lists fail for the same reason. */}
+    {Array.from(new Set([created.error, collected.error])).map(error => error
+      ? <Text key={error} size={font.secondary} color={theme['c-text-sub']} style={{ marginHorizontal: space.gutter, marginVertical: space.tiny }}>{error}</Text> : null)}
   </>
-  return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} landscape={landscape} scrollKey={'platform:' + provider} />
+  return <LibraryList key={String(grid)} header={header} sections={sections} grid={grid} landscape={landscape} scrollKey={'platform:' + provider} searching={!!query} />
 }
 
 export default function PlatformLists(props: Props) {
@@ -110,7 +120,7 @@ export default function PlatformLists(props: Props) {
   useSyncExternalStore(subscribeAccounts, getAccountRevision)
   const status = getPlatformStatus(provider)
   useEffect(() => {
-    void initPlatformAccount(provider).catch(error => { toast(String(error.message ?? error)) })
+    void initPlatformAccount(provider).catch(error => { toast(errorText(error)) })
   }, [provider])
   const selector = <ChipBar items={providers.map(({ id }) => ({ id, label: t(platformNames[id]) }))} value={provider}
     onChange={id => { if (id) setProvider(id as Provider) }} />

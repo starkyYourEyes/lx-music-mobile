@@ -5,11 +5,13 @@ export interface AlertProps {
   title: string
   message: string
   labels: string[]
+  /** The last button removes something for good. */
+  danger?: boolean
   cancelable: boolean
   onResult: (index: number | null) => void
 }
 
-export function showAlert(title: string, message: string, buttons: Array<{ text: string, onPress?: () => void }>,
+export function showAlert(title: string, message: string, buttons: Array<{ text: string, style?: 'destructive', onPress?: () => void }>,
   options?: { cancelable?: boolean, onDismiss?: () => void }) {
   let settled = false
   const onResult = (index: number | null) => {
@@ -18,6 +20,13 @@ export function showAlert(title: string, message: string, buttons: Array<{ text:
     if (index == null) options?.onDismiss?.()
     else buttons[index].onPress?.()
   }
-  const passProps: AlertProps = { title, message, labels: buttons.map(button => button.text), cancelable: !!options?.cancelable, onResult }
+  const passProps: AlertProps = {
+    title,
+    message,
+    labels: buttons.map(button => button.text),
+    danger: buttons.at(-1)?.style == 'destructive',
+    cancelable: !!options?.cancelable,
+    onResult,
+  }
   if (presentDialog({ type: 'alert', options: passProps }) == null) Alert.alert(title, message, buttons, options)
 }

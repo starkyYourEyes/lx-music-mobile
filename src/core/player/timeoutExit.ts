@@ -67,10 +67,6 @@ export const stopTimeoutExit = () => {
   timeoutTools.clearTimeout()
 }
 
-export const getTimeoutExitTime = () => {
-  return timeoutTools.time
-}
-
 export const useTimeoutExitTimeInfo = () => {
   const [info, setInfo] = useState({ time: 0, isPlayedStop: false })
   useEffect(() => {

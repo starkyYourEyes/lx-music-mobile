@@ -2,7 +2,9 @@ import { useMemo, useRef, useImperativeHandle, forwardRef, useState } from 'reac
 import { useI18n } from '@/lang'
 import Menu, { type MenuType, type Position } from '@/components/common/Menu'
 import { hasDislike } from '@/core/dislikeList'
-import { ActionSheet, buildMusicActionItems } from '@/components/ui/ActionSheet'
+import { isFavorite, setFavorite } from '@/core/favorite'
+import { ActionSheet, buildMusicActionItems, type ActionItem } from '@/components/ui/ActionSheet'
+import { knownCover } from '@/components/TrackArtwork'
 
 export interface SelectInfo {
   musicInfo: LX.Music.MusicInfoOnline
@@ -35,21 +37,30 @@ export default forwardRef<ListMenuType, ListMenuProps>((props: ListMenuProps, re
   const selectInfoRef = useRef<SelectInfo>(initSelectInfo as SelectInfo)
   const [isDislikeMusic, setDislikeMusic] = useState(false)
 
+  const showSheet = async(selectInfo: SelectInfo, startSelection?: () => void) => {
+    const { musicInfo } = selectInfo
+    const count = selectInfo.selectedList.length
+    const favorite = count ? undefined : await isFavorite(musicInfo)
+    const extra: ActionItem[] = startSelection ? [{ id: 'selectTracks', icon: 'check', label: 'ui_select_tracks', translateLabel: true }] : []
+    let items = buildMusicActionItems({ inMyList: false, isLocal: false, canComment: false, canDislike: !hasDislike(musicInfo), listEditable: false, favorite }, {}, extra)
+    // The other actions are for one song.
+    if (count) items = items.filter(item => item.id == 'playLater' || item.id == 'add')
+    await ActionSheet.show({
+      header: count ? { title: t('list_selected', { count }) } : { cover: knownCover(musicInfo), title: musicInfo.name, subtitle: musicInfo.singer },
+      items,
+      onSelect: id => {
+        if (id == 'selectTracks') startSelection?.()
+        else if (id == 'favorite') void setFavorite(musicInfo, !favorite)
+        else handleAction(id, selectInfo)
+      },
+    })
+  }
+
   useImperativeHandle(ref, () => ({
     show(selectInfo, position, startSelection) {
-      const { musicInfo } = selectInfo
-      const disliked = hasDislike(musicInfo)
+      const disliked = hasDislike(selectInfo.musicInfo)
       if (!position) {
-        const items = buildMusicActionItems({ inMyList: false, isLocal: false, canComment: false, canDislike: !disliked, listEditable: false })
-        if (startSelection) items.push({ id: 'selectTracks', icon: 'checkbox-marked', label: 'ui_select_tracks', translateLabel: true })
-        void ActionSheet.show({
-          header: { cover: musicInfo.meta.picUrl ?? undefined, title: musicInfo.name, subtitle: musicInfo.singer },
-          items,
-          onSelect: id => {
-            if (id == 'selectTracks') startSelection?.()
-            else handleAction(id, selectInfo)
-          },
-        })
+        void showSheet(selectInfo, startSelection)
         return
       }
       selectInfoRef.current = selectInfo

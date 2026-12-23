@@ -311,7 +311,7 @@ export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.Lis
   }).catch((err: any) => {
     if (signal.aborted) return
     console.log(err)
-    setStatusText(err.message as string)
+    setStatusText(err.kind == 'unplayable' ? global.i18n.t('player__no_source') : err.message as string)
     global.app_event.error()
     if (settingState.setting['player.autoSkipOnError']) addDelayNextTimeout()
   }).finally(() => {

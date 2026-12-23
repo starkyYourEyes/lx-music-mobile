@@ -1,332 +1,116 @@
-import { useRef, useImperativeHandle, forwardRef, useState, useCallback, memo, useEffect } from 'react'
-import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
-import Dialog, { type DialogType } from '@/components/common/Dialog'
-import { FlatList, TouchableOpacity, View, type FlatListProps as _FlatListProps } from 'react-native'
-import { scaleSizeH } from '@/utils/pixelRatio'
-import { useTheme } from '@/store/theme/hook'
-import { type DuplicateMusicItem, filterDuplicateMusic } from './utils'
-import { getListMusics, removeListMusics } from '@/core/list'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useState } from 'react'
+import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { Icon } from '@/components/common/Icon'
-import { useUnmounted } from '@/utils/hooks'
+import { Badge, EmptyState, IconButton, PillButton, Sheet, font, size, space } from '@/components/ui'
+import Text from '@/components/ui/Text'
+import { getListMusics, removeListMusics } from '@/core/list'
 import { playList } from '@/core/player/player'
 import { useI18n } from '@/lang'
+import { useTheme } from '@/store/theme/hook'
+import { errorText } from '@/utils/errorText'
+import { toast } from '@/utils/tools'
 import { handleRemove } from '../MusicList/listAction'
-import Button from '@/components/common/Button'
+import { filterDuplicateMusic, withoutDuplicates, type DuplicateMusicItem } from './utils'
 
-type FlatListProps = _FlatListProps<DuplicateMusicItem>
-const ITEM_HEIGHT = scaleSizeH(56)
-
-const Title = ({ title }: {
-  title: string
+const Entry = memo(({ item, first, selected, onSelect, onPlay, onRemove }: {
+  item: DuplicateMusicItem
+  /** The first of a group of songs that look alike. */
+  first: boolean
+  selected: boolean
+  onSelect: (item: DuplicateMusicItem) => void
+  onPlay: (item: DuplicateMusicItem) => void
+  onRemove: (item: DuplicateMusicItem) => void
 }) => {
-  return (
-    <Text style={styles.title} size={16}>
-      {title}
-    </Text>
-  )
-}
-
-const Empty = () => {
-  const theme = useTheme()
   const t = useI18n()
-
-  return (
-    <View style={styles.noitem}>
-      <Text color={theme['c-text-sub']}>{t('no_item')}</Text>
-    </View>
-  )
-}
-
-const ListItem = memo(({ info, index, onRemove, onPlay, selectedList, onPress }: {
-  info: DuplicateMusicItem
-  index: number
-  selectedList: DuplicateMusicItem[]
-  onPlay: (info: DuplicateMusicItem) => void
-  onRemove: (idx: number) => void
-  onPress: (info: DuplicateMusicItem) => void
-}) => {
   const theme = useTheme()
-  const isSelected = selectedList.includes(info)
-
-  return (
-    <View style={{ ...styles.listItem, height: ITEM_HEIGHT, backgroundColor: isSelected ? theme['c-surface-2'] : 'rgba(0,0,0,0)' }} onStartShouldSetResponder={() => true}>
-      {/* <View style={styles.listItemLabel}>
-        <Text style={styles.sn} size={13} color={theme['c-text-sub']}>{info.index + 1}</Text>
-      </View> */}
-      <TouchableOpacity style={styles.listItemInfo} onPress={() => { onPress(info) }}>
-        <Text color={theme['c-text']} size={14} numberOfLines={1}>{info.musicInfo.name}</Text>
-        <View style={styles.listItemAlbum}>
-          <Text color={theme['c-text']} size={12} numberOfLines={1}>
-            {info.musicInfo.singer}
-            {
-              info.musicInfo.meta.albumName ? (
-                <Text color={theme['c-text-sub']} size={12} numberOfLines={1}> ({info.musicInfo.meta.albumName})</Text>
-              ) : null
-            }
-          </Text>
+  const { name, singer, source, interval, meta } = item.musicInfo
+  const subtitle = [singer, meta.albumName].filter(Boolean).join(' · ')
+  return <View style={styles.row}>
+    {first && <View style={[styles.divider, { backgroundColor: theme['c-divider'] }]} />}
+    <TouchableOpacity style={styles.song} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
+      accessibilityLabel={[name, subtitle, source, interval].filter(Boolean).join(' · ')} onPress={() => { onSelect(item) }}>
+      <Icon name={selected ? 'checkbox-marked' : 'checkbox-blank-outline'} rawSize={size.icon} color={theme[selected ? 'c-accent' : 'c-text-sub']} />
+      <View style={styles.grow}>
+        <Text numberOfLines={1} size={font.title} color={theme['c-text']}>{name}</Text>
+        <View style={styles.line}>
+          <Badge label={source.toUpperCase()} />
+          <Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.grow}>{subtitle}</Text>
+          <Text size={font.caption} color={theme['c-text-sub']}>{interval}</Text>
         </View>
-      </TouchableOpacity>
-      <View style={styles.listItemLabel}>
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{ info.musicInfo.source }</Text>
-        <Text style={styles.listItemLabelText} size={13} color={theme['c-text-sub']}>{info.musicInfo.interval}</Text>
       </View>
-      <View style={styles.listItemBtns}>
-        <Button accessibilityLabel={global.i18n.t('play') + ' · ' + info.musicInfo.name} style={styles.listItemBtn} onPress={() => { onPlay(info) }}>
-          <Icon name="play-outline" style={{ color: theme['c-text'] }} size={18} />
-        </Button>
-        <Button accessibilityLabel={global.i18n.t('delete') + ' · ' + info.musicInfo.name} style={styles.listItemBtn} onPress={() => { onRemove(index) }}>
-          <Icon name="remove" style={{ color: theme['c-text'] }} size={18} />
-        </Button>
-      </View>
-    </View>
-  )
-}, (prevProps, nextProps) => {
-  return prevProps.info === nextProps.info &&
-  prevProps.index === nextProps.index &&
-  nextProps.selectedList.includes(nextProps.info) == prevProps.selectedList.includes(nextProps.info)
+    </TouchableOpacity>
+    <IconButton quiet icon="play-outline" accessibilityLabel={t('play') + ' · ' + name} onPress={() => { onPlay(item) }} />
+    <IconButton quiet icon="remove" accessibilityLabel={t('delete') + ' · ' + name} onPress={() => { onRemove(item) }} />
+  </View>
 })
 
-const handleRemoveList = (list: DuplicateMusicItem[], index: number) => {
-  let prev = list[index - 1]
-  let cur = list[index]
-  let next = list[index + 1]
-  let count = 1
-  if (prev?.group != cur.group) {
-    if (next?.group == cur.group && list[index + 2]?.group != cur.group) {
-      count = 2
-    }
-  } else if (next?.group != cur.group) {
-    if (prev?.group == cur.group && list[index - 2]?.group != cur.group) {
-      index -= 1
-      count = 2
-    }
-  }
+function DuplicateSheet({ info, onClose }: { info: LX.List.MyListInfo, onClose: () => void }) {
+  const t = useI18n()
+  const theme = useTheme()
+  const [list, setList] = useState<DuplicateMusicItem[] | null>(null)
+  const [selected, setSelected] = useState<DuplicateMusicItem[]>([])
 
-  return list.splice(index, count)
-}
-const List = ({ listId }: { listId: string }) => {
-  const [list, setList] = useState<DuplicateMusicItem[]>([])
-  const [selectedList, setSelectedList] = useState<DuplicateMusicItem[]>([])
-  const dataRef = useRef<[DuplicateMusicItem[], DuplicateMusicItem[]]>([[], []])
-  const isUnmountedRef = useUnmounted()
+  useEffect(() => {
+    let active = true
+    void getListMusics(info.id).then(async songs => filterDuplicateMusic(songs)).then(list => { if (active) setList(list) })
+      .catch((error: any) => { toast(errorText(error)) })
+    return () => { active = false }
+  }, [info.id])
 
-  const handleFilterList = useCallback(() => {
-    if (isUnmountedRef.current) return
-    void getListMusics(listId).then((list) => {
-      if (isUnmountedRef.current) return
-      void filterDuplicateMusic(list).then((l) => {
-        if (isUnmountedRef.current) return
-        setSelectedList(dataRef.current[1] = [])
-        setList(dataRef.current[0] = l)
-      })
+  const play = useCallback((item: DuplicateMusicItem) => {
+    void getListMusics(info.id).then(songs => {
+      const index = songs.findIndex(song => song.id == item.id)
+      if (index >= 0) void playList(info.id, index)
     })
-  }, [isUnmountedRef, listId])
-  const handlePlay = useCallback((info: DuplicateMusicItem) => {
-    const { musicInfo } = info
-    void getListMusics(listId).then((list) => {
-      const idx = list.findIndex(m => m.id == musicInfo.id)
-      if (idx < 0) return
-      void playList(listId, idx)
-    })
-  }, [listId])
-  const handleRemovePress = useCallback((index: number) => {
-    const selectedList = dataRef.current[1]
-    const list = dataRef.current[0]
-    if (selectedList.length) {
-      handleRemove(listId, list[index].musicInfo, selectedList.map(m => m.musicInfo), () => {
-        let newList = [...list]
-        for (const item of selectedList) {
-          let idx = newList.indexOf(item)
-          if (idx < 0) continue
-          handleRemoveList(newList, idx)
-        }
-        setList(dataRef.current[0] = newList)
-        setSelectedList(dataRef.current[1] = [])
-      })
-      return
-    }
-    let newList = [...list]
-    let curItem = list[index]
-    const rmItem = handleRemoveList(newList, index)
-    let newSelectList = [...selectedList]
-    for (const item of rmItem) {
-      let idx = newSelectList.indexOf(item)
-      if (idx < 0) continue
-      newSelectList.splice(idx, 1)
-    }
-    setSelectedList(dataRef.current[1] = newSelectList)
-
-    requestAnimationFrame(() => {
-      void removeListMusics(listId, [curItem.musicInfo.id])
-    })
-    setList(dataRef.current[0] = newList)
-  }, [listId])
-  const handleSelect = useCallback((info: DuplicateMusicItem) => {
-    setSelectedList(selectedList => {
-      let nList = [...selectedList]
-      let idx = nList.indexOf(info)
-      if (idx < 0) nList.push(info)
-      else nList.splice(idx, 1)
-      dataRef.current[1] = nList
-      return nList
+  }, [info.id])
+  const select = useCallback((item: DuplicateMusicItem) => {
+    setSelected(selected => selected.includes(item) ? selected.filter(entry => entry != item) : [...selected, item])
+  }, [])
+  const drop = useCallback((items: DuplicateMusicItem[]) => {
+    setList(list => {
+      const rest = withoutDuplicates(list ?? [], items)
+      setSelected(selected => selected.filter(item => rest.includes(item)))
+      return rest
     })
   }, [])
-
-  useEffect(handleFilterList, [handleFilterList])
-
-  const renderItem = useCallback(({ item, index }: { item: DuplicateMusicItem, index: number }) => {
-    return <ListItem info={item} index={index} onPlay={handlePlay} onRemove={handleRemovePress} selectedList={selectedList} onPress={handleSelect} />
-  }, [handlePlay, handleRemovePress, handleSelect, selectedList])
-  const getkey = useCallback<NonNullable<FlatListProps['keyExtractor']>>(item => item.id, [])
-  const getItemLayout = useCallback<NonNullable<FlatListProps['getItemLayout']>>((data, index) => {
-    return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-  }, [])
-
-  return (
-    list.length ? (
-      <FlatList
-        style={styles.list}
-        maxToRenderPerBatch={4}
-        windowSize={8}
-        removeClippedSubviews={true}
-        initialNumToRender={12}
-        data={list}
-        renderItem={renderItem}
-        keyExtractor={getkey}
-        getItemLayout={getItemLayout}
-      />
-    ) : (
-      <Empty />
-    )
-  )
-}
-
-export interface ModalType {
-  show: (info: LX.List.MyListInfo) => void
-}
-const initInfo = {}
-
-const Modal = forwardRef<ModalType, {}>((props, ref) => {
-  const [info, setInfo] = useState<LX.List.MyListInfo>(initInfo as LX.List.MyListInfo)
-  const dialogRef = useRef<DialogType>(null)
-  useImperativeHandle(ref, () => ({
-    show(info) {
-      setInfo(info)
-
-      requestAnimationFrame(() => {
-        dialogRef.current?.setVisible(true)
-      })
-    },
-  }))
-  const handleHide = () => {
-    requestAnimationFrame(() => {
-      const ninfo = { ...info, name: '' }
-      setInfo(ninfo as LX.List.MyListInfo)
-    })
+  const remove = useCallback((item: DuplicateMusicItem) => {
+    drop([item])
+    void removeListMusics(info.id, [item.id])
+  }, [drop, info.id])
+  const removeSelected = () => {
+    handleRemove(info.id, selected[0].musicInfo, selected.map(item => item.musicInfo), () => { drop(selected) })
   }
 
-  return (
-    <Dialog ref={dialogRef} onHide={handleHide}>
-      {
-        info.name
-          ? (<>
-              <Title title={info.name} />
-              <List listId={info.id} />
-            </>)
-          : null
-      }
-    </Dialog>
-  )
-})
+  return <Sheet height={0.85} title={t('lists__duplicate')} onClose={onClose}
+    header={<Text numberOfLines={1} size={font.secondary} color={theme['c-text-sub']} style={styles.name}>{info.name}</Text>}>
+    <FlatList data={list} keyExtractor={item => item.id} style={styles.grow} extraData={selected}
+      initialNumToRender={10} windowSize={7} getItemLayout={(_, index) => ({ length: size.row, offset: size.row * index, index })}
+      ListEmptyComponent={list && <EmptyState icon="check" title={t('list_duplicate_none')} />}
+      renderItem={({ item, index }) => <Entry item={item} first={index > 0 && list![index - 1].group != item.group} selected={selected.includes(item)}
+        onSelect={select} onPlay={play} onRemove={remove} />} />
+    {selected.length > 0 && <View style={styles.footer}>
+      <Text size={font.title} color={theme['c-text']} style={styles.grow}>{t('list_selected', { count: selected.length })}</Text>
+      <PillButton danger icon="remove" label={t('delete')} onPress={removeSelected} />
+    </View>}
+  </Sheet>
+}
 
 export interface DuplicateMusicType {
   show: (info: LX.List.MyListInfo) => void
 }
 
 export default forwardRef<DuplicateMusicType, {}>((props, ref) => {
-  const musicAddModalRef = useRef<ModalType>(null)
-  const [visible, setVisible] = useState(false)
-
-  useImperativeHandle(ref, () => ({
-    show(listInfo) {
-      if (visible) musicAddModalRef.current?.show(listInfo)
-      else {
-        setVisible(true)
-        requestAnimationFrame(() => {
-          musicAddModalRef.current?.show(listInfo)
-        })
-      }
-    },
-  }))
-
-  return (
-    visible
-      ? <Modal ref={musicAddModalRef} />
-      : null
-  )
+  const [info, setInfo] = useState<LX.List.MyListInfo | null>(null)
+  useImperativeHandle(ref, () => ({ show: setInfo }), [])
+  return info && <DuplicateSheet info={info} onClose={() => { setInfo(null) }} />
 })
 
-
-const styles = createStyle({
-  container: {
-    // flexGrow: 1,
-  },
-  title: {
-    textAlign: 'center',
-    paddingVertical: 15,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-  },
-  list: {
-    flexGrow: 0,
-  },
-  listItem: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-  },
-  // sn: {
-  //   width: 38,
-  //   // fontSize: 12,
-  //   textAlign: 'center',
-  //   // backgroundColor: 'rgba(0,0,0,0.2)',
-  //   paddingLeft: 3,
-  //   paddingRight: 3,
-  // },
-  listItemInfo: {
-    flexGrow: 1,
-    flexShrink: 1,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
-    paddingLeft: 15,
-    paddingRight: 5,
-  },
-  listItemAlbum: {
-    flexDirection: 'row',
-    marginTop: 3,
-  },
-  listItemLabel: {
-    flex: 0,
-  },
-  listItemLabelText: {
-    paddingHorizontal: 5,
-  },
-  listItemBtns: {
-    flex: 0,
-    flexDirection: 'row',
-    gap: 5,
-    paddingHorizontal: 8,
-  },
-  listItemBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 8,
-  },
-  noitem: {
-    paddingVertical: 35,
-    alignItems: 'center',
-  },
+const styles = StyleSheet.create({
+  name: { paddingHorizontal: space.gutter, paddingBottom: space.small },
+  grow: { flex: 1 },
+  row: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingRight: space.small },
+  divider: { position: 'absolute', top: 0, left: space.gutter, right: space.gutter, height: StyleSheet.hairlineWidth },
+  song: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', gap: space.medium, paddingLeft: space.gutter, paddingRight: space.small },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.tiny, marginTop: 2 },
+  footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, paddingVertical: space.medium },
 })
-
-

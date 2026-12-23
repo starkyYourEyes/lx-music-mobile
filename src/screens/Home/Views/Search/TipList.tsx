@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FlatList, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { Icon } from '@/components/common/Icon'
 import { font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { setTipList, setTipListInfo } from '@/core/search/search'
@@ -39,21 +40,23 @@ export default function TipList({ keyword, source, onSearch, onDismiss }: Props)
     }
   }, [keyword, source])
 
-  if (!tips.length) return null
-  return <View style={styles.overlay}>
-    <FlatList data={tips} keyExtractor={word => word} keyboardShouldPersistTaps="always"
-      style={[styles.list, { backgroundColor: theme['c-surface-1'] }]}
-      getItemLayout={(_, index) => ({ length: size.touch, offset: size.touch * index, index })}
-      renderItem={({ item }) => <TouchableOpacity style={styles.row} accessibilityRole="button" onPress={() => { onSearch(item) }}>
-        <Text numberOfLines={1} size={font.title}>{item}</Text>
-      </TouchableOpacity>} />
-    <Pressable style={styles.dismiss} accessibilityRole="button" accessibilityLabel={t('close')} onPress={onDismiss} />
+  const row = (label: string, word: string) => <TouchableOpacity style={styles.row} accessibilityRole="button" onPress={() => { onSearch(word) }}>
+    <Icon name="search-2" rawSize={18} color={theme['c-text-sub']} />
+    <Text numberOfLines={1} size={font.title} style={styles.word}>{label}</Text>
+  </TouchableOpacity>
+  return <View style={[styles.page, { backgroundColor: theme['c-bg'] }]}>
+    <FlatList data={tips} keyExtractor={word => word} keyboardShouldPersistTaps="always" style={styles.list}
+      getItemLayout={(_, index) => ({ length: size.action, offset: size.action * (index + 1), index })}
+      ListHeaderComponent={row(t('search_for', { text: keyword }), keyword)}
+      renderItem={({ item }) => row(item, item)} />
+    <Pressable style={styles.dismiss} accessible={false} onPress={onDismiss} />
   </View>
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, zIndex: 1 },
-  list: { flexGrow: 0, maxHeight: '80%' },
-  row: { height: size.touch, justifyContent: 'center', paddingHorizontal: space.gutter },
+  page: { ...StyleSheet.absoluteFillObject, zIndex: 1 },
+  list: { flexGrow: 0 },
+  row: { height: size.action, paddingHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center', gap: space.gutter },
+  word: { flex: 1 },
   dismiss: { flex: 1 },
 })

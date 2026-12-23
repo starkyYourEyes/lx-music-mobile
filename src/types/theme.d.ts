@@ -267,8 +267,11 @@ declare global {
       'c-text': string
       'c-text-sub': string
       'c-divider': string
+      'c-panel': string
       'c-accent': string
       'c-on-accent': string
+      'c-danger': string
+      'c-scrim': string
       'c-font': string
       'c-font-label': string
       'c-primary-font': string
