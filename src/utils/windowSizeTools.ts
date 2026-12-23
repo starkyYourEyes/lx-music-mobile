@@ -4,11 +4,13 @@ import { getWindowSize as getWindowSizeRaw } from './nativeModules/utils'
 
 export type SizeHandler = (size: { width: number, height: number }) => void
 export const getWindowSize = async() => {
-  return getWindowSizeRaw().then((size) => {
+  return getWindowSizeRaw().then(({ width, height, statusBar }) => {
     const scale = Dimensions.get('window').scale
-    size.width = size.width / scale
-    size.height = size.height / scale
-    return size
+    return {
+      width: width / scale,
+      height: height / scale,
+      statusBar: statusBar == null ? StatusBar.currentHeight ?? 0 : statusBar / scale,
+    }
   })
 }
 
@@ -17,6 +19,8 @@ export const windowSizeTools = {
     width: 0,
     height: 0,
   },
+  /** Height of the status bar when the app was started. */
+  statusBar: 0,
   listeners: [] as SizeHandler[],
   getSize() {
     return this.size
@@ -39,7 +43,8 @@ export const windowSizeTools = {
     //     for (const handler of this.listeners) handler(size)
     //   })
     // })
-    const size = await getWindowSize()
+    const { statusBar, ...size } = await getWindowSize()
+    this.statusBar = statusBar
     // log.info('win size', size)
     if (size.width) {
       this.size = size

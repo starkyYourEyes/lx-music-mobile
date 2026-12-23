@@ -8,6 +8,17 @@ import themeState from '@/store/theme/state'
 
 export const getStatusBarStyle = (isDark: boolean) => isDark ? 'light' : 'dark'
 
+/** The system bars and the background of screens that are already open. */
+export const updateScreenTheme = (componentIds: string[], theme: LX.ActiveTheme) => {
+  for (const id of componentIds) {
+    Navigation.mergeOptions(id, {
+      statusBar: { style: getStatusBarStyle(theme.isDark) },
+      navigationBar: { backgroundColor: theme['c-bg'] },
+      layout: { componentBackgroundColor: theme['c-bg'] },
+    })
+  }
+}
+
 export const dismissOverlay = async(compId: string) => Navigation.dismissOverlay(compId)
 
 export const pop = async(compId: string) => Navigation.pop(compId)

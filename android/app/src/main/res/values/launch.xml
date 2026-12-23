@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- c-bg of src/theme/palette.ts, for the time before JavaScript runs. See LaunchTheme. -->
+<resources>
+    <color name="launch_dark">#121212</color>
+    <color name="launch_light">#FFFFFF</color>
+    <color name="launch_system">@color/launch_light</color>
+    <bool name="launch_system_is_light">true</bool>
+</resources>

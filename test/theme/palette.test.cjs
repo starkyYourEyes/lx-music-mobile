@@ -210,19 +210,22 @@ test('appearance and settings changes update the active palette', async() => {
   const settingState = { setting: { ...defaults, 'theme.mode': 'system', 'theme.accent': primary('blue') } }
   const themeModule = load('src/theme/themes/index.ts', { '../palette': colors })
   const actions = load('src/store/theme/action.ts', { './state': state, '@/theme/themes': themeModule }).default
+  const windows = []
   const core = load('src/core/theme.ts', {
     '@/store/theme/state': state, '@/store/setting/state': settingState, '@/store/theme/action': actions,
-    '@/theme/palette': colors,
+    '@/theme/palette': colors, '@/utils/nativeModules/utils': { setWindowTheme: (...window) => { windows.push(window) } },
   })
   let appearanceChanged
   let barStyle
+  const screens = []
   const init = load('src/core/init/theme.ts', {
     '@/core/theme': core, '@/store/setting/state': settingState,
     '@/utils/tools': {
       getIsSupportedAutoTheme: () => true, getAppearance: () => 'light',
       onAppearanceChange: callback => { appearanceChanged = callback },
     },
-    '@/components/common/StatusBar': { setBarStyle: style => { barStyle = style } },
+    '@/components/common/StatusBar': { setBarStyle: style => { barStyle = style } }, '@/store/common/state': { componentIds: { home: 'home', setting: 'settings' } },
+    '@/navigation/utils': { updateScreenTheme: (ids, theme) => { screens.push([ids, theme.isDark]) } },
   }).default
   init()
   assert.equal(state.theme.isDark, false)
@@ -231,12 +234,17 @@ test('appearance and settings changes update the active palette', async() => {
   appearanceChanged('dark')
   assert.equal(state.theme.isDark, true)
   assert.equal(barStyle, 'light-content')
+  // The system bars of the screens that are open follow as well.
+  assert.deepEqual(screens, [false, true].map(isDark => [['home', 'settings'], isDark]))
+  // So does the window, which also has to know the choice itself for the next start.
+  assert.deepEqual(windows, [['system', false], ['system', true]])
   const update = patch => {
     settingState.setting = { ...settingState.setting, ...patch }
     events.emit('configUpdated', Object.keys(patch), patch)
   }
   update({ 'theme.mode': 'light' })
   assert.equal(state.theme.isDark, false)
+  assert.deepEqual(windows.at(-1), ['light', false])
   const fixedTheme = state.theme
   appearanceChanged('light')
   appearanceChanged('dark')

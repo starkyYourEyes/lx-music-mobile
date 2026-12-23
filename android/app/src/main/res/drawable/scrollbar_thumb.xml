@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A grey that can be seen on dark and on light pages. The one of the system follows the dark mode of the phone, not that of the app. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#A6808080" />
+    <corners android:radius="2dp" />
+    <size android:width="4dp" />
+</shape>

@@ -11,6 +11,7 @@ import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
 import { bootLog } from '@/utils/bootLog'
+import { windowSizeTools } from '@/utils/windowSizeTools'
 import { cheatTip } from '@/utils/tools'
 import { initListeningTimeStats } from '@/store/listeningTime/action'
 import { initAutoUpdateCheck } from '@/core/version'
@@ -37,6 +38,8 @@ export default async() => {
   bootLog('Initing...')
   commonActions.setFontSize(global.lx.fontSize)
   bootLog('Font size changed.')
+  // The screens reach below the status bar. `SizeView` corrects this where the window does not.
+  commonActions.setStatusbarHeight(windowSizeTools.statusBar)
   const setting = await initSetting()
   bootLog('Setting inited.')
   // console.log(setting)

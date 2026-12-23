@@ -4,6 +4,7 @@ const load = require('../../helpers/load-ts-module.cjs')
 
 test('player startup restores statistics before allowing a saved track to start a session', async() => {
   const order = []
+  let statusBar
   global.lx = { fontSize: 1 }
   const init = load('src/core/init/index.ts', {
     '@/core/common': { initSetting: async() => ({ 'common.apiSource': '' }), showPactModal() {} },
@@ -12,13 +13,15 @@ test('player startup restores statistics before allowing a saved track to start 
     './player': async() => { assert.deepEqual(order, ['statistics', 'history']); order.push('player') },
     './dataInit': async() => {}, './sync': async() => {}, './common': async() => {},
     './deeplink': { initDeeplink() {} }, '@/core/version': { initAutoUpdateCheck() {} }, '@/core/apiSource': { setApiSource() {} },
-    '@/store/common/action': { setFontSize() {} }, '@/store/setting/state': { setting: {} },
+    '@/store/common/action': { setFontSize() {}, setStatusbarHeight: height => { statusBar = height } }, '@/store/setting/state': { setting: {} },
+    '@/utils/windowSizeTools': { windowSizeTools: { statusBar: 52 } },
     '@/utils/bootLog': { bootLog() {} }, '@/utils/tools': { cheatTip() {} },
     '@/store/listeningTime/action': { initListeningTimeStats: async() => { order.push('statistics') } },
     '@/store/recentPlay/action': { initRecentPlayList: async() => { order.push('history') } },
   }).default
   await init()
   assert.deepEqual(order, ['statistics', 'history', 'player'])
+  assert.equal(statusBar, 52, 'the first screen leaves room for the status bar at once')
 })
 test('actual player state accepts reported quality and clears it after source/song changes', () => {
   const state = load('src/store/player/state.ts').default

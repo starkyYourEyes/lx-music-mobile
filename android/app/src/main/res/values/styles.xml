@@ -1,9 +1,37 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Base application theme. -->
+    <!-- The app starts in the colours of its own theme, which is dark unless the user has chosen another one, see LaunchTheme. -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@color/launch_dark</item>
+        <item name="android:navigationBarColor">@color/launch_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:scrollbarThumbVertical">@drawable/scrollbar_thumb</item>
+    </style>
+
+    <style name="AppTheme.Light">
+        <item name="android:windowBackground">@color/launch_light</item>
+        <item name="android:navigationBarColor">@color/launch_light</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="23">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+
+    <!-- Follows the dark mode of the system. -->
+    <style name="AppTheme.System">
+        <item name="android:windowBackground">@color/launch_system</item>
+        <item name="android:navigationBarColor">@color/launch_system</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="23">@bool/launch_system_is_light</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/launch_system_is_light</item>
+    </style>
+
+    <!-- Replaces the style of React Native: a Modal reaches the bottom of the screen instead of ending at a black bar. See also values-v26. -->
+    <style name="Theme.FullScreenDialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowTranslucentNavigation">true</item>
     </style>
 
 </resources>

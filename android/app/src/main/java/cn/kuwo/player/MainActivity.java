@@ -1,13 +1,17 @@
 package cn.kuwo.player;
 
+import android.os.Bundle;
+
+import androidx.annotation.Nullable;
+
 import com.reactnativenavigation.NavigationActivity;
-import com.facebook.react.ReactActivityDelegate;
-import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint;
-import com.facebook.react.defaults.DefaultReactActivityDelegate;
+
+import cn.kuwo.player.ui.LaunchTheme;
 
 public class MainActivity extends NavigationActivity {
-
-
-
-
+  @Override
+  protected void onCreate(@Nullable Bundle savedInstanceState) {
+    LaunchTheme.apply(this);
+    super.onCreate(savedInstanceState);
+  }
 }

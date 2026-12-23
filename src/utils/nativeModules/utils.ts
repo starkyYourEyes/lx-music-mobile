@@ -21,6 +21,11 @@ export const screenUnkeepAwake = () => {
   UtilsModule.screenUnkeepAwake()
 }
 
+/** The window behind the screens, also the one that shows while the app starts the next time. */
+export const setWindowTheme = (mode: LX.AppSetting['theme.mode'], isDark: boolean) => {
+  UtilsModule.setWindowTheme(mode, isDark)
+}
+
 export const getWIFIIPV4Address = UtilsModule.getWIFIIPV4Address as () => Promise<string>
 
 export const getDeviceName = async(): Promise<string> => {
@@ -64,7 +69,7 @@ export const onScreenStateChange = (handler: (state: 'ON' | 'OFF') => void): () 
   }
 }
 
-export const getWindowSize = async(): Promise<{ width: number, height: number }> => {
+export const getWindowSize = async(): Promise<{ width: number, height: number, statusBar?: number }> => {
   return UtilsModule.getWindowSize()
 }
 

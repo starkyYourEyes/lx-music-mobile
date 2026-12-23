@@ -23,6 +23,8 @@ import android.view.WindowManager;
 import androidx.core.app.LocaleManagerCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
@@ -39,6 +41,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import cn.kuwo.player.ui.LaunchTheme;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
   private static final Pattern TOAST_RGB_COLOR = Pattern.compile(
@@ -254,6 +258,13 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }
   }
 
+  /** The colours of the window behind the screens, now and at the next start. */
+  @ReactMethod
+  public void setWindowTheme(String mode, boolean dark) {
+    final Activity activity = getCurrentActivity();
+    if (activity != null) activity.runOnUiThread(() -> LaunchTheme.update(activity, mode, dark));
+  }
+
   @ReactMethod
   public void screenUnkeepAwake() {
     // https://github.com/corbt/react-native-keep-awake/blob/master/android/src/main/java/com/corbt/keepawake/KCKeepAwake.java
@@ -422,6 +433,9 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     // int height = decorView.getMeasuredHeight();
     params.putInt("width", rect.width());
     params.putInt("height", rect.height());
+    // Differs between portrait and landscape on devices with a camera cutout.
+    WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(window.getDecorView());
+    if (insets != null) params.putInt("statusBar", insets.getInsets(WindowInsetsCompat.Type.statusBars()).top);
     promise.resolve(params);
   }
 

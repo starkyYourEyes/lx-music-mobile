@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launch_system">@color/launch_dark</color>
+    <bool name="launch_system_is_light">false</bool>
+</resources>
