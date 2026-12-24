@@ -17,7 +17,7 @@ const mapSettings = (incoming, current, migrateThemeSetting) => {
   const next = { ...current, 'webdav.password': '' }
   for (const [key, value] of Object.entries(incoming)) {
     if (!portableSettingKey(key) || !Object.prototype.hasOwnProperty.call(current, key) || key == 'version') continue
-    if (Array.isArray(current[key])) {
+    if (Array.isArray(current[key] ?? value)) {
       if (Array.isArray(value) && value.length <= 200 && value.every(item => ['string', 'number', 'boolean'].includes(typeof item))) next[key] = value
     } else if (typeof value == typeof current[key] && ['string', 'boolean', 'number'].includes(typeof value) && (typeof value != 'number' || Number.isFinite(value))) next[key] = value
   }

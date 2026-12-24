@@ -134,6 +134,8 @@ export const toOldMusicInfo = (minfo: LX.Music.MusicInfo): any => {
  */
 export const fixNewMusicInfoQuality = (musicInfo: LX.Music.MusicInfo) => {
   if (musicInfo.source == 'local' || musicInfo.source == 'webdav') return musicInfo
+  // 桌面端 MusicFree 插件的歌曲会经同步过来，没有音质信息
+  if (!musicInfo.meta._qualitys) return musicInfo
 
   // @ts-expect-error
   if (musicInfo.meta._qualitys.flac32bit && !musicInfo.meta._qualitys.flac24bit) {
