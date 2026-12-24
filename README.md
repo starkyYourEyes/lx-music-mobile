@@ -1,20 +1,17 @@
-<p align="center"><a href="https://github.com/lyswhut/lx-music-mobile"><img width="200" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/icon.png" alt="lx-music logo"></a></p>
+<p align="center"><a href="https://github.com/starkyYourEyes/lx-music-mobile"><img width="200" src="./doc/images/icon.png" alt="Nyatune logo"></a></p>
 
-<h1 align="center">LX Music 移动版</h1>
+<h1 align="center">Nyatune 移动版</h1>
 
 <p align="center">
-  <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/release/lyswhut/lx-music-mobile" alt="Release version"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/release.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/lyswhut/lx-music-mobile/actions/workflows/beta-pack.yml"><img src="https://github.com/lyswhut/lx-music-mobile/workflows/Build%20Beta/badge.svg" alt="Build status"></a>
-  <a href="https://github.com/facebook/react-native"><img src="https://img.shields.io/github/package-json/dependency-version/lyswhut/lx-music-mobile/react-native/master" alt="React native version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/releases"><img src="https://img.shields.io/github/downloads/lyswhut/lx-music-mobile/latest/total" alt="Downloads"></a> -->
-  <a href="https://github.com/lyswhut/lx-music-mobile/tree/dev"><img src="https://img.shields.io/github/package-json/v/lyswhut/lx-music-mobile/dev" alt="Dev branch version"></a>
-  <!-- <a href="https://github.com/lyswhut/lx-music-mobile/blob/master/LICENSE"><img src="https://img.shields.io/github/license/lyswhut/lx-music-mobile" alt="License"></a> -->
+  <a href="https://github.com/starkyYourEyes/lx-music-mobile/releases"><img src="https://img.shields.io/github/release/starkyYourEyes/lx-music-mobile" alt="Release version"></a>
+  <a href="https://github.com/facebook/react-native"><img src="https://img.shields.io/github/package-json/dependency-version/starkyYourEyes/lx-music-mobile/react-native/master" alt="React native version"></a>
 </p>
 
 <p align="center">一个基于 React Native 开发的音乐软件</p>
 
 ## 说明
+
+Nyatune 基于 [LX Music 移动版](https://github.com/lyswhut/lx-music-mobile) 修改，原作者落雪无痕。它由 [starkyYourEyes](https://github.com/starkyYourEyes) 维护，不是 LX Music 的官方版本，使用中的问题请不要反馈给原作者。
 
 所用技术栈：
 
@@ -26,28 +23,42 @@
 - Android 5 及以上
 
 ***注：目前没有计划支持 iOS 和 HarmonyOS NEXT**。*<br>
-*桌面版项目地址：<https://github.com/lyswhut/lx-music-desktop>*<br>
-*LX Music 项目发展调整与新项目计划：https://github.com/lyswhut/lx-music-desktop/issues/1912*
+*桌面版项目地址：<https://github.com/starkyYourEyes/lx-music-desktop>*
 
-软件变化请查看[更新日志](https://github.com/lyswhut/lx-music-mobile/blob/master/CHANGELOG.md)。
+软件变化请查看[更新日志](./CHANGELOG.md)。
 
-软件下载请查看 [GitHub Releases](https://github.com/lyswhut/lx-music-mobile/releases)。
+软件下载请查看 [GitHub Releases](https://github.com/starkyYourEyes/lx-music-mobile/releases)。
 
-使用常见问题请参阅[移动版常见问题](https://lyswhut.github.io/lx-music-doc/mobile/faq)。
+使用常见问题请参阅[原版 LX Music 的移动版常见问题](https://lyswhut.github.io/lx-music-doc/mobile/faq)。
 
-目前本项目的原始发布地址只有 [**GitHub**](https://github.com/lyswhut/lx-music-mobile/releases)，其他渠道均为第三方转载发布，与本项目无关！
+目前本项目的原始发布地址只有 [**GitHub**](https://github.com/starkyYourEyes/lx-music-mobile/releases)，其他渠道均为第三方转载发布，与本项目无关！
 
 为了提高使用门槛，本软件内的默认设置、UI 操作不以新手友好为目标，所以使用前建议先根据你的喜好浏览调整一遍软件设置，阅读一遍[音乐播放列表机制](https://lyswhut.github.io/lx-music-doc/mobile/faq/playlist)。
 
+### 从 LX Music 换过来
+
+3.3.0 及更早的版本名为 LX Music。手机会把 Nyatune 当作另一个应用，和旧版同时存在，不会自动搬数据。搬数据的步骤：
+
+1. 在旧版的「设置 → 备份与恢复」里「导出完整备份」。
+2. 在 Nyatune 的同一页「恢复备份或设置」。选文件时要打开保存备份的那个文件夹，「最近」里不会显示它。
+3. 在 Nyatune 的「设置 → 音源」里重新选择主播放源和备用源，否则在线歌曲无法播放。
+4. 「不喜欢的歌曲」规则不在备份里。打开旧版的「设置 → 列表与搜索 → 「不喜欢的歌曲」规则」，把文字复制到 Nyatune 的同一处。
+5. 平台账号、WebDAV、同步和歌曲缓存也不在备份里，需要重新设置。
+6. 旧版得到的系统权限不会带过来：
+   - 桌面歌词要重新打开，并允许显示悬浮窗。
+   - 歌单里有本地歌曲时，在「音乐库」里点任一歌单的「⋮」，选「添加本地歌曲」，按提示允许访问手机存储，否则播放时会改用在线版本或直接跳过。
+   - 自己授权过的文件夹和归档文件夹要重新选择一次。
+7. 确认无误后再卸载旧版。
+
 ### 数据同步服务
 
-从 v1.0.0 起，我们发布了一个独立的[数据同步服务](https://github.com/lyswhut/lx-music-sync-server#readme)。如果你有服务器，可以将其部署到服务器上作为私人多端同步服务使用，详情看该项目说明。
+如果你有服务器，可以部署独立的[数据同步服务](https://github.com/starkyYourEyes/lx-music-sync-server#readme)，作为私人多端同步服务使用，详情看该项目说明。
 
-### 本定制移动版新增功能
+### 相对原版新增的功能
 
 - 新增推荐首页，并将其作为默认首页，包含日推、私人 FM、私人雷达、推荐歌单、风格日推、相似歌曲、榜单精选与最近播放。
 - 新增 WY 账号状态、二维码登录、退出登录、推荐接口、歌单详情、喜欢同步与私人 FM 减少推荐能力。
-- 推荐歌曲播放优先匹配 LX 项目内可用音源，WY URL 仅作为可选兜底，避免推荐数据和实际播放源强绑定。
+- 推荐歌曲播放优先匹配应用内可用的音源，WY URL 仅作为可选兜底，避免推荐数据和实际播放源强绑定。
 - 新增虚拟歌单支持：每日推荐和风格日推标签可以直接进入歌单详情并播放。
 - 新增播放队列底部弹层、最近播放 520 首去重记录、听歌时长统计，以及推荐模块顺序和风格日推标签设置。
 - WebDAV、一起听/party、列表缩放等已有移动端改动继续保留；Windows 托盘、Electron 打包、桌面歌词窗口等桌面专属能力不直接迁移到移动端。
@@ -63,17 +74,12 @@
 贡献代码步骤：
 
 1. 参照[源码使用方法](https://lyswhut.github.io/lx-music-doc/mobile/use-source-code)设置开发环境；
-2. 克隆本仓库代码并切换至 `dev` 分支进行开发；
-3. 提交 PR 至 `dev` 分支。
-
-<!--
-## 用户界面
-
-<p><img width="100%" src="https://github.com/lyswhut/lx-music-mobile/blob/master/doc/images/app.png" alt="lx-music mobile UI"></p> -->
+2. 克隆本仓库代码，从 `master` 分支新建分支进行开发；
+3. 提交 PR 至 `master` 分支。
 
 ## 项目协议
 
-本项目基于 [Apache License 2.0](https://github.com/lyswhut/lx-music-mobile/blob/master/LICENSE) 许可证发行，以下协议是对于 Apache License 2.0 的补充，如有冲突，以以下协议为准。
+本项目基于 [Apache License 2.0](./LICENSE) 许可证发行，以下协议是对于 Apache License 2.0 的补充，如有冲突，以以下协议为准。
 
 ---
 
@@ -123,4 +129,4 @@
 
 ---
 
-若对此有疑问请 mail to: lyswhut+qq.com (请将 `+` 替换成 `@`)
+若对此有疑问，请到 [Issues](https://github.com/starkyYourEyes/lx-music-mobile/issues) 提出。

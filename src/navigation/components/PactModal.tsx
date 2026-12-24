@@ -5,6 +5,7 @@ import { Navigation } from 'react-native-navigation'
 
 import DialogActions from '@/components/common/DialogActions'
 import { font, space } from '@/components/ui/tokens'
+import { UPDATE_REPO } from '@/config/constant'
 import { openUrl } from '@/utils/tools'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -19,7 +20,7 @@ const Content = () => {
   const theme = useTheme()
 
   const openHomePage = () => {
-    void openUrl('https://github.com/lyswhut/lx-music-mobile#readme')
+    void openUrl(`https://github.com/${UPDATE_REPO}#readme`)
   }
   const openLicensePage = () => {
     void openUrl('http://www.apache.org/licenses/LICENSE-2.0')
