@@ -7,9 +7,10 @@ import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { openUrl } from '@/utils/tools'
 import { RELEASES_BASE } from '@/utils/version'
+import { UPDATE_REPO } from '@/config/constant'
 import SettingGroup from '../components/Section'
 
-const repo = 'https://github.com/lyswhut/lx-music-mobile'
+const repo = `https://github.com/${UPDATE_REPO}`
 
 export default memo(() => {
   const t = useI18n()

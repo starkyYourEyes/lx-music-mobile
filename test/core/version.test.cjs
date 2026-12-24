@@ -128,7 +128,7 @@ test('the installer uses the FileProvider authority this build declares', () => 
   assert.equal(load('src/config/constant.ts').APP_PROVIDER_NAME, `${applicationId}.provider`)
 })
 
-test('the About page release link opens the fork releases, where updates are published', () => {
+test('the About page opens the fork: its releases, readme and issues', () => {
   const opened = []
   const about = load('src/screens/Home/Views/Setting/settings/About.tsx', {
     'react-native': { StyleSheet: { create: styles => styles } },
@@ -139,10 +139,12 @@ test('the About page release link opens the fork releases, where updates are pub
     '@/store/theme/hook': { useTheme: () => ({}) },
     '@/utils/tools': { openUrl: async url => { opened.push(url) } },
     '@/utils/version': { RELEASES_BASE: 'https://github.com/starkyYourEyes/lx-music-mobile/releases' },
+    '@/config/constant': { UPDATE_REPO: 'starkyYourEyes/lx-music-mobile' },
   }).default
   const rows = about.type().props.children.flatMap(group => group.props.children)
-  rows.find(row => row.props.title == 'setting_about_releases').props.control.onPress()
-  assert.deepEqual(opened, ['https://github.com/starkyYourEyes/lx-music-mobile/releases'])
+  const fork = 'https://github.com/starkyYourEyes/lx-music-mobile'
+  for (const title of ['releases', 'project', 'issue', 'online_pact']) rows.find(row => row.props.title == `setting_about_${title}`).props.control.onPress()
+  assert.deepEqual(opened, [`${fork}/releases`, `${fork}#readme`, `${fork}/issues?q=is%3Aissue+`, `${fork}#${encodeURIComponent('项目协议')}`])
 })
 
 test('a stalled download is stopped and rejected so the user can retry', async(t) => {

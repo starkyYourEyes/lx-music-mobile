@@ -54,7 +54,7 @@ export function AccountAvatar({ showName = false }: { showName?: boolean }) {
   return <View style={styles.row}>
     <Image source={picture ? { uri: picture } : require('../../../../doc/images/icon.png')} resizeMethod="resize" style={[styles.avatar, !picture && styles.logo]}
       onError={() => { if (fail() && avatarUrl) setFailed(current => new Set([...current, avatarUrl])) }} />
-    {showName ? <Text numberOfLines={1} size={20} style={styles.name}>{nickname ?? 'LX Music'}</Text> : null}
+    {showName ? <Text numberOfLines={1} size={20} style={styles.name}>{nickname ?? 'Nyatune'}</Text> : null}
   </View>
 }
 /** Starts every main page: opens the side menu. */

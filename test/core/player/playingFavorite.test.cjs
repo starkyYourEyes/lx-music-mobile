@@ -218,7 +218,7 @@ test('the player offers the heart to the system', async() => {
       default: { updateOptions: async value => { options = value } },
       Capability: { Play: 'play', SetRating: 'rate' }, RatingType: { Heart: 'heart' }, Event: {}, State: {}, RepeatMode: {},
     },
-    'react-native-background-timer': {}, './playList': {}, './hook': {}, '@/utils/fs': {}, '@/utils/tools': {},
+    'react-native-background-timer': {}, './playList': {}, './hook': {}, '@/utils/fs': {}, '@/utils/tools': {}, '@/config': {},
   })
   await updateOptions()
   assert.equal(options.ratingType, 'heart')

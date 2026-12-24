@@ -2,7 +2,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { gzipSync, deflateSync } = require('node:zlib')
 const { decodeBackup, validatePlaylistBackup, getBackupProfiles, MAX_BACKUP_BYTES } = require('../../../src/core/backup/helpers')
+const { prepareFullRestore } = require('../../../src/core/backup/fullHelpers')
 const { normalizeProfile, resolveGroup, moveWithinGroup } = require('../../../src/core/listProfile/helpers')
+const load = require('../../helpers/load-ts-module.cjs')
 const backup = () => ({ type: 'playList_v2', data: [{ id: 'one', name: 'Example', list: [{ id: 'wy_1', name: 'Song', singer: 'Artist', source: 'wy', meta: {} }], profile: { description: '简介', group: 'external', coverUrl: 'https://example.com/cover.jpg' } }] })
 
 test('desktop/mobile playlist payload and portable profiles survive JSON/gzip/zlib roundtrips', () => {
@@ -24,6 +26,18 @@ test('unknown types, duplicate lists, malformed songs and truncated gzip fail be
   delete malformed.data[0].list[0].meta
   assert.throws(() => validatePlaylistBackup(malformed), /Invalid song/)
   assert.throws(() => decodeBackup(gzipSync(Buffer.from(JSON.stringify(backup()))).subarray(0, 30)), /incomplete|Invalid/)
+})
+
+test('songs this app cannot play itself, from MusicFree plugins on the desktop or the closed Xiami, are restored and imported', () => {
+  const songs = [
+    { id: 'mf_plugin_1', name: 'Song', singer: 'Artist', source: 'mf', interval: null, meta: { pluginId: 'plugin', track: '{"id":1}', songId: 1, albumName: '' } },
+    { id: 'xm_1', name: 'Song', singer: 'Artist', source: 'xm', interval: null, meta: { songId: 1, albumName: '', qualitys: [], _qualitys: {} } },
+  ]
+  const playList = [{ id: 'one', name: 'Example', list: songs }]
+  assert.deepEqual(new Map(prepareFullRestore({ type: 'allData_v2', setting: {}, playList }, {})).get('@list__one'), songs)
+  const { fixNewMusicInfoQuality } = load('src/utils/index.ts', { './common': {}, '@/utils/simplify-chinese-main': {} })
+  assert.deepEqual(songs.map(fixNewMusicInfoQuality), songs)
+  assert.throws(() => validatePlaylistBackup({ type: 'playList_v2', data: [{ ...playList[0], list: [{ ...songs[0], source: '' }] }] }), /Invalid song/)
 })
 
 test('inflated backup length is bounded while decoding', () => {

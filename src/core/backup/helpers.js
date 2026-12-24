@@ -39,7 +39,7 @@ const validatePlaylistBackup = value => {
     if (list.list.length > 100000) throw new Error('Playlist exceeds 100,000 songs')
     if (value.type.endsWith('_v2')) {
       for (const song of list.list) {
-        if (!isRecord(song) || typeof song.id != 'string' || !song.id || typeof song.name != 'string' || typeof song.singer != 'string' || !['kw', 'kg', 'tx', 'wy', 'mg', 'local', 'webdav'].includes(song.source) || !isRecord(song.meta)) throw new Error(`Invalid song in playlist: ${list.name}`)
+        if (!isRecord(song) || typeof song.id != 'string' || !song.id || typeof song.name != 'string' || typeof song.singer != 'string' || typeof song.source != 'string' || !song.source || !isRecord(song.meta)) throw new Error(`Invalid song in playlist: ${list.name}`)
       }
     }
     if (list.profile != null && !isRecord(list.profile)) throw new Error(`Invalid playlist profile: ${list.name}`)

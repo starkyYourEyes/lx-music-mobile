@@ -170,6 +170,9 @@ public class Lyric extends LyricPlayer {
     try {
       lyricView.showLyricView(options);
     } catch (Exception e) {
+      // 没有悬浮窗权限时窗口加不上：不留下半成品，否则改歌词设置会闪退，授权后也打不开
+      isShowLyricView = false;
+      lyricView = null;
       promise.reject(e);
       Log.e("Lyric", e.getMessage());
       return;

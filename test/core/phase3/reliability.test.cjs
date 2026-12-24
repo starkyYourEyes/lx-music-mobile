@@ -76,6 +76,11 @@ test('settings exports omit secrets and desktop settings cannot overwrite Androi
   assert.equal(mapped['webdav.password'], '')
   assert.equal(mapped['common.apiSource'], 'user_api_a')
 })
+test('a chosen list arrives in a fresh app, where that setting is still empty', () => {
+  const key = 'recommend.dailySongCategoryTagKeys'
+  assert.deepEqual(backup.mapSettings({ [key]: ['1:101', '2:7'] }, { [key]: null })[key], ['1:101', '2:7'])
+  assert.equal(backup.mapSettings({ [key]: [{}] }, { [key]: null })[key], null)
+})
 test('full restore validates before writes and cannot grant account authority or inject secret rows', () => {
   const value = { type: 'allData_v2', setting: {}, playList: [{ id: 'default', name: 'Default', list: [song], profile: { group: 'mine', owner: 'injected', cookie: 'injected' }, managedAccount: 'injected' }], mobile: { version: 1, userApis: [], recentPlay: [song], listeningTime: stats.createDefaultListeningTimeStats() } }
   const rows = backup.prepareFullRestore(value, {})
