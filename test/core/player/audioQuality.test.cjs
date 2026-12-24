@@ -38,7 +38,7 @@ test('the player applies the detected quality only to the track that is loaded n
       registerPlaybackService: fn => { register = fn() },
       addEventListener: (event, fn) => events.set(event, fn),
     }, Event: { PlaybackAudioFormat: 'playback-audio-format' }, State: {} },
-    './utils': { isEmpty: () => true }, '@/core/common': {}, '@/core/player/player': {},
+    './utils': { isEmpty: () => true }, '@/core/common': {}, '@/core/player/player': {}, '@/core/player/playingFavorite': {},
     './playList': { getCurrentTrackId: async() => '', getLoadedMusicIdentity: () => '', getLoadedTrackId: () => loadedTrack },
     '@/core/player/audioQuality': load('src/core/player/audioQuality.ts'),
     '@/core/player/playInfo': { setMusicInfo: info => updates.push(info) },

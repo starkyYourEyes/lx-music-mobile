@@ -14,6 +14,16 @@
             </intent-filter>
         </service>
 
+        <!-- For the music card of vivo phones. The card looks for apps with this service when it starts, so the phone
+             has to be restarted after the first install. It finds nothing without the DEFAULT category. -->
+        <service android:name=".service.metadata.MusicCardService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.vivo.musicwidgetmix.support.service" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- A receiver that will receive media buttons. Required on pre-lollipop devices -->
         <receiver android:name="androidx.media.session.MediaButtonReceiver" android:exported="true">
             <intent-filter>

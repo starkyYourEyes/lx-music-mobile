@@ -5,6 +5,7 @@ import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-tr
 import { isTempId, isEmpty } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
+import { setPlayingFavorite } from '@/core/player/playingFavorite'
 import { getCurrentTrackId, getLoadedMusicIdentity, getLoadedTrackId } from './playList'
 import { qualityFromFormat } from '@/core/player/audioQuality'
 import { setMusicInfo } from '@/core/player/playInfo'
@@ -48,6 +49,11 @@ const registerPlaybackService = async() => {
   TrackPlayer.addEventListener(TPEvent.RemotePrevious, () => {
     // console.log('remote-previous')
     void playPrev()
+  })
+
+  // 没带 rating 就是取消
+  TrackPlayer.addEventListener(TPEvent.RemoteSetRating, ({ rating }: { rating?: boolean }) => {
+    void setPlayingFavorite(rating === true)
   })
 
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {

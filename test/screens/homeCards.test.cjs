@@ -92,6 +92,7 @@ test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback in
     '@/components/MusicAddModal': 'MusicAddModal', '@/lang': lang,
     '@/core/favorite': load('src/core/favorite.ts', {
       '@/utils/errorText': errorTexts,
+      '@/core/player/helpers': {}, '@/store/player/state': {},
       '@/config/constant': { LIST_IDS: { LOVE: 'love' } }, '@/store/setting/state': { setting: {} }, '@/utils/tools': { toast() {} },
       '@/core/list': {
         getListMusics: async id => favorites.get(id) ?? [],

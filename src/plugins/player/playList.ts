@@ -3,6 +3,7 @@ import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
+import { isPlayingFavorite } from '@/core/favorite'
 import { isPlaceholderUrl } from '@/core/music/audioCacheKey'
 import { audioCache } from './audioCache'
 import type { PlayerResource, PlayerResourceInput } from './utils'
@@ -26,6 +27,8 @@ const getMusicIdentity = (musicInfo: LX.Player.PlayMusic) => {
 export const state = {
   isPlaying: false,
   prevDuration: -1,
+  /** 系统上现在显示的爱心，还没报过歌曲信息时为 null */
+  favorite: null as boolean | null,
 }
 
 const formatMusicInfo = (musicInfo: LX.Player.PlayMusic) => {
@@ -271,12 +274,16 @@ const updateMetaInfo = async(mInfo: LX.Player.MusicInfo, lyric?: string) => {
     name = lyric
     singer = `${mInfo.name}${mInfo.singer ? ` - ${mInfo.singer}` : ''}`
   }
+  // 系统按 id 判断是不是换了一首歌，按 rating 显示爱心（vivo 原子岛、锁屏）
+  const favorite = state.favorite = await isPlayingFavorite().catch(() => false)
   await TrackPlayer.updateNowPlayingMetadata({
+    id: mInfo.id ?? undefined,
     title: name,
     artist: singer,
     album: mInfo.album ?? undefined,
     artwork,
     duration: state.prevDuration || 0,
+    rating: favorite,
   }, state.isPlaying)
 }
 

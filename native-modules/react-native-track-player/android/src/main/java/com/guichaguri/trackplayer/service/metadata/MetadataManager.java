@@ -2,7 +2,6 @@ package com.guichaguri.trackplayer.service.metadata;
 
 import static android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM;
 import static android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST;
-import static android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ART_URI;
 import static android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DURATION;
 import static android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE;
 
@@ -30,7 +29,6 @@ import androidx.media.session.MediaButtonReceiver;
 import androidx.media3.common.util.UnstableApi;
 
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.facebook.react.views.imagehelper.ResourceDrawableIdHelper;
@@ -50,6 +48,8 @@ import java.util.List;
  */
 @UnstableApi
 public class MetadataManager {
+
+    private static MediaSessionCompat sharedSession;
 
     private final MusicService service;
     private final MusicManager manager;
@@ -75,7 +75,7 @@ public class MetadataManager {
 
         String channel = Utils.getNotificationChannel(service);
         this.builder = new NotificationCompat.Builder(service, channel);
-        this.session = new MediaSessionCompat(service, "TrackPlayer", null, null);
+        this.session = getSharedSession(service);
 
         session.setFlags(MediaSessionCompat.FLAG_HANDLES_QUEUE_COMMANDS);
         session.setCallback(new ButtonEvents(service, manager));
@@ -107,6 +107,17 @@ public class MetadataManager {
 
         // Make it visible in the lockscreen
         builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+    }
+
+    /**
+     * The session, which stays the same for as long as the process lives. {@link MusicCardService} can hand over a
+     * session only once, and has to do so before there is a player. The player can also be made again later.
+     */
+    static MediaSessionCompat getSharedSession(Context context) {
+        if(sharedSession == null) {
+            sharedSession = new MediaSessionCompat(context.getApplicationContext(), "TrackPlayer", null, null);
+        }
+        return sharedSession;
     }
 
     public MediaSessionCompat getSession() {
@@ -218,6 +229,16 @@ public class MetadataManager {
         return true;
     }
 
+    private void cancelArtwork() {
+        if(artworkTarget == null) return;
+        Glide.with(service.getApplicationContext()).clear(artworkTarget);
+        artworkTarget = null;
+    }
+
+    private void publish(MediaMetadataCompat.Builder metadata) {
+        session.setMetadata(MusicCardService.forCard(metadata.build()));
+    }
+
     /**
      * Updates the current track
      * @param track The new track
@@ -226,25 +247,26 @@ public class MetadataManager {
         MediaMetadataCompat.Builder metadata = track.toMediaMetadata();
         prevMetadata = metadata;
 
-        RequestManager rm = Glide.with(service.getApplicationContext());
-        if(artworkTarget != null) rm.clear(artworkTarget);
-
+        // The same song can come again while its cover still loads, such as when it is liked
         if(track.artwork == null) {
+            cancelArtwork();
             prevArtwork = null;
             builder.setLargeIcon((Bitmap) null);
         } else if (!track.artwork.equals(prevArtwork) || (prevArtResource != null && !this.setArt(metadata, builder))) {
+            cancelArtwork();
             prevArtwork = track.artwork;
             prevArtResource = null;
-            artworkTarget = rm.asBitmap()
+            artworkTarget = Glide.with(service.getApplicationContext()).asBitmap()
                 .load(track.artwork)
                 .override(512, 512)
                 .centerCrop()
+                .disallowHardwareConfig() // The music card can not draw those
                 .into(new CustomTarget<Bitmap>() {
                     @Override
                     public void onResourceReady(@NonNull Bitmap resource, Transition<? super Bitmap> transition) {
                         prevArtResource = safeCopyBitmap(resource);
-                        if (setArt(metadata, builder)) {
-                          session.setMetadata(metadata.build());
+                        if (setArt(prevMetadata, builder)) {
+                          publish(prevMetadata);
                           updateNotification();
                         }
                         artworkTarget = null;
@@ -259,7 +281,7 @@ public class MetadataManager {
         builder.setContentText(track.artist);
         builder.setSubText(track.album);
 
-        session.setMetadata(metadata.build());
+        publish(metadata);
 
         updatePlayback(isPlaying);
         updatePlaybackState(playback);
@@ -267,16 +289,15 @@ public class MetadataManager {
     }
 
     public void updateNowPlayingTitles(ExoPlayback playback, long duration, String title, String artist, String album) {
-      MediaMetadataCompat.Builder metadata = new MediaMetadataCompat.Builder();
+      // Everything else, such as the cover and the heart, stays that of the song
+      MediaMetadataCompat.Builder metadata = prevMetadata == null
+          ? new MediaMetadataCompat.Builder()
+          : new MediaMetadataCompat.Builder(prevMetadata.build());
       metadata.putString(METADATA_KEY_TITLE, title);
       metadata.putString(METADATA_KEY_ARTIST, artist);
       metadata.putString(METADATA_KEY_ALBUM, album);
-      if (prevArtwork != null) {
-        metadata.putString(METADATA_KEY_ART_URI, prevArtwork.toString());
-      }
-      this.setArt(metadata, builder);
       metadata.putLong(METADATA_KEY_DURATION, duration);
-      session.setMetadata(metadata.build());
+      publish(metadata);
       updatePlaybackState(playback);
     }
 
@@ -339,7 +360,7 @@ public class MetadataManager {
 
     @SuppressLint("RestrictedApi")
     public void updatePlayback(ExoPlayback playback, boolean playing) {
-        if (prevMetadata != null) session.setMetadata(prevMetadata.build());
+        if (prevMetadata != null) publish(prevMetadata);
         updatePlayback(playing);
         updatePlaybackState(playback);
         updateNotification();
@@ -368,9 +389,13 @@ public class MetadataManager {
 
     public void destroy() {
         service.stopForeground(true);
+        cancelArtwork();
 
+        // The next player goes on with this session, so it is not released but left as if it was new
         session.setActive(false);
-        session.release();
+        session.setCallback(new MediaSessionCompat.Callback() { });
+        session.setMetadata(null);
+        session.setPlaybackState(null);
     }
 
     /** Puts the service in the foreground with the current notification, as an active session does. */

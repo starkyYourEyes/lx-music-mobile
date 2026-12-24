@@ -235,6 +235,7 @@ test('detail song menu switches local sources and saves a song or takes it out o
     '@/utils/hooks/useUnmounted': { useUnmounted: () => unmounted },
     '@/core/favorite': load('src/core/favorite.ts', {
       '@/utils/errorText': errorTexts,
+      '@/core/player/helpers': {}, '@/store/player/state': {},
       '@/core/list': {
         getListMusics: async() => favorites, addListMusics: async(id, songs) => { favorites.push(...songs) },
         removeListMusics: async() => { favorites.length = 0 },

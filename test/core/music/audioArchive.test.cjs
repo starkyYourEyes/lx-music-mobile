@@ -231,7 +231,7 @@ test('track changes and playback end archive the loaded resource', async() => {
   const queue = load('src/plugins/player/playList.ts', {
     'react-native-track-player': { getCurrentTrack: async() => null, add: async items => tracks.push(...items),
       getQueue: async() => tracks, pause: async() => {}, skip: async() => {}, play: async() => {}, remove: async() => {} },
-    'react-native-background-timer': {}, '@/config': {}, '@/store/setting/state': { setting: {} },
+    'react-native-background-timer': {}, '@/config': {}, '@/core/favorite': {}, '@/store/setting/state': { setting: {} },
     '@/core/music/audioCacheKey': load('src/core/music/audioCacheKey.ts'), './audioCache': {},
   })
   const { AppEvent } = load('src/event/appEvent.ts', {

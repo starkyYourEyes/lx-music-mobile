@@ -101,7 +101,7 @@ test('unrecoverable media error skips to next', async t => {
       }, Event: { PlaybackTrackChanged: 'track' }, State: {} },
       './utils': { isEmpty: () => true }, '@/core/lyric': {}, '@/core/common': {},
       './playList': { getCurrentTrackId: async() => 'sentinel', getLoadedMusicIdentity: () => loaded ? 'kw:A' : '' },
-      '@/core/player/player': f.player,
+      '@/core/player/player': f.player, '@/core/player/playingFavorite': {},
       '@/core/player/audioQuality': load('src/core/player/audioQuality.ts'), '@/core/player/playInfo': { setMusicInfo() {} },
     }).default()
     await register()

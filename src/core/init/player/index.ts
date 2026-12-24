@@ -1,6 +1,7 @@
 import initPlayer from './player'
 import initPlayInfo from './playInfo'
 import initPlayStatus from './playStatus'
+import { watchPlayingFavorite } from '@/core/player/playingFavorite'
 import initPlayerEvent from './playerEvent'
 import initWatchList from './watchList'
 import initPlayProgress from './playProgress'
@@ -12,6 +13,7 @@ export default async(setting: LX.AppSetting) => {
   await initLyric(setting)
   await initPlayInfo(setting)
   initPlayStatus()
+  watchPlayingFavorite()
   initPlayerEvent()
   initWatchList()
   initPlayProgress()

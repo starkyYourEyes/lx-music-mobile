@@ -168,7 +168,7 @@ function loadQueue(clear, skip = async() => {}) {
       getCurrentTrack: async() => null, add: async tracks => queue.push(...tracks), getQueue: async() => [...queue],
       pause: async() => {}, skip, play: async() => {}, remove: async indices => queue.splice(0, indices.length),
     },
-    'react-native-background-timer': {}, '@/config': { defaultUrl: 'asset:///silent.mp3' },
+    'react-native-background-timer': {}, '@/config': { defaultUrl: 'asset:///silent.mp3' }, '@/core/favorite': {},
     '@/store/setting/state': { setting: {} }, '@/core/music/audioCacheKey': load('src/core/music/audioCacheKey.ts'),
     './audioCache': { audioCache: { clear } },
   })

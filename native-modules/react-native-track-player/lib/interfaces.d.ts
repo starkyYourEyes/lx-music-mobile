@@ -199,6 +199,8 @@ export interface TrackMetadataBase {
     isLiveStream?: boolean;
 }
 export interface NowPlayingMetadata extends TrackMetadataBase {
+    /** Tells the system one song from the next */
+    id?: string;
     elapsedTime?: number;
 }
 export interface Track extends TrackMetadataBase {

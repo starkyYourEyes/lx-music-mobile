@@ -5,3 +5,5 @@ Vendored from `lyswhut/react-native-track-player@10d844d029c89c766564b1e486e2519
 
 It lives in this repository so its Android cache code can be changed directly
 (stable cache keys, read-only tracks and cache management for the audio cache).
+
+`MusicCardService` is also ours. It makes the heart work on the island and the lock screen of vivo phones.
