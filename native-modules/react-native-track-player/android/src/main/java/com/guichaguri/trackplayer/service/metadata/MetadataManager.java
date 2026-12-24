@@ -380,6 +380,27 @@ public class MetadataManager {
         session.setPlaybackState(pb.build());
     }
 
+    /**
+     * Corrects the position, from which the system counts on by itself. Whether the song plays is up to the app,
+     * unless it told the system so while the song was loading.
+     * @param playback The player
+     */
+    public void updatePosition(ExoPlayback playback) {
+        PlaybackStateCompat shown = session.getController().getPlaybackState();
+        if(shown == null) return;
+
+        int state = shown.getState();
+        if(state == PlaybackStateCompat.STATE_BUFFERING || state == PlaybackStateCompat.STATE_CONNECTING) {
+            state = playback.getState();
+        }
+
+        PlaybackStateCompat.Builder pb = new PlaybackStateCompat.Builder(shown);
+        pb.setState(state, playback.getPosition(), playback.getRate());
+        pb.setBufferedPosition(playback.getBufferedPosition());
+
+        session.setPlaybackState(pb.build());
+    }
+
     public void setActive(boolean active) {
         if (session.isActive() == active) return;
         this.session.setActive(active);

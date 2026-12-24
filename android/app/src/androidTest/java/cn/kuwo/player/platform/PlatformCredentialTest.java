@@ -12,10 +12,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs in the target UID against the actual release Keystore bridge, with synthetic data only. */
 public class PlatformCredentialTest extends Instrumentation {
-  private boolean audioOnly;
+  private String only;
   @Override public void onCreate(Bundle arguments) {
     super.onCreate(arguments);
-    audioOnly = arguments != null && AudioCacheChecks.class.getName().equals(arguments.getString("class"));
+    only = arguments == null ? null : arguments.getString("class");
     start();
   }
 
@@ -29,9 +29,10 @@ public class PlatformCredentialTest extends Instrumentation {
   private void check(boolean valid, String name) { if (!valid) throw new AssertionError(name); }
   @Override public void onStart() {
     Bundle result = new Bundle();
-    if (audioOnly) {
+    boolean audioOnly = AudioCacheChecks.class.getName().equals(only);
+    if (audioOnly || PlayerSessionChecks.class.getName().equals(only)) {
       try {
-        result.putString("stream", AudioCacheChecks.run(getTargetContext()));
+        result.putString("stream", audioOnly ? AudioCacheChecks.run(getTargetContext()) : PlayerSessionChecks.run(getTargetContext()));
         finish(Activity.RESULT_OK, result);
       } catch (Throwable error) {
         result.putString("error", error.getClass().getSimpleName() + ": " + error.getMessage());
@@ -69,7 +70,8 @@ public class PlatformCredentialTest extends Instrumentation {
       rejected.set(false);
       credentials.remove("qq_music", callback);
       check(!rejected.get() && !prefs.contains("qq_music"), "logout removes ciphertext");
-      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n" + AudioCacheChecks.run(getTargetContext()) + Phase3Checks.run(getTargetContext()));
+      result.putString("stream", "8 Android Keystore checks passed (synthetic credential).\n" + AudioCacheChecks.run(getTargetContext()) + Phase3Checks.run(getTargetContext()) +
+        PlayerSessionChecks.run(getTargetContext()));
       finish(Activity.RESULT_OK, result);
     } catch (Throwable error) {
       result.putString("error", error.getClass().getSimpleName() + ": " + error.getMessage());

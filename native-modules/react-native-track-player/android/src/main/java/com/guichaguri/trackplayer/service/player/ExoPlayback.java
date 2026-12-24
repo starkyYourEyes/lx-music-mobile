@@ -398,10 +398,17 @@ public abstract class ExoPlayback<T extends Player> implements Player.Listener, 
         // Speed or pitch changes
     }
 
-    // @Override
-    // public void onSeekProcessed() {
-    //     // Finished seeking
-    // }
+    @Override
+    public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+        // The app itself reports a change of the song
+        if(oldPosition.mediaItemIndex == newPosition.mediaItemIndex) manager.getMetadata().updatePosition(this);
+    }
+
+    @Override
+    public void onIsPlayingChanged(boolean isPlaying) {
+        // The song may have had to load before it went on
+        if(isPlaying) manager.getMetadata().updatePosition(this);
+    }
 
     private void handlePlaybackStateChange() {
         int state = getState();
