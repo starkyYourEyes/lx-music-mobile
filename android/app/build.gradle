@@ -108,10 +108,13 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
+    // The code keeps its old package. Phones know the app by the applicationId below.
     namespace "cn.kuwo.player"
     testBuildType "release"
     defaultConfig {
-        applicationId "cn.kuwo.player"
+        // Do not use the id of a well-known app: vivo phones then show the icon of that app.
+        // With another id it is another app for a phone, which can not update this one or read its data.
+        applicationId "cn.ikarox.nyatune"
         testInstrumentationRunner "cn.kuwo.player.platform.PlatformCredentialTest"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
