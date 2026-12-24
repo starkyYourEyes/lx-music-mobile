@@ -298,6 +298,7 @@ export const updateOptions = async(options = {
     Capability.Stop,
     Capability.SkipToNext,
     Capability.SkipToPrevious,
+    Capability.SetRating,
   ],
 
   // // An array of capabilities that will show up when the notification is in the compact form on Android

@@ -66,7 +66,9 @@ public class MetadataManager {
     private Uri prevArtwork = null;
     private Bitmap prevArtResource = null;
 
-    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;
+    private boolean liked = false;
+
+    private Action likeAction, unlikeAction, previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;
 
     @SuppressLint("UnspecifiedImmutableFlag")
     public MetadataManager(MusicService service, MusicManager manager) {
@@ -145,6 +147,8 @@ public class MetadataManager {
 
             // Initialize all actions based on the options
 
+            likeAction = createHeartAction(notification, "Like", R.drawable.heart);
+            unlikeAction = createHeartAction(notification, "Unlike", R.drawable.heart_filled);
             previousAction = createAction(notification, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS, "Previous",
                     getIcon(options, "previousIcon", R.drawable.previous));
             rewindAction = createAction(notification, PlaybackStateCompat.ACTION_REWIND, "Rewind",
@@ -283,6 +287,7 @@ public class MetadataManager {
 
         publish(metadata);
 
+        liked = track.rating != null && track.rating.hasHeart();
         updatePlayback(isPlaying);
         updatePlaybackState(playback);
         updateNotification();
@@ -311,6 +316,7 @@ public class MetadataManager {
 
         // Adds the media buttons to the notification
 
+        addAction(liked ? unlikeAction : likeAction, PlaybackStateCompat.ACTION_SET_RATING, compact);
         addAction(previousAction, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS, compact);
         addAction(rewindAction, PlaybackStateCompat.ACTION_REWIND, compact);
 
@@ -401,6 +407,11 @@ public class MetadataManager {
         session.setPlaybackState(pb.build());
     }
 
+    /** Likes the song or takes the like back, in the same way as the heart of the music card. */
+    public void toggleHeart() {
+        session.getController().getTransportControls().setRating(RatingCompat.newHeartRating(!liked));
+    }
+
     public void setActive(boolean active) {
         if (session.isActive() == active) return;
         this.session.setActive(active);
@@ -451,6 +462,15 @@ public class MetadataManager {
         if(!caps.contains((int)action)) return null;
 
         return new Action(icon, title, MediaButtonReceiver.buildMediaButtonPendingIntent(service, action));
+    }
+
+    /** {@link MediaButtonReceiver} has no button for the heart, so this one goes straight to the service. */
+    private Action createHeartAction(List<Integer> caps, String title, int icon) {
+        if(!caps.contains((int)PlaybackStateCompat.ACTION_SET_RATING)) return null;
+
+        Intent intent = new Intent(service, MusicService.class).setAction(Utils.HEART_INTENT);
+        int immutable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0;
+        return new Action(icon, title, PendingIntent.getService(service, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | immutable));
     }
 
     @SuppressLint("RestrictedApi")

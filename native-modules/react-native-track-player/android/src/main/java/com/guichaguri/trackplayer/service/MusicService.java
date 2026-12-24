@@ -107,6 +107,13 @@ public class MusicService extends HeadlessJsTaskService {
             return START_NOT_STICKY;
         }
 
+        if(intent != null && Utils.HEART_INTENT.equals(intent.getAction())) {
+            if(manager != null) manager.getMetadata().toggleHeart();
+            else stopSelf();
+
+            return START_NOT_STICKY;
+        }
+
         manager = new MusicManager(this);
         handler = new Handler();
 

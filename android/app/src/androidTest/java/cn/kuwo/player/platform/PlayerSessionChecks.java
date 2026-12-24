@@ -2,9 +2,11 @@ package cn.kuwo.player.platform;
 
 import android.app.Notification;
 import android.app.NotificationManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.media.Rating;
 import android.media.session.MediaController;
@@ -14,6 +16,7 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.media3.common.util.UnstableApi;
 import com.guichaguri.trackplayer.service.MusicBinder;
 import com.guichaguri.trackplayer.service.MusicService;
@@ -39,7 +42,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static cn.kuwo.player.platform.SourceSyncChecks.check;
 import static cn.kuwo.player.platform.SourceSyncChecks.main;
 
-/** What the system shows of the player outside the app: the progress. */
+/** What the system shows of the player outside the app: the progress and the buttons of the notification. */
 @UnstableApi
 public final class PlayerSessionChecks {
   private static final int SONG_SECONDS = 600, SAMPLE_RATE = 8000;
@@ -77,14 +80,14 @@ public final class PlayerSessionChecks {
       test.start("http://127.0.0.1:" + server.getLocalPort() + "/silence.wav");
       Check[] checks = {
         test::progressFollowsSeek, test::progressWaitsForLoading, test::progressGoesOnAfterLyricLine,
-        test::pausedProgressFollowsSeek,
+        test::pausedProgressFollowsSeek, test::notificationHasFiveButtons, test::heartAsksForTheOpposite,
       };
       List<String> failures = new ArrayList<>();
       for (Check item : checks) {
         try { item.run(); } catch (AssertionError error) { failures.add(error.getMessage()); }
       }
       check(failures.isEmpty(), failures.size() + " of " + checks.length + " player session checks failed: " + failures);
-      return "Player session: " + checks.length + " checks passed (progress).\n";
+      return "Player session: " + checks.length + " checks passed (progress, notification buttons, heart).\n";
     } finally {
       server.close();
       main(() -> binder.get().destroy());
@@ -132,6 +135,22 @@ public final class PlayerSessionChecks {
     SystemClock.sleep(300);
     check(controller.getPlaybackState().getState() == PlaybackState.STATE_PAUSED, "a seek must not look like playing");
     progressMatches("seek while paused");
+  }
+
+  private void notificationHasFiveButtons() throws Exception {
+    show(false, false);
+    buttonsAre("Like", "Previous", "Play", "Stop", "Next");
+    show(true, true);
+    buttonsAre("Unlike", "Previous", "Pause", "Stop", "Next");
+  }
+
+  private void heartAsksForTheOpposite() throws Exception {
+    show(false, true);
+    int empty = heartIcon();
+    check(tapHeart(), "an empty heart likes the song");
+    show(true, true);
+    check(heartIcon() != empty, "a liked song has a different heart");
+    check(!tapHeart(), "a full heart takes the like back");
   }
 
   private void start(String url) throws Exception {
@@ -197,6 +216,43 @@ public final class PlayerSessionChecks {
       SystemClock.sleep(100);
     }
     throw new AssertionError("no player notification");
+  }
+
+  private void buttonsAre(String... expected) {
+    List<String> found = new ArrayList<>();
+    for (int i = 0; i < 20; i++) { // The system takes a moment to post a changed notification
+      found.clear();
+      for (Notification.Action action : notification().actions) found.add(action.title.toString());
+      if (found.equals(Arrays.asList(expected))) return;
+      SystemClock.sleep(100);
+    }
+    throw new AssertionError("buttons should be " + Arrays.asList(expected) + " but are " + found);
+  }
+
+  private int heartIcon() {
+    SystemClock.sleep(500);
+    return notification().actions[0].getIcon().getResId();
+  }
+
+  /** Taps the first button and returns what the app is asked for. */
+  private boolean tapHeart() throws Exception {
+    CountDownLatch asked = new CountDownLatch(1);
+    AtomicReference<Bundle> data = new AtomicReference<>();
+    BroadcastReceiver receiver = new BroadcastReceiver() {
+      @Override public void onReceive(Context context, Intent intent) {
+        if (!"remote-set-rating".equals(intent.getStringExtra("event"))) return;
+        data.set(intent.getBundleExtra("data"));
+        asked.countDown();
+      }
+    };
+    LocalBroadcastManager.getInstance(context).registerReceiver(receiver, new IntentFilter(Utils.EVENT_INTENT));
+    try {
+      notification().actions[0].actionIntent.send();
+      check(asked.await(5, TimeUnit.SECONDS), "the first button is not the heart");
+      return data.get().getBoolean("rating");
+    } finally {
+      LocalBroadcastManager.getInstance(context).unregisterReceiver(receiver);
+    }
   }
 
   private static void await(Callable<Boolean> condition, String message) throws Exception {

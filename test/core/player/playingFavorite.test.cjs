@@ -223,5 +223,5 @@ test('the player offers the heart to the system', async() => {
   await updateOptions()
   assert.equal(options.ratingType, 'heart')
   assert.ok(options.capabilities.includes('rate'))
-  assert.ok(!options.notificationCapabilities.includes('rate'), 'the notification has no such button')
+  assert.ok(options.notificationCapabilities.includes('rate'), 'the notification has a heart as well')
 })
