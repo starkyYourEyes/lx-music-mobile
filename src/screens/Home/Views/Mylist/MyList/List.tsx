@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewToken } from 'react-native'
+import { FlatList, Pressable, StyleSheet, UIManager, useWindowDimensions, View, type GestureResponderEvent, type ViewToken } from 'react-native'
 import { Icon } from '@/components/common/Icon'
 import { Cover } from '@/components/ui/Cover'
 import { EmptyState, IconArt, IconButton, font, radius, size, space } from '@/components/ui'
@@ -48,6 +48,15 @@ interface Props {
   searching: boolean
   onDrop?: (from: string, to: string) => void
   onVisible?: (ids: string[]) => void
+}
+
+/**
+ * Keeps the touch for the row that was picked up. The pager around the tabs takes every touch that moves
+ * more than 8 dp, up and down as well, and the row would be dropped at once. React Native gives the touch
+ * back when the finger is lifted.
+ */
+const holdTouch = ({ nativeEvent }: GestureResponderEvent) => {
+  (UIManager as unknown as { setJSResponder: (tag: number, blockNative: boolean) => void }).setJSResponder(Number(nativeEvent.target), true)
 }
 
 const artIcons = { love: 'love-fill', recent: 'music_time', cloud: 'cloud' }
@@ -162,6 +171,7 @@ export default function LibraryList({ sections, grid, landscape, header, scrollK
             item.onMore?.()
             return
           }
+          holdTouch(event)
           drag.current = { item, x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, row, col, moved: false }
           setHighlight(item.id)
         }}>
