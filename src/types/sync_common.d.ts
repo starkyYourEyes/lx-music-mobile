@@ -124,6 +124,8 @@ declare namespace LX {
       party_sync_finished: () => void
     }>
     type ClientSyncHandlerPartyActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncPartyActions>
+
+    type ClientSyncHandlerListeningTimeActions<Socket> = WarpSyncHandlerActions<Socket, ClientSyncListeningTimeActions>
   }
 }
 

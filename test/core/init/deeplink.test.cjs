@@ -32,7 +32,7 @@ test('both schemes dispatch supported routes and preserve encoded query data; un
   assert.equal(errors.length, 3)
 })
 
-const modules = load('src/plugins/sync/client/modules/index.ts', { './list': {}, './listProfile': {}, './dislike': {}, './party': {} })
+const modules = load('src/plugins/sync/client/modules/index.ts', { './list': {}, './listProfile': {}, './dislike': {}, './party': {}, './listeningTime': {} })
 const handler = load('src/plugins/sync/client/sync/handler.ts', { '../modules': modules }).default
 
 test('profile sync is negotiated only when the peer supports both list and profile versions', async() => {
@@ -40,6 +40,13 @@ test('profile sync is negotiated only when the peer supports both list and profi
     assert.equal((await handler.getEnabledFeatures({}, 'desktop-app', peer)).listProfile, undefined)
   }
   assert.deepEqual((await handler.getEnabledFeatures({}, 'desktop-app', { list: 1, listProfile: 1 })).listProfile, {})
+})
+
+test('listening time is synced only with peers that support the same version', async() => {
+  for (const type of ['server', 'desktop-app']) {
+    assert.deepEqual(await handler.getEnabledFeatures({}, type, { listeningTime: 1 }), { listeningTime: {} })
+    assert.deepEqual(await handler.getEnabledFeatures({}, type, { listeningTime: 2 }), {})
+  }
 })
 
 test('legacy servers and desktops can advertise custom sources alongside supported features', async() => {

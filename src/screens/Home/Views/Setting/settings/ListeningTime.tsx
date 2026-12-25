@@ -4,11 +4,12 @@ import { EmptyState, SettingRow, font, radius, size, space } from '@/components/
 import Text from '@/components/ui/Text'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
-import { useListeningTimeStats } from '@/store/listeningTime/hook'
+import { useListeningOverview } from '@/store/listeningTime/hook'
 import { getLocalDateKey } from '@/core/netease/helpers'
 import { durationText } from '@/utils/durationText'
 
 interface Day { key: string, seconds: number }
+interface Device { name: string, seconds: number }
 
 const plotHeight = 96
 
@@ -44,22 +45,48 @@ export function WeekChart({ days }: { days: Day[] }) {
   </View>
 }
 
+/** 每台设备听了多久，长条以听得最久的一台为准 */
+function DeviceList({ devices }: { devices: Device[] }) {
+  const t = useI18n()
+  const theme = useTheme()
+  return <View style={[styles.card, { backgroundColor: theme['c-surface-1'] }]}>
+    <Text size={font.secondary} color={theme['c-text-sub']}>{t('listening_time_devices')}</Text>
+    {devices.map((device, index) => <View key={index} style={styles.device}>
+      <View style={styles.deviceText}>
+        <Text style={styles.grow} size={font.title} color={theme['c-text']} numberOfLines={1}>{device.name || t('listening_time_unnamed_device')}</Text>
+        <Text size={font.secondary} color={theme['c-text-sub']}>{durationText(t, device.seconds)}</Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: theme['c-divider'] }]}>
+        <View style={[styles.track, { width: `${device.seconds / devices[0].seconds * 100}%`, backgroundColor: theme['c-accent'] }]} />
+      </View>
+    </View>)}
+    <Text size={font.caption} color={theme['c-text-sub']}>{t('listening_time_devices_tip')}</Text>
+  </View>
+}
+
 export default memo(() => {
   const t = useI18n()
   const theme = useTheme()
-  const stats = useListeningTimeStats()
+  const stats = useListeningOverview()
   const [rankByCount, setRankByCount] = useState(true)
   const [headerHeight, setHeaderHeight] = useState(0)
+  const topSongs = useMemo(() => Object.values(stats?.songs ?? {})
+    .filter(song => !rankByCount || song.playCount > 0)
+    .sort((a, b) => rankByCount ? b.playCount - a.playCount || b.seconds - a.seconds : b.seconds - a.seconds)
+    .slice(0, 100), [stats, rankByCount])
+  if (!stats) return null
+
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date()
     date.setDate(date.getDate() + index - 6)
     const key = getLocalDateKey(date)
     return { key, seconds: stats.daily[key] ?? 0 }
   })
-  const topSongs = useMemo(() => Object.values(stats.songs)
-    .filter(song => !rankByCount || song.playCount > 0)
-    .sort((a, b) => rankByCount ? b.playCount - a.playCount || b.seconds - a.seconds : b.seconds - a.seconds)
-    .slice(0, 100), [stats, rankByCount])
+  // 只有这一台设备时不用列出来
+  const others = stats.devices.filter(device => device.seconds > 0)
+  const ownSeconds = others.reduce((rest, device) => rest - device.seconds, stats.totalSeconds)
+  const devices = [{ name: t('listening_time_this_device'), seconds: ownSeconds }, ...others].sort((a, b) => b.seconds - a.seconds)
+  const count = stats.totalPlayCount
   const metrics = [
     { title: t('listening_time_today'), value: durationText(t, days[6].seconds) },
     { title: t('listening_time_song_count'), value: String(Object.keys(stats.songs).length) },
@@ -79,7 +106,9 @@ export default memo(() => {
         </View>
       </View>
       <WeekChart days={days} />
-      <SettingRow title={t('listening_time_ranking')} description={t('listening_time_record', { count: stats.totalPlayCount, date: new Date(stats.countStartedAt).toLocaleDateString() })}
+      {others.length > 0 && <DeviceList devices={devices} />}
+      <SettingRow title={t('listening_time_ranking')}
+        description={others.length ? t('listening_time_record_all', { count }) : t('listening_time_record', { count, date: new Date(stats.countStartedAt).toLocaleDateString() })}
         control={{
           type: 'segmented',
           value: rankByCount ? 'count' : 'duration',
@@ -112,6 +141,9 @@ const styles = StyleSheet.create({
   plot: { alignSelf: 'stretch', height: plotHeight, alignItems: 'center', justifyContent: 'flex-end', borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { width: 20, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   quiet: { opacity: 0.6 },
+  device: { paddingVertical: space.small, gap: space.small },
+  deviceText: { flexDirection: 'row', alignItems: 'center', gap: space.medium },
+  track: { height: 4, borderRadius: 2 },
   song: { height: size.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, gap: space.medium },
   rank: { width: 28, textAlign: 'center' },
 })

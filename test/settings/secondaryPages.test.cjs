@@ -75,9 +75,9 @@ test('Top 100 tracks update as listening events mutate song records and the sort
     a: { source: 'wy', id: 'a', seconds: 400, playCount: 0 },
     b: { source: 'wy', id: 'b', seconds: 100, playCount: 2 },
   }
-  let stats = { songs, daily: {}, totalSeconds: 500, countStartedAt: 1, totalPlayCount: 2 }
+  let stats = { songs, daily: {}, totalSeconds: 500, countStartedAt: 1, totalPlayCount: 2, devices: [] }
   const Listening = load(root + 'settings/ListeningTime.tsx', {
-    ...common, react: { ...React, memo: value => value }, '@/store/listeningTime/hook': { useListeningTimeStats: () => stats },
+    ...common, react: { ...React, memo: value => value }, '@/store/listeningTime/hook': { useListeningOverview: () => stats },
     '@/core/netease/helpers': { getLocalDateKey: date => date.toISOString().slice(0, 10) }, '@/utils/durationText': load('src/utils/durationText.ts'),
   }).default
   const renderer = new Renderer()
@@ -95,4 +95,33 @@ test('Top 100 tracks update as listening events mutate song records and the sort
   const sort = list().ListHeaderComponent.props.children.find(child => child.type === 'Row')
   sort.props.control.onChange('duration')
   assert.deepEqual(list().data.map(song => song.id), ['c', 'a', 'b'])
+})
+
+test('听歌时间按设备列出，听得最久的在前；只有本机时不列，合计没算好时不显示数字', () => {
+  let stats = null
+  const Listening = load(root + 'settings/ListeningTime.tsx', {
+    ...common, '@/lang': { useI18n: () => (key, values) => values ? `${key}(${Object.values(values).join(',')})` : key },
+    react: { ...React, memo: value => value }, '@/store/listeningTime/hook': { useListeningOverview: () => stats },
+    '@/core/netease/helpers': { getLocalDateKey: () => 'today' }, '@/utils/durationText': load('src/utils/durationText.ts'),
+  }).default
+  const render = devices => {
+    stats = devices && { songs: {}, daily: {}, totalSeconds: 6000, countStartedAt: 1, totalPlayCount: 9, devices }
+    const renderer = new Renderer()
+    renderer.render(React.createElement(Listening))
+    const children = renderer.getRenderOutput()?.props.ListHeaderComponent.props.children ?? []
+    const list = children.find(child => child?.type?.name == 'DeviceList')
+    return [list?.props.devices.map(({ name, seconds }) => [name, seconds]), children.find(child => child?.type == 'Row')?.props.description.split('(')[0], list]
+  }
+  assert.deepEqual(render(null), [undefined, undefined, undefined])
+  assert.deepEqual(render([]).slice(0, 2), [undefined, 'listening_time_record'])
+  assert.deepEqual(render([{ name: '还没听过的', seconds: 0 }]).slice(0, 2), [undefined, 'listening_time_record'])
+  const [devices, record, list] = render([{ name: '电脑', seconds: 3600 }, { name: '', seconds: 300 }])
+  assert.deepEqual([devices, record], [[['电脑', 3600], ['listening_time_this_device', 2100], ['', 300]], 'listening_time_record_all'])
+
+  const card = new Renderer()
+  card.render(list)
+  const rows = card.getRenderOutput().props.children[1]
+  const texts = rows.map(row => row.props.children[0].props.children.map(text => text.props.children))
+  assert.deepEqual(texts, [['电脑', 'duration_hours(1)'], ['listening_time_this_device', 'duration_minutes(35)'], ['listening_time_unnamed_device', 'duration_minutes(5)']])
+  assert.deepEqual(rows.map(row => Math.round(parseFloat(row.props.children[1].props.children.props.style[1].width))), [100, 58, 8])
 })

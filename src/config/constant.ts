@@ -89,6 +89,7 @@ export const storageDataPrefix = {
   recentPlaylists: '@recent_playlists',
   recentPlayList: '@recent_play_list',
   listeningTimeStats: '@listening_time_stats',
+  listeningTimeSync: '@listening_time_sync',
 } as const
 
 // v0.x.x 版本的 data keys

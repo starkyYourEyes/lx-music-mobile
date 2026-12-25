@@ -1,9 +1,10 @@
-import { getData, restoreData } from '@/plugins/storage'
+import { getData } from '@/plugins/storage'
 import { getAllListsForBackup } from '@/screens/Home/Views/Setting/settings/Backup/actions'
 import { getListeningTimeStats, getRecentPlayList, userApiRepository } from '@/utils/data'
 import settingState from '@/store/setting/state'
 import { prepareFullRestore, portableSettings } from './fullHelpers'
 import { saveListeningTimeStatsNow } from '@/store/listeningTime/action'
+import { getListeningSyncDataForBackup, restoreBackupRows } from '@/core/listeningTimeSync'
 import { pause } from '@/core/player/player'
 import { playbackCoordinator } from '@/core/music/playbackSession'
 import { invalidateSourceRuntimes } from '@/core/sourceRuntime'
@@ -24,6 +25,7 @@ export const createFullBackup = async(settingsOnly = false) => {
       userApis: await userApiRepository.readAll(),
       recentPlay: await getRecentPlayList(),
       listeningTime: await getListeningTimeStats(),
+      listeningTimeSync: await getListeningSyncDataForBackup(),
     },
   }
 }
@@ -34,5 +36,6 @@ export const restoreFullBackup = async(backup: unknown) => {
   await pause()
   playbackCoordinator.invalidate()
   await invalidateSourceRuntimes()
-  await restoreData(rows as Array<[string, unknown]>)
+  const { mobile } = backup as { mobile?: { listeningTimeSync?: unknown } }
+  await restoreBackupRows(rows as Array<[string, unknown]>, mobile?.listeningTimeSync)
 }

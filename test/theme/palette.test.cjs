@@ -261,10 +261,8 @@ test('restoring a legacy backup migrates its theme before saving current setting
   const current = { ...defaults, 'theme.mode': 'light' }
   let restored
   const { restoreFullBackup } = load('src/core/backup/full.ts', {
-    '@/plugins/storage': {
-      getData: async() => current,
-      restoreData: async rows => { restored = new Map(rows).get('@setting_v1') },
-    },
+    '@/plugins/storage': { getData: async() => current },
+    '@/core/listeningTimeSync': { restoreBackupRows: async rows => { restored = new Map(rows).get('@setting_v1') } },
     '@/screens/Home/Views/Setting/settings/Backup/actions': {}, '@/utils/data': {},
     '@/store/setting/state': { setting: current }, '@/store/listeningTime/action': {},
     '@/core/player/player': { pause: async() => {} },

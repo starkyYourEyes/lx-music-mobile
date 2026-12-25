@@ -21,6 +21,7 @@ const handler: Omit<LX.Sync.ClientSyncHandlerActions<LX.Sync.Socket>, 'finished'
         if (featureVersion.party == supportedFeatures.party) {
           features.party = {}
         }
+        if (featureVersion.listeningTime == supportedFeatures.listeningTime) features.listeningTime = {}
         return features
       case 'desktop-app':
       default:
@@ -33,6 +34,7 @@ const handler: Omit<LX.Sync.ClientSyncHandlerActions<LX.Sync.Socket>, 'finished'
         if (featureVersion.party == supportedFeatures.party) {
           features.party = {}
         }
+        if (featureVersion.listeningTime == supportedFeatures.listeningTime) features.listeningTime = {}
         return features
     }
   },

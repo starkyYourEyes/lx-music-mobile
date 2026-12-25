@@ -4,7 +4,7 @@ import { useI18n } from '@/lang'
 import ChoosePath, { type ChoosePathType } from '@/components/common/ChoosePath'
 import { confirmDialog, handleReadFile, handleSaveFile, tipDialog, toast } from '@/utils/tools'
 import { createFullBackup, restoreFullBackup } from '@/core/backup/full'
-import { recoverData } from '@/plugins/storage'
+import { revertBackup } from '@/core/listeningTimeSync'
 import { exitApp } from '@/core/common'
 
 export default () => {
@@ -40,7 +40,7 @@ export default () => {
   const recover = async() => {
     if (!await confirmDialog({ message: t('setting_backup_revert_confirm'), confirmButtonText: t('setting_backup_revert_button') })) return
     setBusy(true)
-    try { await recoverData(); await restart() } catch (error: any) { toast(String(error.message), 'long') } finally { setBusy(false) }
+    try { await revertBackup(); await restart() } catch (error: any) { toast(String(error.message), 'long') } finally { setBusy(false) }
   }
   return <>
     <SettingRow disabled={busy} title={t('setting_backup_full_export')} description={t('setting_backup_full_contents')}

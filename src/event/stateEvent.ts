@@ -101,6 +101,11 @@ export class StateEvent extends Event {
     this.emit('listeningTimeStatsUpdated', stats)
   }
 
+  /** 其他设备的听歌统计变了 */
+  listeningTimeSyncUpdated() {
+    this.emit('listeningTimeSyncUpdated')
+  }
+
   /**
    * 我的列表更新
    */
