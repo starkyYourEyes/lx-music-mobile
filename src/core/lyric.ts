@@ -77,13 +77,7 @@ export const stop = () => {
 export const setPlaybackRate = async(playbackRate: number) => {
   lrcSetPlaybackRate(playbackRate)
   await setDesktopLyricPlaybackRate(playbackRate)
-  if (playerState.isPlay) {
-    setTimeout(() => {
-      void getPosition().then((position) => {
-        handlePlay(position * 1000)
-      })
-    })
-  }
+  if (playerState.isPlay) setTimeout(play)
 }
 
 /**
@@ -110,7 +104,8 @@ export const toggleRoma = async(isShowLyricRoma: boolean) => {
 
 export const play = () => {
   void getPosition().then((position) => {
-    handlePlay(position * 1000)
+    // 问到的时候可能已经暂停了
+    if (playerState.isPlay) handlePlay(position * 1000)
   })
 }
 
