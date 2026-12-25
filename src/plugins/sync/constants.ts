@@ -45,6 +45,8 @@ export const SYNC_CODE = {
 
 export const SYNC_CLOSE_CODE = {
   normal: 1000,
+  /** 很久没有收到服务端的消息，断开后重新连接 */
+  timeout: 4000,
   failed: 4100,
 } as const
 

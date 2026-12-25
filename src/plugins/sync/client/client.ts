@@ -10,6 +10,7 @@ import { dateFormat } from '@/utils/common'
 import { createMsg2call } from 'message2call'
 import { toast } from '@/utils/tools'
 import { SYNC_CLOSE_CODE, SYNC_CODE } from '../constants'
+import BackgroundTimer from 'react-native-background-timer'
 
 let status: LX.Sync.Status = {
   status: false,
@@ -29,27 +30,28 @@ export const sendSyncMessage = (message: string) => {
 
 export const getClient = () => client
 
+// 应用在后台时普通的定时器会停下，那时断线了也要重新连接：一起听的房间还在接着放
 const heartbeatTools = {
   failedNum: 0,
   maxTryNum: 100000,
   stepMs: 3000,
-  connectTimeout: null as NodeJS.Timeout | null,
-  pingTimeout: null as NodeJS.Timeout | null,
-  delayRetryTimeout: null as NodeJS.Timeout | null,
+  connectTimeout: null as number | null,
+  pingTimeout: null as number | null,
+  delayRetryTimeout: null as number | null,
   handleOpen() {
     console.log('open')
     // this.failedNum = 0
     this.heartbeat()
   },
   heartbeat() {
-    if (this.pingTimeout) clearTimeout(this.pingTimeout)
+    if (this.pingTimeout) BackgroundTimer.clearTimeout(this.pingTimeout)
 
     // Use `WebSocket#terminate()`, which immediately destroys the connection,
     // instead of `WebSocket#close()`, which waits for the close timer.
     // Delay should be equal to the interval at which your server
     // sends out pings plus a conservative assumption of the latency.
-    this.pingTimeout = setTimeout(() => {
-      client?.close()
+    this.pingTimeout = BackgroundTimer.setTimeout(() => {
+      client?.close(SYNC_CLOSE_CODE.timeout)
     }, 30000 + 1000)
   },
   reConnnect() {
@@ -73,7 +75,7 @@ const heartbeatTools = {
     //   message: `Waiting ${waitTime / 1000}s reconnnect...`,
     // })
 
-    this.delayRetryTimeout = setTimeout(() => {
+    this.delayRetryTimeout = BackgroundTimer.setTimeout(() => {
       this.delayRetryTimeout = null
       if (!client) return
       console.log(dateFormat(new Date()), 'reconnnect...')
@@ -86,21 +88,21 @@ const heartbeatTools = {
   },
   clearTimeout() {
     if (this.connectTimeout) {
-      clearTimeout(this.connectTimeout)
+      BackgroundTimer.clearTimeout(this.connectTimeout)
       this.connectTimeout = null
     }
     if (this.delayRetryTimeout) {
-      clearTimeout(this.delayRetryTimeout)
+      BackgroundTimer.clearTimeout(this.delayRetryTimeout)
       this.delayRetryTimeout = null
     }
     if (this.pingTimeout) {
-      clearTimeout(this.pingTimeout)
+      BackgroundTimer.clearTimeout(this.pingTimeout)
       this.pingTimeout = null
     }
   },
   connect(socket: LX.Sync.Socket) {
     console.log('heartbeatTools connect')
-    this.connectTimeout = setTimeout(() => {
+    this.connectTimeout = BackgroundTimer.setTimeout(() => {
       this.connectTimeout = null
       if (client) {
         try {
@@ -123,7 +125,7 @@ const heartbeatTools = {
     }, 2 * 60 * 1000)
     socket.addEventListener('open', () => {
       if (this.connectTimeout) {
-        clearTimeout(this.connectTimeout)
+        BackgroundTimer.clearTimeout(this.connectTimeout)
         this.connectTimeout = null
       }
       this.handleOpen()
