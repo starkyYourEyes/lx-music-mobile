@@ -8,8 +8,9 @@ import { aesEncrypt } from '../utils'
 import { setSyncStatus } from '@/core/sync'
 import { dateFormat } from '@/utils/common'
 import { createMsg2call } from 'message2call'
-import { toast } from '@/utils/tools'
+import { isActive, toast } from '@/utils/tools'
 import { SYNC_CLOSE_CODE, SYNC_CODE } from '../constants'
+import { AppState } from 'react-native'
 import BackgroundTimer from 'react-native-background-timer'
 
 let status: LX.Sync.Status = {
@@ -48,9 +49,10 @@ const heartbeatTools = {
     // instead of `WebSocket#close()`, which waits for the close timer.
     // Delay should be equal to the interval at which your server
     // sends out pings plus a conservative assumption of the latency.
+    // 用移动网络时，消息晚到几秒很平常
     this.pingTimeout = BackgroundTimer.setTimeout(() => {
       client?.close(SYNC_CLOSE_CODE.timeout)
-    }, 30000 + 1000)
+    }, 30000 + 15000)
   },
   reConnnect() {
     this.clearTimeout()
@@ -66,23 +68,27 @@ const heartbeatTools = {
       throw new Error('connect error')
     }
 
-    const waitTime = Math.min(2000 + Math.floor(this.failedNum / 2) * this.stepMs, 30000)
+    // 在后台很久都连不上，多半是离开了同步服务所在的网络。每试一次都要用到移动网络，少试几次省电
+    const waitTime = this.failedNum > 20 && !isActive()
+      ? 5 * 60 * 1000
+      : Math.min(2000 + Math.floor(this.failedNum / 2) * this.stepMs, 30000)
 
     // sendSyncStatus({
     //   status: false,
     //   message: `Waiting ${waitTime / 1000}s reconnnect...`,
     // })
 
-    this.delayRetryTimeout = BackgroundTimer.setTimeout(() => {
-      this.delayRetryTimeout = null
-      if (!client) return
-      console.log(dateFormat(new Date()), 'reconnnect...')
-      sendSyncStatus({
-        status: false,
-        message: `${SYNC_CODE.reconnecting} (${this.failedNum})`,
-      })
-      connect(client.data.urlInfo, client.data.keyInfo)
-    }, waitTime)
+    this.delayRetryTimeout = BackgroundTimer.setTimeout(() => { this.retry() }, waitTime)
+  },
+  retry() {
+    this.clearTimeout()
+    if (!client) return
+    console.log(dateFormat(new Date()), 'reconnnect...')
+    sendSyncStatus({
+      status: false,
+      message: `${SYNC_CODE.reconnecting} (${this.failedNum})`,
+    })
+    connect(client.data.urlInfo, client.data.keyInfo)
   },
   clearTimeout() {
     if (this.connectTimeout) {
@@ -143,6 +149,9 @@ const heartbeatTools = {
   },
 }
 
+AppState.addEventListener('change', state => {
+  if (state == 'active' && heartbeatTools.delayRetryTimeout) heartbeatTools.retry()
+})
 
 let client: LX.Sync.Socket | null
 // let listSyncPromise: Promise<void>
@@ -161,7 +170,8 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
     funcsObj: {
       ...callObj,
       finished() {
-        toast(global.i18n.t('sync_connected'))
+        // 在后台时会弹在别的应用上面
+        if (isActive()) toast(global.i18n.t('sync_connected'))
         client!.isReady = true
         sendSyncStatus({
           status: true,
