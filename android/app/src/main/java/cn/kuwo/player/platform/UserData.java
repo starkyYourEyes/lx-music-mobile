@@ -41,9 +41,12 @@ public class UserData extends ReactContextBaseJavaModule {
   }
   private void put(SQLiteDatabase db, String key, String value) {
     db.delete("data", "key=?", new String[]{key});
-    for (int offset=0, part=0; offset<value.length(); offset+=200000, part++) {
+    for (int offset=0, end, part=0; offset<value.length(); offset=end, part++) {
+      end = Math.min(value.length(), offset+200000);
+      // An emoji is two chars. SQLite turns its second half and the char behind it into something else.
+      if (end<value.length() && Character.isHighSurrogate(value.charAt(end-1))) end--;
       ContentValues row = new ContentValues(); row.put("key", key); row.put("part", part);
-      row.put("value", value.substring(offset, Math.min(value.length(), offset+200000)));
+      row.put("value", value.substring(offset, end));
       db.insertOrThrow("data", null, row);
     }
   }

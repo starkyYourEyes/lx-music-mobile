@@ -49,6 +49,9 @@ public class Phase3Checks {
     r=new Result(); db.write(JavaOnlyArray.of(JavaOnlyArray.of("large",large)),JavaOnlyArray.of(),false,r.promise); check(!r.await().rejected,"large chunked write");
     UserData reopened=new UserData(context,"phase3-isolated-test.db");
     r=new Result(); reopened.read("large",r.promise); check(large.equals(r.await().value),"chunked data survives new module");
+    String emoji=new String(new char[199999]).replace('\0','x')+"\uD83D\uDE00\"";
+    r=new Result(); db.write(JavaOnlyArray.of(JavaOnlyArray.of("emoji",emoji)),JavaOnlyArray.of(),false,r.promise); r.await();
+    r=new Result(); reopened.read("emoji",r.promise); check(emoji.equals(r.await().value),"emoji across two chunks stays whole");
     r=new Result(); db.write(JavaOnlyArray.of(JavaOnlyArray.of("songs","[9]")),JavaOnlyArray.of(),true,r.promise); r.await();
     r=new Result(); db.recover(r.promise); check(!r.await().rejected,"recovery completes");
     r=new Result(); db.read("songs",r.promise); check("[1,2,3]".equals(r.await().value),"pre-restore data recovered");
@@ -59,7 +62,7 @@ public class Phase3Checks {
 
     testQuickJS(context);
     testMedia(context);
-    return "10 SQLite migration/transaction/chunk/recovery checks, 3 QuickJS isolation/quality/destruction checks and 3 Media3 valid/invalid/cancel checks passed.\n" + SourceSyncChecks.run(context);
+    return "11 SQLite migration/transaction/chunk/recovery checks, 3 QuickJS isolation/quality/destruction checks and 3 Media3 valid/invalid/cancel checks passed.\n" + SourceSyncChecks.run(context);
   }
   private static void testQuickJS(ReactApplicationContext context) throws Exception {
     HandlerThread worker=new HandlerThread("phase3-quickjs-test"); worker.start();
