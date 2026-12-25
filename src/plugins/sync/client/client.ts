@@ -28,8 +28,6 @@ export const sendSyncMessage = (message: string) => {
   setSyncStatus(status)
 }
 
-export const getClient = () => client
-
 // 应用在后台时普通的定时器会停下，那时断线了也要重新连接：一起听的房间还在接着放
 const heartbeatTools = {
   failedNum: 0,
@@ -197,10 +195,31 @@ export const connect = (urlInfo: LX.Sync.UrlInfo, keyInfo: LX.Sync.KeyInfo) => {
     },
   })
 
+  /**
+   * 一起听的操作一个一个发，服务端收到的顺序才不会乱。
+   * message2call 的队列里只要有一个没有成功，排在后面的就都不发了。一起听的操作互不相干，不能用它
+   */
+  const createPartyQueue = () => {
+    const remote = message2read.remote as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
+    let last: Promise<unknown> = Promise.resolve()
+    return new Proxy({}, {
+      get: (_, name: string) => async(...args: unknown[]) => {
+        const result = last.then(async() => {
+          // 排队的时候断线了
+          if (disconnected) throw new Error('disconnected')
+          // 展开参数的调用会编译成 .apply，在 remote 上那是另一个方法
+          return Reflect.apply(remote[name], undefined, args)
+        })
+        last = result.catch(() => {})
+        return result
+      },
+    }) as LX.Sync.ServerSyncPartyActions
+  }
+
   client.remote = message2read.remote
   client.remoteQueueList = message2read.createQueueRemote('list')
   client.remoteQueueDislike = message2read.createQueueRemote('dislike')
-  client.remoteQueueParty = message2read.createQueueRemote('party')
+  client.remoteQueueParty = createPartyQueue()
   client.remoteQueueListProfile = message2read.createQueueRemote('listProfile')
   client.remoteQueueListeningTime = message2read.createQueueRemote('listeningTime')
 

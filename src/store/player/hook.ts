@@ -84,3 +84,16 @@ export const useProgress = (autoUpdate = true) => {
 
   return value
 }
+
+export const usePlayRate = () => {
+  const [value, update] = useState(state.playRate)
+
+  useEffect(() => {
+    global.state_event.on('playRateChanged', update)
+    return () => {
+      global.state_event.off('playRateChanged', update)
+    }
+  }, [])
+
+  return value
+}

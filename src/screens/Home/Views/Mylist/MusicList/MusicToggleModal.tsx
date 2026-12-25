@@ -3,11 +3,8 @@ import { FlatList, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { useSourceListI18n } from '@/components/SourceSelector'
 import { Badge, ChipBar, Cover, EmptyState, IconButton, PillButton, Sheet, Skeleton, font, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
-import { LIST_IDS } from '@/config/constant'
-import { playNext } from '@/core/player/player'
-import { addTempPlayList } from '@/core/player/tempPlayList'
+import { playMusicInfo } from '@/core/player/player'
 import { useI18n } from '@/lang'
-import playerState from '@/store/player/state'
 import { useTheme } from '@/store/theme/hook'
 import { toNewMusicInfo } from '@/utils'
 import { searchMusic } from '@/utils/musicSdk'
@@ -88,9 +85,7 @@ function SourceSheet({ musicInfo, listId, onClose }: SelectInfo & { onClose: () 
 
   const play = useCallback((song: Song) => {
     setChoice(song)
-    const isPlaying = !!playerState.playMusicInfo.musicInfo
-    addTempPlayList([{ listId: LIST_IDS.PLAY_LATER, musicInfo: song, isTop: true }])
-    if (isPlaying) void playNext()
+    void playMusicInfo(song, { clearTempList: false })
   }, [])
   const confirm = async() => {
     if (choice && await handleToggleSource(listId, musicInfo, choice)) onClose()

@@ -24,6 +24,8 @@ export interface PlayerResource {
   validated?: boolean
   signal?: AbortSignal
   sessionId?: string
+  /** 准备好以后要不要出声，不给就直接播放 */
+  shouldPlay?: () => boolean
   url: string
   headers?: Record<string, string>
 }
@@ -180,10 +182,12 @@ export const setResource = (musicInfo: LX.Player.PlayMusic, resource: PlayerReso
 export const setPlay = async() => TrackPlayer.play()
 export const getPosition = async() => TrackPlayer.getPosition()
 export const getDuration = async() => TrackPlayer.getDuration()
-export const setStop = async() => {
+/** @param isFocusKept 留着音频焦点。来电话时停掉播放器会把焦点还回去，电话挂断时系统就不会通知我们 */
+export const setStop = async(isFocusKept = false) => {
   resetLoadedMusicIdentity()
-  await TrackPlayer.stop()
-  if (!isEmpty()) await TrackPlayer.skipToNext()
+  await (isFocusKept ? TrackPlayer.pause() : TrackPlayer.stop())
+  // 刚停过的话，原生已经在末尾的占位音轨上了，没有下一条可以跳
+  if (!isEmpty()) await TrackPlayer.skipToNext().catch(() => {})
 }
 export const setLoop = async(loop: boolean) => TrackPlayer.setRepeatMode(loop ? RepeatMode.Off : RepeatMode.Track)
 
@@ -347,4 +351,3 @@ export const updateOptions = async(options = {
 // }
 
 export { updateMetaData } from './playList'
-export { getLoadedMusicIdentity } from './playList'

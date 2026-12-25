@@ -96,8 +96,8 @@ export default function DrawerNav() {
         onPress={() => { openAccount(id) }} />
     }
     if (id == 'party') {
-      return <PartyLauncher key={id} renderTrigger={(open, joined) =>
-        <DrawerItem icon="headphones" label={t('ui_listen_together')} on={joined} status={joined ? t('setting_sync_status_enabled') : undefined} onPress={() => { close(); open() }} />} />
+      return <PartyLauncher key={id} renderTrigger={(open, joined, isConnected) =>
+        <DrawerItem icon="headphones" label={t('ui_listen_together')} on={joined && isConnected} status={joined ? t(isConnected ? 'setting_sync_status_enabled' : 'sync_status_disabled') : undefined} onPress={() => { close(); open() }} />} />
     }
     const [icon, label] = entries[id]
     return <DrawerItem key={id} icon={icon} label={t(label)} onPress={() => { openEntry(id) }} />
@@ -105,7 +105,8 @@ export default function DrawerNav() {
   const group = { ...styles.group, backgroundColor: theme['c-surface-1'] }
   const leaving = DRAWER_ENTRIES.filter(id => (id == 'nav_exit' && showExit) || (id == 'back_home' && showBack))
   return <View style={{ flex: 1, paddingTop: inset, backgroundColor: theme['c-bg'] }}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    {/* The party sheet inside has text fields: without this the first tap after typing only closes the keyboard. */}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.header}><AccountAvatar showName /></View>
       <Text size={font.secondary} style={styles.heading} color={theme['c-text-sub']}>{t('ui_platform_accounts')}</Text>
       <View style={group}>{DRAWER_ENTRIES.filter(isPlatform).map(renderEntry)}</View>

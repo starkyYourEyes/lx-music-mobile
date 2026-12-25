@@ -19,7 +19,7 @@ import { getSelectedManagedFolder, saveFontSize, saveViewPrevState, setSelectedM
 import { showPactModal as handleShowPactModal } from '@/navigation'
 import { hideDesktopLyricView } from '@/utils/nativeModules/lyricDesktop'
 import { getPersistedUriList, selectManagedFolder } from '@/utils/fs'
-import { shutdownPartyRoom } from '@/core/party'
+import { exitPartyRoom } from '@/core/party'
 
 
 let settingWrite = Promise.resolve()
@@ -75,7 +75,7 @@ export const exitApp = (reason: string) => {
   void Promise.all([
     hideDesktopLyric(),
     hideDesktopLyricView(),
-    shutdownPartyRoom(),
+    exitPartyRoom(),
     invalidateSourceRuntimes(),
     saveListeningTimeStatsNow(),
   ]).finally(() => {

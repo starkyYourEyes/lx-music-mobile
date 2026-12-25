@@ -67,5 +67,4 @@ export {
   onStateChange,
   isEmpty,
   useBufferProgress,
-  getLoadedMusicIdentity,
 } from './utils'

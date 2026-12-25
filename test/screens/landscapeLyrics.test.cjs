@@ -8,7 +8,7 @@ test('landscape lyric settings edit the font size used by the right pane', () =>
     react: { memo: fn => fn, useRef: () => ({}), useState: initial => [initial, () => {}] },
     'react-native': { View: 'View', StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width: 800, fontScale: 1 }) },
     '@/components/ui': { ...load('src/components/ui/tokens.ts'), IconButton: 'Button', Marquee: 'Marquee' }, '@/components/ui/Text': 'Text',
-    '@/core/lyric': {}, '@/core/common': {}, '@/lang': { useI18n: () => key => key },
+    '@/core/lyric': {}, '@/core/common': {}, '@/core/player/player': {}, '@/lang': { useI18n: () => key => key },
     '@/plugins/lyric': { useLrcSet: () => [] }, '@/store/common/hook': { useFontSize: () => 1 },
     '@/store/player/hook': { usePlayerMusicInfo: () => ({}) },
     '@/store/setting/hook': { useSettingValue: key => {

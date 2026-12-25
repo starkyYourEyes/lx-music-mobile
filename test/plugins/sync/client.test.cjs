@@ -85,3 +85,37 @@ test('在后台时一直连不上，过一会儿再试', t => {
   wait(130)
   assert.deepEqual([sockets[0].closeCode, sockets.length], [4100, 2])
 })
+
+test('一起听的操作一个一个发给服务端，前一个没有成功，后面的照样发', async t => {
+  const flush = async() => { for (let i = 0; i < 5; i++) await new Promise(resolve => { setImmediate(resolve) }) }
+  let party
+  const { sockets: [socket] } = openInBackground(t, { hello(client) { party = client.remoteQueueParty } })
+  const receive = async message => {
+    socket.emit('message', { data: JSON.stringify(message) })
+    await flush()
+  }
+  const getCalls = () => socket.sent.filter(({ path }) => path).map(({ path, data }) => [path[0], ...data])
+  socket.emit('open')
+  await receive({ name: 'hello', path: ['hello'], data: [] })
+
+  const update = assert.rejects(party.party_room_update({ controlMode: 'host' }), /only host/)
+  const ping = party.party_ping({ isAway: true })
+  await flush()
+  assert.deepEqual(getCalls(), [['party_room_update', { controlMode: 'host' }]])
+  await receive({ name: socket.sent.at(-1).name, error: 'only host can do this operation' })
+  await update
+  assert.deepEqual(getCalls().at(-1), ['party_ping', { isAway: true }])
+  await receive({ name: socket.sent.at(-1).name, error: null, data: 'room' })
+  assert.equal(await ping, 'room')
+})
+
+test('断线时，一起听还没有发出去的操作都算没有成功', async t => {
+  let party
+  const { sockets: [socket] } = openInBackground(t, { hello(client) { party = client.remoteQueueParty } })
+  socket.emit('open')
+  socket.emit('message', { data: JSON.stringify({ name: 'hello', path: ['hello'], data: [] }) })
+  await new Promise(resolve => { setImmediate(resolve) })
+  const results = Promise.allSettled([party.party_ping(), party.party_ping()])
+  socket.emit('close', { code: 1006 })
+  assert.deepEqual((await results).map(({ status }) => status), ['rejected', 'rejected'])
+})

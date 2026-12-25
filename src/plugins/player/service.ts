@@ -9,9 +9,11 @@ import { setPlayingFavorite } from '@/core/player/playingFavorite'
 import { getCurrentTrackId, getLoadedMusicIdentity, getLoadedTrackId } from './playList'
 import { qualityFromFormat } from '@/core/player/audioQuality'
 import { setMusicInfo } from '@/core/player/playInfo'
-import { pause, play, playNext, playPrev } from '@/core/player/player'
+import { handleInterrupted, handleInterruptionEnd, pause, play, playNext, playPrev, seek } from '@/core/player/player'
 
 let isInitialized = false
+/** 换了音轨，正在问原生现在是哪一条 */
+let trackIdUpdate: Promise<void> | null = null
 
 // let retryTrack: LX.Player.Track | null = null
 // let retryGetUrlId: string | null = null
@@ -61,18 +63,11 @@ const registerPlaybackService = async() => {
     void handleExitApp('Remote Stop')
   })
 
-  // TrackPlayer.addEventListener(TPEvent.RemoteDuck, async({ permanent, paused, ducking }) => {
-  //   console.log('remote-duck')
-  //   if (paused) {
-  //     store.dispatch(playerAction.setStatus({ status: STATUS.pause, text: '已暂停' }))
-  //     lrcPause()
-  //   } else {
-  //     store.dispatch(playerAction.setStatus({ status: STATUS.playing, text: '播放中...' }))
-  //     TrackPlayer.getPosition().then(position => {
-  //       lrcPlay(position * 1000)
-  //     })
-  //   }
-  // })
+  // ducking 是暂时的，结束时会再来一次，那时 paused 为 false
+  TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ paused, ducking }: { paused: boolean, ducking: boolean }) => {
+    if (paused) handleInterrupted(ducking)
+    else handleInterruptionEnd()
+  })
 
   // 显示实际播放的音质：自定义音源大多只返回地址、不报音质，以前一直显示"音质未知"。
   // 只认当前加载的这首歌的音轨，切歌后迟到的事件忽略；判断不了时保留音源报告的音质
@@ -89,10 +84,12 @@ const registerPlaybackService = async() => {
   })
 
   TrackPlayer.addEventListener(TPEvent.RemoteSeek, async({ position }) => {
-    global.app_event.setProgress(position as number)
+    seek(position as number)
   })
 
   TrackPlayer.addEventListener(TPEvent.PlaybackState, async info => {
+    // 新歌可能马上就出声，这时还不知道是哪条音轨，不等的话会当成占位音轨的状态丢掉，界面一直停在暂停
+    if (trackIdUpdate) await trackIdUpdate.catch(() => {})
     if (global.lx.gettingUrlId || isTempId()) return
     // let currentIsPlaying = false
 
@@ -120,14 +117,16 @@ const registerPlaybackService = async() => {
         // console.log('playback-state', info)
         break
     }
-    if (global.lx.isPlayedStop) return handleExitApp('Timeout Exit')
+    // 一起听时别人拖动进度也会缓冲，之后还接着放，不算放完
+    if (global.lx.isPlayedStop && ![TPState.Buffering, TPState.Connecting, TPState.Playing].includes(info.state as TPState)) return handleExitApp('Timeout Exit')
 
     // console.log('currentIsPlaying', currentIsPlaying, global.lx.playInfo.isPlaying)
     // void updateMetaData(global.lx.store_playMusicInfo.musicInfo, currentIsPlaying)
   })
   TrackPlayer.addEventListener(TPEvent.PlaybackTrackChanged, async info => {
     // console.log('PlaybackTrackChanged====>', info)
-    global.lx.playerTrackId = await getCurrentTrackId()
+    const update = trackIdUpdate = getCurrentTrackId().then(id => { global.lx.playerTrackId = id })
+    await update.finally(() => { if (trackIdUpdate == update) trackIdUpdate = null })
     if (info.track == null) return
     if (global.lx.isPlayedStop) return handleExitApp('Timeout Exit')
 

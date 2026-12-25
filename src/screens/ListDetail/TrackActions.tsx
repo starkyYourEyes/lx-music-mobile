@@ -7,6 +7,7 @@ import { knownCover } from '@/components/TrackArtwork'
 import { LIST_IDS } from '@/config/constant'
 import { hasDislike } from '@/core/dislikeList'
 import { isFavorite, setFavorite } from '@/core/favorite'
+import { addToPartyQueue, canAddToPartyQueue } from '@/core/party'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
 import { errorText } from '@/utils/errorText'
@@ -35,7 +36,7 @@ interface Props {
 
 const report = (err: unknown) => { toast(errorText(err)) }
 // What can be done to several songs at once.
-const batchActions = new Set(['playLater', 'add', 'move', 'changePosition', 'remove', 'liked_remove'])
+const batchActions = new Set(['playLater', 'addToParty', 'add', 'move', 'changePosition', 'remove', 'liked_remove'])
 
 export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSelection, clearSelection, feedback, likedRemove }, ref) => {
   const t = useI18n()
@@ -55,7 +56,7 @@ export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSel
     const favorite = count || listId == LIST_IDS.LOVE || likedRemove ? undefined : await isFavorite(song)
     const extra: ActionItem[] = available ? [{ id: 'select', icon: 'check', label: t('ui_select_tracks') }] : []
     let items = buildMusicActionItems({
-      inMyList: !!listId, listEditable: !cloud, isLocal: song.source == 'local', canComment: active, canDislike: !hasDislike(song), favorite,
+      inMyList: !!listId, listEditable: !cloud, isLocal: song.source == 'local', canComment: active, canDislike: !hasDislike(song), favorite, canAddToParty: canAddToPartyQueue(),
     }, {
       isCloudList: cloud,
       isWebDAV: song.source == 'webdav',
@@ -78,6 +79,10 @@ export default forwardRef<TrackActionsRef, Props>(({ componentId, play, startSel
           case 'play': play(song); break
           case 'favorite': void setFavorite(song, !favorite); break
           case 'playLater': handlePlayLater(listId, song, selectedList, clearSelection); break
+          case 'addToParty':
+            void addToPartyQueue(count ? selectedList : [song])
+            if (count) clearSelection()
+            break
           case 'add':
           case 'move':
             if (selectedList.length) multi.current?.show({ selectedList, listId, isMove: id == 'move' })

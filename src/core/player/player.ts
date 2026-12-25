@@ -3,6 +3,7 @@ import { playbackCoordinator } from '@/core/music/playbackSession'
 import { audioCacheKeyPrefix, buildPlaceholderUrl, getAudioCacheSongId, isPlaceholderUrl } from '@/core/music/audioCacheKey'
 import { audioCachePolicy, shouldWriteAudioCache } from '@/core/music/audioCachePolicy'
 import { audioCache, findCachedAudio } from '@/plugins/player/audioCache'
+import { partyPlayer } from './party'
 import { nextMusicPreload } from './preloadResource'
 import { preloadFailureState } from './preloadState'
 import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop } from '@/plugins/player'
@@ -17,6 +18,7 @@ import {
   setMusicInfo,
   setPlayListId,
 } from '@/core/player/playInfo'
+import { setProgress } from '@/core/player/progress'
 import {
   clearPlayedList,
   addPlayedList,
@@ -36,7 +38,6 @@ import { checkIgnoringBatteryOptimization, checkNotificationPermission, debounce
 import { LIST_IDS } from '@/config/constant'
 import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
-import partyState from '@/store/party/state'
 import type { PlayerResource, PlayerResourceInput } from '@/plugins/player/utils'
 import { ensurePrivateFmNextSongs, exitPrivateFmMode, PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
 import privateFmState from '@/store/privateFm/state'
@@ -45,12 +46,16 @@ import {
   createGettingUrlId,
   createPlayerMusicIdentity,
   getTargetMusicInfo,
-  shouldClearGettingUrlId,
 } from './helpers'
 
 interface SetMusicUrlOptions {
   isRefresh?: boolean
-  startTime?: number
+}
+
+interface PlayOptions extends SetMusicUrlOptions {
+  /** 不是跟着一起听的房间换歌时，说明这首歌是怎么换上的 */
+  reason?: 'select' | 'next' | 'previous' | 'auto'
+  shouldPlay?: boolean
 }
 
 interface PlayMusicOptions extends SetMusicUrlOptions {
@@ -59,31 +64,13 @@ interface PlayMusicOptions extends SetMusicUrlOptions {
   clearTempList?: boolean
 }
 
-const normalizeSetMusicUrlOptions = (options?: boolean | SetMusicUrlOptions): Required<SetMusicUrlOptions> => {
-  if (typeof options === 'boolean') {
-    return {
-      isRefresh: options,
-      startTime: playerState.progress.nowPlayTime,
-    }
-  }
-  return {
-    isRefresh: options?.isRefresh ?? false,
-    startTime: options?.startTime ?? playerState.progress.nowPlayTime,
-  }
-}
-
 const normalizePlayMusicOptions = (options?: PlayMusicOptions): Required<PlayMusicOptions> => {
   return {
     isRefresh: options?.isRefresh ?? false,
-    startTime: options?.startTime ?? 0,
     listId: options?.listId ?? null,
     isTempPlay: options?.isTempPlay ?? true,
     clearTempList: options?.clearTempList ?? true,
   }
-}
-
-const createMusicIdentity = (musicInfo: LX.Player.PlayMusic | LX.Music.MusicInfo | null) => {
-  return createPlayerMusicIdentity(musicInfo)
 }
 
 const isSameMusicIdentity = (
@@ -91,36 +78,14 @@ const isSameMusicIdentity = (
   right: LX.Player.PlayMusic | LX.Music.MusicInfo | LX.Download.ListItem | null | undefined,
 ) => createPlayerMusicIdentity(left ?? null) === createPlayerMusicIdentity(right ?? null)
 
-const getPartyQueueCurrentIndex = () => {
-  const room = partyState.room
-  if (!room?.playback.queue.length) return -1
-  const currentIdentity = createMusicIdentity(playerState.playMusicInfo.musicInfo)
-  if (!currentIdentity) return room.playback.currentIndex
-  if (createMusicIdentity(room.playback.queue[room.playback.currentIndex]?.musicInfo) == currentIdentity) return room.playback.currentIndex
-  const currentIndex = room.playback.queue.findIndex(item => createMusicIdentity(item.musicInfo) === currentIdentity)
-  return currentIndex > -1 ? currentIndex : room.playback.currentIndex
-}
-
-const getPartyQueuePlayMusicInfo = (offset: number): LX.Player.PlayMusicInfo | null => {
-  const room = partyState.room
-  if (!room?.playback.queue.length) return null
-
-  const currentIndex = getPartyQueueCurrentIndex()
-  let nextIndex = currentIndex
-  if (currentIndex < 0) {
-    if (offset < 0) return null
-    nextIndex = 0
-  } else {
-    nextIndex += offset
-  }
-  if (nextIndex < 0 || nextIndex >= room.playback.queue.length) return null
-
-  return {
-    listId: null,
-    musicInfo: room.playback.queue[nextIndex].musicInfo,
-    isTempPlay: true,
-  } as unknown as LX.Player.PlayMusicInfo
-}
+/** 加载好以后要不要出声。加载期间可能又按了暂停 */
+let isPlayWanted = true
+/** 被来电话之类暂时打断，还没有结束。本来就没有要听的不算 */
+let isInterrupted = false
+/** 打断还没有结束，这时去放会被系统拒绝，结束时也就不会再通知我们 */
+export const isInterruptedNow = () => isInterrupted
+/** 又出声了，或者用户要听，不等打断结束就去试 */
+export const clearInterruption = () => { isInterrupted = false }
 
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
@@ -289,33 +254,34 @@ let activeUrlRequest: AbortSignal | undefined
 export const setMusicUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, options?: boolean | (SetMusicUrlOptions & MediaRetryOptions)) => {
   // addLoadTimeout()
   if (!diffCurrentMusicInfo(musicInfo)) return
-  const normalizedOptions = normalizeSetMusicUrlOptions(options)
+  const isRefresh = typeof options == 'object' ? !!options.isRefresh : !!options
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
   const signal = playbackCoordinator.begin('play')
   activeUrlRequest = signal
-  if (normalizedOptions.isRefresh) nextMusicPreload.cancel()
-  const preloaded = !normalizedOptions.isRefresh && nextMusicPreload.take(musicInfo, signal)
+  if (isRefresh) nextMusicPreload.cancel()
+  const preloaded = !isRefresh && nextMusicPreload.take(musicInfo, signal)
   const resourcePromise = preloaded
     ? preloaded.then(async resource => adoptPreloadedResource(musicInfo, resource, signal))
       .catch(async() => signal.aborted ? null : getMusicPlayUrl(musicInfo, false, signal))
-    : getMusicPlayUrl(musicInfo, normalizedOptions.isRefresh, signal, typeof options == 'object' ? options : undefined)
+    : getMusicPlayUrl(musicInfo, isRefresh, signal, typeof options == 'object' ? options : undefined)
   return resourcePromise.then((url) => {
     if (!url || signal.aborted) return
-    const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId() }
+    const resource = { ...(typeof url == 'string' ? { url } : url), signal, sessionId: getCurrentListeningSessionId(), shouldPlay: () => isPlayWanted }
     const placeholder = !!resource.cacheKey && isPlaceholderUrl(resource.url)
     if (placeholder) setStatusText(global.i18n.t('player__using_cached_audio'))
+    else if (!isPlayWanted) setStatusText('')
     setMusicInfo({ sourceId: resource.sourceId ?? null, fromCache: placeholder, quality: resource.quality ?? null, qualityVerified: placeholder })
-    setResource(musicInfo, resource, {
-      startTime: normalizedOptions.startTime,
-    })
+    // 加载期间可能拖动过进度
+    setResource(musicInfo, resource, { startTime: playerState.progress.nowPlayTime })
   }).catch((err: any) => {
     if (signal.aborted) return
     console.log(err)
     setStatusText(err.kind == 'unplayable' ? global.i18n.t('player__no_source') : err.message as string)
     global.app_event.error()
+    partyPlayer.onFailed()
     if (settingState.setting['player.autoSkipOnError']) addDelayNextTimeout()
   }).finally(() => {
-    if (activeUrlRequest == signal && shouldClearGettingUrlId(musicInfo, playerState.playMusicInfo.musicInfo)) {
+    if (activeUrlRequest == signal) {
       global.lx.gettingUrlId = ''
       clearLoadTimeout()
     }
@@ -390,21 +356,30 @@ const loadMusicMeta = (musicInfo: LX.Player.PlayMusic, listId: string | null) =>
   })
 }
 
+/** 正在放的只是插播，比如一起听队列里的歌，房间放完它还要接着放本机的播放列表 */
+const isPartyInsert = () => playerState.playMusicInfo.isTempPlay && !!partyPlayer.getUpcoming()?.isListOwner
+
+/** 已经换了歌，马上就要开始加载 */
+let scheduledLoad: AbortSignal | null = null
 const debouncePlay = debounceBackgroundTimer((signal: AbortSignal, musicInfo: LX.Player.PlayMusic, listId: string | null, options?: boolean | SetMusicUrlOptions) => {
+  scheduledLoad = null
   if (signal.aborted) return
   void setMusicUrl(musicInfo, options)
   loadMusicMeta(musicInfo, listId)
 }, 200)
 
 // 处理音乐播放
-const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
+const handlePlay = async({ reason, shouldPlay = true, ...options }: PlayOptions = {}) => {
+  isPlayWanted = shouldPlay
+  if (shouldPlay) clearInterruption()
+  if (reason && !global.lx.restorePlayInfo) partyPlayer.onSelect(reason)
   const signal = playbackCoordinator.begin('play')
   if (!isInitialized()) {
     await checkNotificationPermission()
     void checkIgnoringBatteryOptimization()
     await playerInitial({
       volume: settingState.setting['player.volume'],
-      playRate: settingState.setting['player.playbackRate'],
+      playRate: playerState.playRate,
       cacheSize: settingState.setting['player.cacheSize'] ? parseInt(settingState.setting['player.cacheSize']) : 0,
       isHandleAudioFocus: settingState.setting['player.isHandleAudioFocus'],
       isEnableAudioOffload: settingState.setting['player.isEnableAudioOffload'],
@@ -412,7 +387,8 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
   }
 
   if (signal.aborted) return
-  global.lx.isPlayedStop &&= false
+  // 跟着一起听的房间换歌，本机不出声的话，定时关闭到点了还是要退出
+  if (shouldPlay) global.lx.isPlayedStop &&= false
   resetRandomNextMusicInfo()
 
   if (global.lx.restorePlayInfo) {
@@ -425,18 +401,18 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
   const musicInfo = playMusicInfo.musicInfo
 
   if (!musicInfo) return
-  if (playMusicInfo.listId != LIST_IDS.TEMP || listState.tempListMeta.id != PRIVATE_FM_TEMP_LIST_ID) exitPrivateFmMode()
+  if (!isPartyInsert() && (playMusicInfo.listId != LIST_IDS.TEMP || listState.tempListMeta.id != PRIVATE_FM_TEMP_LIST_ID)) exitPrivateFmMode()
+  // 要在等待之前：等待的时候就可能要选下一首，那时得知道这首已经放过
+  if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 
-  await setStop()
+  await setStop(isInterrupted)
   if (signal.aborted) return
   global.app_event.pause()
 
   clearDelayNextTimeout()
   clearLoadTimeout()
 
-
-  if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
-
+  scheduledLoad = signal
   debouncePlay(signal, musicInfo, playMusicInfo.listId, options)
 }
 
@@ -446,6 +422,7 @@ const handlePlay = async(options?: boolean | SetMusicUrlOptions) => {
  * @param id 歌曲id
  */
 export const playListById = async(listId: string, id: string) => {
+  if (partyPlayer.handleSelect()) return
   preloadFailureState.reset()
   const prevListId = playerState.playInfo.playerListId
   setPlayListId(listId)
@@ -454,7 +431,7 @@ export const playListById = async(listId: string, id: string) => {
   setPlayMusicInfo(listId, musicInfo)
   if (settingState.setting['player.isAutoCleanPlayedList'] || prevListId != listId) clearPlayedList()
   clearTempPlayeList()
-  await handlePlay()
+  await handlePlay({ reason: 'select' })
 }
 
 /**
@@ -463,16 +440,18 @@ export const playListById = async(listId: string, id: string) => {
  * @param index 播放的歌曲位置
  */
 export const playList = async(listId: string, index: number) => {
+  if (partyPlayer.handleSelect()) return
   preloadFailureState.reset()
   const prevListId = playerState.playInfo.playerListId
   setPlayListId(listId)
   setPlayMusicInfo(listId, getList(listId)[index])
   if (settingState.setting['player.isAutoCleanPlayedList'] || prevListId != listId) clearPlayedList()
   clearTempPlayeList()
-  await handlePlay()
+  await handlePlay({ reason: 'select' })
 }
 
 export const playMusicInfo = async(musicInfo: LX.Player.PlayMusic, options?: PlayMusicOptions) => {
+  if (partyPlayer.handleSelect()) return
   preloadFailureState.reset()
   const normalizedOptions = normalizePlayMusicOptions(options)
   if (normalizedOptions.listId != null || !normalizedOptions.isTempPlay) {
@@ -481,12 +460,13 @@ export const playMusicInfo = async(musicInfo: LX.Player.PlayMusic, options?: Pla
   setPlayMusicInfo(normalizedOptions.listId, musicInfo, normalizedOptions.isTempPlay)
   if (normalizedOptions.clearTempList) clearTempPlayeList()
   await handlePlay({
+    reason: 'select',
     isRefresh: normalizedOptions.isRefresh,
-    startTime: normalizedOptions.startTime,
   })
 }
 
-const handleToggleStop = async() => {
+const handleToggleStop = async(isUser = false) => {
+  if (partyPlayer.handleNoNext(isUser)) return
   await stop()
   setTimeout(() => {
     setPlayMusicInfo(null, null)
@@ -509,12 +489,18 @@ export const resetRandomNextMusicInfo = () => {
   }
 }
 
+/** 本机的播放列表放到了哪一首。插播的歌不算，看列表原来的位置 */
+const getListMusic = () => {
+  const { playInfo, playMusicInfo } = playerState
+  return playMusicInfo.isTempPlay ? getList(playInfo.playerListId)[playInfo.playerPlayIndex] : playMusicInfo.musicInfo
+}
+
 const getPrivateFmNextPlayMusicInfo = async(): Promise<LX.Player.PlayMusicInfo | null | undefined> => {
   if (!privateFmState.isPrivateFmActive ||
     playerState.playInfo.playerListId != LIST_IDS.TEMP ||
     listState.tempListMeta.id != PRIVATE_FM_TEMP_LIST_ID) return undefined
 
-  const currentMusicInfo = playerState.playMusicInfo.musicInfo
+  const currentMusicInfo = getListMusic()
   if (!currentMusicInfo) return null
   await ensurePrivateFmNextSongs(getTargetMusicInfo(currentMusicInfo))
   const currentList = getList(LIST_IDS.TEMP)
@@ -531,20 +517,18 @@ export const getNextPlayMusicInfo = async(
   automatic = true,
 ): Promise<LX.Player.PlayMusicInfo | null> => {
   const allowed = (info: LX.Player.PlayMusic) => !excluded.has(createPlayerMusicIdentity(info))
-  const room = partyState.room
-  if (room?.playback.queue.length) {
-    const item = room.playback.queue.slice(getPartyQueueCurrentIndex() + 1).find(item => allowed(item.musicInfo))
-    return item ? { musicInfo: item.musicInfo, listId: null, isTempPlay: true } : null
-  }
+  const partyNext = partyPlayer.getNext()
+  if (partyNext !== undefined) return partyNext && allowed(partyNext.musicInfo) ? partyNext : null
   const temporary = playerState.tempPlayList.find(item => allowed(item.musicInfo))
   if (temporary) return temporary
   const current = playerState.playMusicInfo.musicInfo
   if (!current) return null
   const fmNext = await getPrivateFmNextPlayMusicInfo()
   if (current !== playerState.playMusicInfo.musicInfo) return null
+  const anchor = getListMusic()
   if (fmNext !== undefined) {
     const list = getList(LIST_IDS.TEMP)
-    const index = list.findIndex(item => isSameMusicIdentity(item, current))
+    const index = list.findIndex(item => isSameMusicIdentity(item, anchor))
     const musicInfo = list.slice(index + 1).find(allowed)
     return musicInfo ? { musicInfo, listId: LIST_IDS.TEMP, isTempPlay: false } : null
   }
@@ -552,7 +536,6 @@ export const getNextPlayMusicInfo = async(
   const listId = playInfo.playerListId
   if (!listId) return null
   const list = getList(listId)
-  const anchor = playMusicInfo.isTempPlay ? list[playInfo.playerPlayIndex] : current
   const historyIndex = playedList.findIndex(item => isSameMusicIdentity(item.musicInfo, anchor))
   const future = playedList.slice(historyIndex + 1).find(item => allowed(item.musicInfo) &&
     (item.listId != listId || list.some(music => isSameMusicIdentity(music, item.musicInfo))))
@@ -560,7 +543,10 @@ export const getNextPlayMusicInfo = async(
   let mode = settingState.setting['player.togglePlayMethod']
   if (!automatic && ['list', 'singleLoop', 'none'].includes(mode)) mode = 'listLoop'
   if (mode == 'none') return null
-  if (mode == 'singleLoop') return allowed(current) ? { ...playMusicInfo, musicInfo: current } : null
+  if (mode == 'singleLoop') {
+    if (anchor && isPartyInsert()) return allowed(anchor) ? { musicInfo: anchor, listId, isTempPlay: false } : null
+    return allowed(current) ? { ...playMusicInfo, musicInfo: current } : null
+  }
   if (mode == 'random' && randomNextMusicInfo.info && allowed(randomNextMusicInfo.info.musicInfo) &&
       list.some(item => isSameMusicIdentity(item, randomNextMusicInfo.info!.musicInfo))) return randomNextMusicInfo.info
 
@@ -569,7 +555,8 @@ export const getNextPlayMusicInfo = async(
     listId,
     list,
     playedList,
-    playerMusicInfo: list[playInfo.playerPlayIndex],
+    // 改过列表以后，playerPlayIndex 要过一会儿才更新
+    playerMusicInfo: list.find(item => isSameMusicIdentity(item, anchor)) ?? list[playInfo.playerPlayIndex],
     isNext: true,
     dislikeInfo: dislikeState.dislikeInfo,
   })
@@ -594,49 +581,91 @@ export const getNextPlayMusicInfo = async(
   return next
 }
 
-const handlePlayNext = async(playMusicInfo: LX.Player.PlayMusicInfo) => {
+const handlePlayNext = async(playMusicInfo: LX.Player.PlayMusicInfo, reason: PlayOptions['reason']) => {
   setPlayMusicInfo(playMusicInfo.listId, playMusicInfo.musicInfo, playMusicInfo.isTempPlay)
-  await handlePlay()
+  await handlePlay({ reason })
   void ensurePrivateFmNextSongs(getTargetMusicInfo(playMusicInfo.musicInfo)).catch(err => { console.log(err) })
 }
 export const playQueuedMusicInfo = async(info: LX.Player.PlayMusicInfo) => {
+  if (partyPlayer.handleSelect()) return
   preloadFailureState.reset()
-  await handlePlayNext(info)
+  await handlePlayNext(info, 'select')
 }
-/**
- * 下一曲
- * @param isAutoToggle 是否自动切换
- * @returns
- */
-export const playNext = async(isAutoToggle = false, failed = false): Promise<void> => {
+
+/** 选好的下一首要放了，把它和排在它前面的从“稍后播放”里去掉。随机播放选到新的一轮时，清空已播放列表 */
+const takeFromQueue = (next: LX.Player.PlayMusicInfo) => {
+  if (randomNextMusicInfo.info == next && randomNextMusicInfo.resetHistory) clearPlayedList()
+  const index = playerState.tempPlayList.indexOf(next)
+  for (let i = 0; i <= index; i++) removeTempPlayList(0)
+}
+
+/** 换成一起听房间的歌。track 是它在本机播放列表里的位置，没有就临时插播，播放列表保持原样 */
+export const playPartyMusic = async(musicInfo: LX.Music.MusicInfo, { track, time, duration, shouldPlay }: {
+  track: LX.Player.PlayMusicInfo | null
+  time: number
+  duration: number
+  shouldPlay: boolean
+}) => {
+  preloadFailureState.reset()
+  global.lx.restorePlayInfo = null
+  if (track) takeFromQueue(track)
+  setPlayMusicInfo(track?.listId ?? null, track?.musicInfo ?? musicInfo, track?.isTempPlay ?? true)
+  setProgress(time, duration)
+  await handlePlay({ shouldPlay })
+}
+
+/** 按本机的播放列表换到下一首。automatic 决定怎么选，reason 是换歌的原因 */
+const advance = async(automatic: boolean, failed = false, reason: PlayOptions['reason'] = automatic ? 'auto' : 'next') => {
+  const isUser = reason != 'auto'
   const enabled = settingState.setting['player.preloadNext'] && settingState.setting['player.autoSkipOnError']
-  if (!isAutoToggle && preloadFailureState.stopped) preloadFailureState.reset()
+  if (!automatic && preloadFailureState.stopped) preloadFailureState.reset()
   const current = playerState.playMusicInfo.musicInfo
   if (enabled && failed && current) preloadFailureState.add(current)
   if (enabled && preloadFailureState.stopped) {
-    await stop()
+    if (!partyPlayer.handleNoNext(isUser)) await stop()
     setStatusText(global.i18n.t('player__preload_stopped'))
     return
   }
   const excluded = new Set(enabled ? preloadFailureState.failed : [])
   if (excluded.size && current) excluded.add(createPlayerMusicIdentity(current))
   const listId = playerState.playInfo.playerListId
-  const next = await getNextPlayMusicInfo(excluded, isAutoToggle)
+  const next = await getNextPlayMusicInfo(excluded, automatic)
   if (current !== playerState.playMusicInfo.musicInfo || listId != playerState.playInfo.playerListId) return
   if (!next) {
+    const isHandled = partyPlayer.handleNoNext(isUser)
     if (excluded.size) {
-      await stop()
+      if (!isHandled) await stop()
       setStatusText(global.i18n.t('player__preload_exhausted'))
-    } else if (!current || !listId || !getList(listId).length) await handleToggleStop()
+    } else if (!isHandled && (!current || !listId || !getList(listId).length)) await handleToggleStop()
     return
   }
-  const resetHistory = randomNextMusicInfo.info == next && randomNextMusicInfo.resetHistory
   nextMusicPreload.retain(next.musicInfo)
-  if (resetHistory) clearPlayedList()
-  const index = playerState.tempPlayList.indexOf(next)
-  if (index >= 0) for (let i = 0; i <= index; i++) removeTempPlayList(0)
-  else while (playerState.tempPlayList.length && excluded.has(createPlayerMusicIdentity(playerState.tempPlayList[0].musicInfo))) removeTempPlayList(0)
-  await handlePlayNext(next)
+  if (!playerState.tempPlayList.includes(next)) {
+    while (playerState.tempPlayList.length && excluded.has(createPlayerMusicIdentity(playerState.tempPlayList[0].musicInfo))) removeTempPlayList(0)
+  }
+  takeFromQueue(next)
+  await handlePlayNext(next, reason)
+}
+
+/**
+ * 下一曲
+ * @param isAutoToggle 是否自动切换
+ * @param failed 是否因为当前这首放不出来
+ */
+export const playNext = async(isAutoToggle = false, failed = false): Promise<void> => {
+  if (partyPlayer.handleNext(failed ? 'failed' : isAutoToggle ? 'ended' : 'user')) return
+  await advance(isAutoToggle, failed)
+}
+
+/** 正在放的歌从播放列表里移除了，或者刚被标为不喜欢，换到下一曲 */
+export const skipCurrentMusic = async(reason: 'removed' | 'disliked'): Promise<void> => {
+  const isDisliked = reason == 'disliked'
+  if (partyPlayer.handleNext(isDisliked ? 'user' : 'removed')) {
+    // 房间还在放它，和本机的列表已经没有关系了
+    if (!isDisliked) playerState.playMusicInfo.isTempPlay = true
+    return
+  }
+  await advance(true, false, isDisliked ? 'next' : 'auto')
 }
 
 /**
@@ -644,18 +673,14 @@ export const playNext = async(isAutoToggle = false, failed = false): Promise<voi
  */
 export const playPrev = async(isAutoToggle = false): Promise<void> => {
   preloadFailureState.reset()
-  const partyQueuePlayMusicInfo = getPartyQueuePlayMusicInfo(-1)
-  if (partyQueuePlayMusicInfo) {
-    await handlePlayNext(partyQueuePlayMusicInfo)
-    return
-  }
+  if (partyPlayer.handlePrevious()) return
 
   const playMusicInfo = playerState.playMusicInfo
-  if (playMusicInfo.musicInfo == null) return handleToggleStop()
+  if (playMusicInfo.musicInfo == null) return handleToggleStop(true)
   const playInfo = playerState.playInfo
 
   const currentListId = playInfo.playerListId
-  if (!currentListId) return handleToggleStop()
+  if (!currentListId) return handleToggleStop(true)
   const currentList = getList(currentListId)
 
   const playedList = playerState.playedList
@@ -680,7 +705,7 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
     }
 
     if (index > -1) {
-      await handlePlayNext(playedList[index])
+      await handlePlayNext(playedList[index], 'previous')
       return
     }
   }
@@ -693,7 +718,7 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
     playerMusicInfo: currentList[playInfo.playerPlayIndex],
     isNext: false,
   })
-  if (!filteredList.length) return handleToggleStop()
+  if (!filteredList.length) return handleToggleStop(true)
 
   // let currentIndex = filteredList.indexOf(currentList[playInfo.playerPlayIndex])
   if (playerIndex == -1 && filteredList.length) playerIndex = 0
@@ -730,32 +755,79 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
     musicInfo: filteredList[nextIndex],
     listId: currentListId,
     isTempPlay: false,
-  })
+  }, 'previous')
+}
+
+/** 只动本机的播放器，不影响一起听的房间 */
+export const playLocally = () => {
+  isPlayWanted = true
+  const { musicInfo } = playerState.playMusicInfo
+  if (musicInfo == null) return
+  if (isEmpty()) {
+    // 自己去加载的话，歌词和封面就不会加载了
+    if (scheduledLoad && !scheduledLoad.aborted) return
+    if (createGettingUrlId(musicInfo) == global.lx.gettingUrlId) return
+    // 和换歌时一样先停下。放完以后声音被别的应用拿走过的话，不停就去加载，系统会再说一次，加载好就不出声了
+    const signal = playbackCoordinator.begin('play')
+    void setStop().catch(() => {}).then(() => { if (!signal.aborted) void setMusicUrl(musicInfo) })
+    return
+  }
+  void setPlay()
+}
+
+/** 只动本机的播放器，不影响一起听的房间 */
+export const pauseLocally = async() => {
+  isPlayWanted = false
+  await setPause()
+}
+
+/** 被系统打断了。isTemporary 是来电话之类，结束以后播放器自己会恢复；拔掉耳机、别的应用开始放歌就不会 */
+export const handleInterrupted = (isTemporary: boolean) => {
+  // 一起听的房间停着时也算，打断期间别人可能接着放
+  isInterrupted = isTemporary && (isPlayWanted || partyPlayer.willFollow())
+  // 正在加载的歌，加载好以后也不出声
+  if (!isTemporary) isPlayWanted = false
+  global.app_event.playerInterrupted()
+}
+
+/** 暂时的打断结束了。播放器自己会恢复，但是本来就没有声音、或者这期间换过歌的话不会，这时要重新跟上一起听的房间 */
+export const handleInterruptionEnd = () => {
+  const isSilent = isInterrupted && (!isPlayWanted || isEmpty())
+  isInterrupted = false
+  if (isSilent && partyPlayer.getUpcoming()) void partyPlayer.resume()
 }
 
 /**
  * 恢复播放
  */
 export const play = () => {
-  if (playerState.playMusicInfo.musicInfo == null) return
-  if (isEmpty()) {
-    if (createGettingUrlId(playerState.playMusicInfo.musicInfo) != global.lx.gettingUrlId) void setMusicUrl(playerState.playMusicInfo.musicInfo)
-    return
-  }
-  void setPlay()
+  clearInterruption()
+  if (!partyPlayer.onPlay()) playLocally()
 }
 
 /**
  * 暂停播放
+ * @param isUser 是不是用户按的。一起听时，不是用户按的只停本机
  */
-export const pause = async() => {
-  await setPause()
+export const pause = async(isUser = true) => {
+  isInterrupted = false
+  partyPlayer.onPause(isUser)
+  await pauseLocally()
+}
+
+/**
+ * 用户拖动了进度
+ */
+export const seek = (time: number) => {
+  global.app_event.setProgress(time)
+  partyPlayer.onSeek(time)
 }
 
 /**
  * 停止播放
  */
 export const stop = async() => {
+  isPlayWanted = false
   clearDelayNextTimeout()
   clearLoadTimeout()
   nextMusicPreload.cancel()
@@ -807,6 +879,6 @@ export const dislikeMusic = async() => {
   if (!playerState.playMusicInfo.musicInfo) return
   const minfo = 'progress' in playerState.playMusicInfo.musicInfo ? playerState.playMusicInfo.musicInfo.metadata.musicInfo : playerState.playMusicInfo.musicInfo
   await addDislikeInfo([{ name: minfo.name, singer: minfo.singer }])
-  await playNext(true)
+  await skipCurrentMusic('disliked')
 }
 

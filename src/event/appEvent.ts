@@ -127,6 +127,11 @@ export class AppEvent extends Event {
     this.emit('playerWaiting')
   }
 
+  /** 被系统打断了，比如来电话、别的应用放声音、拔掉耳机，播放器已经自己停下 */
+  playerInterrupted() {
+    this.emit('playerInterrupted')
+  }
+
 
   // 更新图片事件
   picUpdated() {

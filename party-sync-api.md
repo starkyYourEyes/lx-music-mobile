@@ -1,1030 +1,147 @@
-# Party 一起听模块接入文档
+# 一起听接口说明
 
-本文档说明 `party` 一起听模块的功能、接口、请求参数、返回结构和典型调用方式，方便在音乐 App 中直接接入。
+给要接入一起听的客户端看。文中的“服务端”是独立同步服务，实现在它的 `src/modules/party/manage.ts`，类型在 `src/types/party.d.ts` 和 `src/types/party_sync.d.ts`。桌面端和手机端共用一份客户端规则，分别在 `src/common/party` 和 `src/shared/party`，新客户端可以直接拿去用。
 
-## 1. 功能概览
+## 1. 基本规则
 
-`party` 模块是基于当前项目现有 WebSocket 同步机制扩展出来的“服务端权威状态”模块。
+- 房间只在服务端的内存里，服务重启后就没有了。
+- 房间每变化一次，服务端就把完整的 `RoomSnapshot` 发给所有成员。客户端整份替换手上的，不做增量合并。
+- 快照里的 `revision` 每次变化加一。同一个房间（`roomId` 相同）的快照，比手上小的是迟到的，丢掉。
+- 时间以服务端为准。各设备的时钟对不齐，所以客户端只上传进度，不上传时间；旧客户端带来的 `progressAt` 会被忽略。
+- 只上传用户的操作。播放器跟着房间换歌、缓冲、出错引起的变化不要上传，否则几台设备会互相拉扯。
 
-它负责同步以下能力：
+## 2. 协商
 
-- 创建房间
-- 通过房间号加入房间
-- 房间密码验证
-- 房主主控 / 全员可控
-- 成员在线状态
-- 成员昵称、ready、loading 状态
-- 当前播放歌曲
-- 播放 / 暂停状态
-- 播放进度
-- 播放速率
-- 当前播放队列
-- 房主转移
-- 移除成员
-- 断线重连恢复
-- 服务端主动广播最新房间快照
+服务端声明支持 `party: 1`，客户端在 `getEnabledFeatures` 里返回 `party: {}` 即可启用，不支持就不返回。连接后服务端依次调用：
 
-当前实现的核心原则：
+1. `party_sync_set_room_state(room)`：设备现在所在的房间，不在房间里为 `null`。断线重连也走这一步。
+2. `party_sync_finished()`：从这时起可以调用下面的方法，也开始收到推送。两步之间房间有变化会补发一次。
 
-- 服务端是房间状态的唯一权威来源
-- App 通过 RPC 调用提交操作
-- 服务端通过回调接口把最新房间快照推给 App
-- App 端建议始终以服务端回推的 `RoomSnapshot` 覆盖本地房间状态
+之后的变化都通过 `onPartySyncAction({ action: 'party_room_state', data: { reason, room, roomId? } })` 推送。`room` 为 `null` 表示已经不在 `roomId` 这个房间里，原因看 `reason`：`room_left` 自己离开，`member_removed` 被移出，`room_dismissed` 房间解散。没有给 `roomId` 时指当前的房间：上面补发的那次 `reason` 是 `initial_sync`，`room` 也可能是 `null`。其余的 `reason` 只供记日志，不要据此做增量处理。
 
+## 3. 服务端提供的方法
 
-## 2. 接入方式
+“能控制的成员”：房间的 `controlMode` 为 `all` 时是所有人，为 `host` 时只有房主。没有注明返回值的都返回最新的 `RoomSnapshot`。
 
-和现有 `list / dislike` 模块一样，`party` 也是一组 `message2call` 风格的接口。
+| 方法 | 谁能用 | 说明 |
+| --- | --- | --- |
+| `party_room_resolve({ roomId?, roomCode? })` | 任何人 | 加入前查看房间，返回 `RoomSummary`，没有时为 `null` |
+| `party_room_create({ name?, roomCode?, password?, controlMode?, maxMembers?, displayName? })` | 任何人 | `controlMode` 默认 `host`；人数 2–32，默认 8 |
+| `party_room_join({ roomId?, roomCode?, password?, displayName? })` | 任何人 | 已经是成员时更新昵称，并清掉自己的 `isAway` 和 `failedSongVersion` |
+| `party_room_leave()` | 成员 | 无返回值。房主离开时交给最早加入的在线成员，没有其他人时房间随之解散 |
+| `party_room_dismiss()` | 房主 | 无返回值 |
+| `party_room_get_current()` | 任何人 | 不在房间里返回 `null` |
+| `party_room_update({ name?, password?, controlMode?, maxMembers? })` | 房主 | `password` 传 `null` 或空字符串去掉密码。人数上限不能小于现有人数 |
+| `party_room_transfer_owner(clientId)` | 房主 | 对方要在线 |
+| `party_member_remove(clientId)` | 房主 | 不能移除自己 |
+| `party_member_update({ displayName?, isReady?, isLoading?, failedSongVersion?, isAway? })` | 成员 | 更新自己的状态，见第 7 节 |
+| `party_playback_update(input)` | 能控制的成员 | 放歌，见第 5 节 |
+| `party_queue_append(items)`、`party_queue_remove(ids)`、`party_queue_move({ id, position })`、`party_queue_set(items)` | 能控制的成员 | 共享队列，见第 6 节 |
+| `party_ping(input?)` | 成员 | 每 20 秒一次，可以带上 `party_member_update` 的参数。不在房间里返回 `null` |
 
-接入时分为两部分：
+一台设备只能在一个房间里，创建或加入另一个房间会先离开原来的。名字和昵称最多 50 个字，超出的截掉；没有给昵称时用设备名，没有给房间名时叫“某某的房间”，用房主的昵称。房间号 4–12 位，只能用字母和数字，不分大小写；自动生成的不含容易看错的 0、O、1、I。
 
-1. App 主动调用服务端接口
-2. App 实现服务端反调接口
+## 4. 房间快照
 
+完整定义见 `RoomSnapshot`，这里只列需要解释的字段。时长和进度的单位都是毫秒。
 
-## 3. 功能协商
+| 字段 | 含义 |
+| --- | --- |
+| `serverTime` | 生成快照时的服务端时间，和 `progressAt` 同一个时钟 |
+| `playback.songVersion` | 每开始播放一首歌加一，同一首歌从头重放也算。用来区分“这一次播放” |
+| `playback.version` | 播放状态每变化一次加一，包括暂停、拖动、换倍速 |
+| `playback.waiting` | 已经选好歌，还没有设备出声。这时进度停在 `progress` |
+| `playback.progress`、`progressAt` | 在 `progressAt` 时放到了 `progress` |
+| `playback.currentIndex` | 正在放的歌在队列里的位置，不在队列里为 `-1` |
+| `playback.nextIndex` | 队列里接下来要放的位置，没有了为 `-1` |
+| `playback.nextMusic` | 队列放完以后的下一首，由 `leaderClientId` 提前告知 |
+| `playback.leaderClientId` | 队列以外的歌从谁的播放列表接着放 |
+| `members[].failedSongVersion` | 等于当前 `songVersion` 时，这首歌在该成员的设备上放不出来 |
+| `members[].isAway` | 人还在房间里，设备先不跟着放，比如拔掉了耳机 |
 
-App 在 `getEnabledFeatures()` 中声明支持 `party`：
-
-```ts
-async function getEnabledFeatures(serverType, supportedFeatures) {
-  return {
-    list: supportedFeatures.list ? { skipSnapshot: false } : false,
-    dislike: supportedFeatures.dislike ? { skipSnapshot: false } : false,
-    party: supportedFeatures.party ? {} : false,
-  }
-}
-```
-
-说明：
-
-- `party` 当前没有额外功能参数，因此启用时传空对象 `{}` 即可
-- 如果不支持一起听，返回 `false`
-
-
-## 4. 接口分类
-
-### 4.1 App 主动调用服务端
-
-这些接口由 App 调用，定义在：
-
-- [src/types/sync_common.d.ts](/D:/projects/lx-music-sync-server/src/types/sync_common.d.ts)
-
-对应方法前缀为：
-
-- `party_*`
-
-### 4.2 服务端主动回调 App
-
-这些接口需要由 App 实现，服务端会主动调用：
-
-- `onPartySyncAction`
-- `party_sync_set_room_state`
-- `party_sync_finished`
-
-
-## 5. 核心数据结构
-
-以下结构定义在：
-
-- [src/types/party.d.ts](/D:/projects/lx-music-sync-server/src/types/party.d.ts)
-- [src/types/party_sync.d.ts](/D:/projects/lx-music-sync-server/src/types/party_sync.d.ts)
-
-### 5.1 RoomControlMode
+房间此刻的进度：
 
 ```ts
-type RoomControlMode = 'host' | 'all'
+// 收到快照时记下 Date.now() - room.serverTime，本机时钟比服务端快多少就是它们里最小的：
+// 网络延迟只会让差值偏大。只看最近一分钟的，时钟校准过以后，更早的就不对了
+const offset = Math.min(...recentOffsets)
+
+const { playing, waiting, progress, progressAt, rate } = room.playback
+const now = playing && !waiting ? progress + (Date.now() - offset - progressAt) * rate : progress
 ```
 
-说明：
+## 5. 放歌
 
-- `host`：只有房主能控制播放、队列和房间设置
-- `all`：所有成员都可以控制播放和队列
+`party_playback_update` 只传要改的字段。
 
+| 操作 | 参数 |
+| --- | --- |
+| 换歌 | `{ start: true, currentMusic, currentIndex?, playing: true, progress: 0, duration? }` |
+| 放队列里的一首 | 同上，`currentIndex` 是它在队列里的位置。队列刚变过、位置对不上时以歌曲为准 |
+| 报告出声 | `{ started: true, ifSongVersion, progress, duration }`，不需要控制权 |
+| 暂停、继续 | `{ playing }`，可以带 `progress` |
+| 拖动 | `{ progress, ifSongVersion }` |
+| 换倍速 | `{ rate }`，大于 0，最大 16 |
+| 告知下一首 | `{ nextMusic, ifSongVersion }`，只有 `leaderClientId` 对应的人能告知，不需要控制权 |
 
-### 5.2 OperatorInfo
+**条件。** `ifSongVersion` 和房间的 `songVersion` 不同，或者 `ifVersion` 和 `version` 不同时，这次调用不做任何改动，直接返回当前快照。操作是针对看到的那首歌的（拖动、下一首），就带 `ifSongVersion`，免得作用到别人刚换的歌上。自动换歌带 `ifVersion`，期间有人暂停或拖动过就不换。
 
-```ts
-interface OperatorInfo {
-  clientId: string
-  userName: string
-  deviceName: string
-  displayName: string
-}
-```
+**从选歌到出声。** 选歌后房间进入 `waiting`，各设备各自取得播放地址、缓冲。第一台出声的设备报告 `started`，房间从它的进度起表，其他设备追上来。这样加载慢的时候进度不会先走，也不用等最慢的一台。报告的进度和房间差 5 秒以上时，说明那台设备还没收到刚才的拖动，房间仍从自己的位置起表。
 
-说明：
+**放完以后谁来换。** 在线并且能控制的成员里，先按声音分：正在听的、放不出来的、`isAway` 的；同样的再依次看 `leaderClientId` 对应的人、房主、加入的先后。排第一的负责换歌：
 
-- 表示最近一次操作房间或播放状态的成员信息
+1. 有 `nextIndex` 就放队列里的那首；
+2. 自己是 `leaderClientId` 对应的人，放自己播放列表的下一首；
+3. 不是的话放 `nextMusic`，没有才放自己播放列表的下一首；
+4. 都没有，就传 `{ playing: false, progress: 0, ifVersion }`，房间停在这首歌的开头。不传的话房间会一直显示在播放。
 
+仅房主可控时，房主 `isAway` 了也只有他能换，他的设备不出声，但要继续替大家换歌。结束 3 秒后还没有换，其他能控制的成员也可以按 `nextIndex` 或 `nextMusic` 换，靠 `ifVersion` 保证只换一次。
 
-### 5.3 Member
+**告知下一首。** `leaderClientId` 对应的人要提前把自己播放列表的下一首告诉房间。别人可以先加载，他掉线或者停下来了，也有人接着放他的列表。
 
-```ts
-interface Member {
-  clientId: string
-  userName: string
-  deviceName: string
-  displayName: string
-  isHost: boolean
-  isOnline: boolean
-  isReady: boolean
-  isLoading: boolean
-  joinedAt: number
-  lastSeenAt: number
-}
-```
+- 换歌以后、重新连上以后都要告知。改过列表、换过播放顺序，下一首就变了，所以结束前 10 秒左右再看一次。
+- 单曲循环时下一首还是同一首，也要告知。有人按“下一首”是想换一首歌，`nextMusic` 和正在放的相同时不用它，从按的人自己的播放列表里选。
+- 自己 `isAway` 时照样告知：本机的播放列表跟着房间往后走，只是不出声。
+- 换到的正是 `nextMusic` 时，`leaderClientId` 不变。在队列以外选了别的歌，`leaderClientId` 就变成选歌的人。
 
-字段说明：
+**对齐。** 本机和房间差 1 秒以上再跳转，每次跳转都会打断声音，连续跳转要拉长间隔。放着的时候也要看：声音卡住过，就会和房间错开，追回来就好。跳转本身要花时间的设备，一出声就又慢了，下次提前跳那么多；跳到很远的地方要重新加载，那次花的时间不算。还有的设备声音比它报告的进度晚一两秒，出声几秒以后进度才停下来补上：接连两次这样就也提前跳，跳过去以后它会先在房间前面，等几秒再看，不要马上跳回来。
 
-- `clientId`：设备唯一 id
-- `userName`：当前服务端用户
-- `deviceName`：设备名
-- `displayName`：房间中显示昵称
-- `isHost`：是否为房主
-- `isOnline`：是否在线
-- `isReady`：是否准备完成
-- `isLoading`：是否处于加载中
-- `joinedAt`：加入时间戳，毫秒
-- `lastSeenAt`：最近在线时间戳，毫秒
+## 6. 共享队列
 
+- 队列排在每个人自己的播放列表前面，放完以后回到原来那个人的列表。
+- 增删、移动、整个替换都不影响正在放的歌。移除正在放的那首，只是把它移出队列，接着仍放它后面的。
+- 房间里还没有歌时，加入的第一首会直接开始放。
+- 正在放的歌不在队列里、队列又没有等着放的，这时把它加进来就是从它开始排，不会再放一遍。
+- 最多 500 首。放不下时从最早放过的开始腾位置，还不够就报 `queue is full`。
+- 队列项的 `id` 可以不给，由服务端生成；重复的会换掉。
 
-### 5.4 QueueItem / QueueItemInput
+## 7. 成员的状态
 
-```ts
-interface QueueItem {
-  id: string
-  musicInfo: LX.Music.MusicInfo
-  addedAt: number
-  requestedBy: OperatorInfo
-}
+- **放不出来**：报告 `failedSongVersion` 为当前的 `songVersion`，本机不出声，别人照常听。只拿到开头一段（试听）的也一样，那一段放完就报告，不要当成整首放完去换歌；整首的时长取房间的 `duration` 和歌曲信息里 `interval` 较长的。好了以后报告 `0`。所有人都放不出来时，负责换歌的设备接着放下一首；连续 5 首都这样就暂停。
+- **先不听**：`isAway` 为 `true` 时别人照常放。回来以后设为 `false`，跟上房间的进度。
+- **离线**：连接断开后成员标为离线，仍留在房间里，重连后接着用。房主离线满 1 分钟，下一次有人心跳或加入时交给最早加入的在线成员。房间满员时，离线满 1 分钟的成员会让出位置。所有人离线 5 分钟后房间释放。
+- 同一台设备重新连接时，只要新连接已经走到 `party_sync_set_room_state`，旧连接断开就不算离线。
 
-interface QueueItemInput {
-  id?: string
-  musicInfo: LX.Music.MusicInfo
-}
-```
+## 8. 错误
 
-说明：
+方法失败时抛出的 `message`：
 
-- `QueueItemInput` 是 App 调服务端时传入的结构
-- 如果没有传 `id`，服务端会自动生成队列项 id
-- `QueueItem` 是服务端回推给客户端的完整结构
+| `message` | 原因 |
+| --- | --- |
+| `room not found`、`invalid room password`、`room is full` | 加入失败 |
+| `roomCode already exists`、`roomCode must be 4-12 chars of A-Z or 0-9` | 自定义的房间号不能用 |
+| `member is not in any room` | 房间已经解散，或者自己已经不在里面 |
+| `only host can do this operation` | 没有控制权 |
+| `target member not found`、`target member is offline`、`host can not remove itself` | 转让或移除的对象不对 |
+| `maxMembers can not be smaller than current member count` | 人数上限太小 |
+| `queue item not found`、`currentIndex out of range`、`queue is full` | 队列操作 |
+| `invalid music info`、`invalid text`、`invalid control mode` | 参数格式不对 |
 
+## 9. 新旧版本一起用
 
-### 5.5 PlaybackState
+协议号仍是 1，后来增加的字段都是可选的。
 
-```ts
-interface PlaybackState {
-  currentMusic: LX.Music.MusicInfo | null
-  currentIndex: number
-  queue: QueueItem[]
-  playing: boolean
-  progress: number
-  progressAt: number
-  duration: number | null
-  rate: number
-  version: number
-  updatedAt: number
-  operator: OperatorInfo | null
-}
-```
+- **旧客户端连新服务端**：可以照常使用。服务端按旧的含义处理没有 `start` 的更新：`currentMusic` 和正在放的不同才算换歌，并且直接起表。几个旧客户端在一首歌放完时会各自切到下一首，还没收到别人刚换的歌就发来的会被忽略。旧客户端直接拿自己的时钟和 `progressAt` 比，不看 `serverTime`，所以还有旧客户端时，服务器和这些设备的时钟都要对准（开着自动校时）。
+- **新客户端连旧服务端**：旧服务端的快照没有 `revision`，也没有上面的条件和起表机制，新客户端会提示先更新同步服务。
 
-字段说明：
-
-- `currentMusic`：当前播放歌曲
-- `currentIndex`：当前歌曲在 `queue` 中的位置，未选中时为 `-1`
-- `queue`：当前播放队列
-- `playing`：是否播放中
-- `progress`：基准进度，单位毫秒
-- `progressAt`：这个进度对应的服务端时间戳，单位毫秒
-- `duration`：歌曲总时长，单位毫秒，可为 `null`
-- `rate`：播放速度，例如 `1`
-- `version`：播放状态版本号，每次更新递增
-- `updatedAt`：最近一次更新的时间戳
-- `operator`：最近一次更新播放状态的人
-
-进度计算建议：
-
-```ts
-function getCurrentProgress(playback: PlaybackState) {
-  if (!playback.playing) return playback.progress
-  return playback.progress + (Date.now() - playback.progressAt) * playback.rate
-}
-```
-
-
-### 5.6 RoomSnapshot
-
-```ts
-interface RoomSnapshot {
-  roomId: string
-  roomCode: string
-  name: string
-  ownerClientId: string
-  members: Member[]
-  settings: RoomSettings
-  playback: PlaybackState
-  createdAt: number
-  updatedAt: number
-}
-```
-
-说明：
-
-- 这是房间完整快照
-- App 建议把它作为本地房间状态的唯一数据源
-
-
-### 5.7 RoomSummary
-
-```ts
-interface RoomSummary {
-  roomId: string
-  roomCode: string
-  name: string
-  ownerClientId: string
-  ownerName: string
-  memberCount: number
-  onlineCount: number
-  maxMembers: number
-  hasPassword: boolean
-  controlMode: RoomControlMode
-  currentMusic: LX.Music.MusicInfo | null
-  playing: boolean
-}
-```
-
-说明：
-
-- 用于加入前探测房间基本信息
-- 不包含完整成员列表和完整队列
-
-
-## 6. App 主动调用的接口
-
-## 6.1 `party_room_resolve`
-
-用途：
-
-- 根据 `roomId` 或 `roomCode` 查询房间是否存在
-- 获取加入前的房间摘要
-
-调用签名：
-
-```ts
-party_room_resolve(input: {
-  roomId?: string
-  roomCode?: string
-}): Promise<RoomSummary | null>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `roomId` | `string` | 否 | 房间 id |
-| `roomCode` | `string` | 否 | 房间号 |
-
-返回：
-
-- 房间存在：返回 `RoomSummary`
-- 房间不存在：返回 `null`
-
-示例：
-
-```ts
-const room = await remoteQueueParty.party_room_resolve({ roomCode: 'AB12CD' })
-```
-
-
-## 6.2 `party_room_create`
-
-用途：
-
-- 创建一个新的房间
-
-调用签名：
-
-```ts
-party_room_create(input: {
-  name?: string
-  roomCode?: string
-  password?: string
-  controlMode?: 'host' | 'all'
-  maxMembers?: number
-  displayName?: string
-}): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `name` | `string` | 否 | 房间名，默认自动生成 |
-| `roomCode` | `string` | 否 | 自定义房间号，4 到 12 位，只允许大写字母和数字 |
-| `password` | `string` | 否 | 房间密码 |
-| `controlMode` | `'host' \| 'all'` | 否 | 控制模式，默认 `host` |
-| `maxMembers` | `number` | 否 | 最大成员数，范围 2 到 32 |
-| `displayName` | `string` | 否 | 当前成员在房间中的显示昵称 |
-
-返回：
-
-- 创建完成后的完整 `RoomSnapshot`
-
-示例：
-
-```ts
-const room = await remoteQueueParty.party_room_create({
-  name: '今晚一起听',
-  controlMode: 'host',
-  maxMembers: 8,
-  password: '123456',
-  displayName: '小明',
-})
-```
-
-
-## 6.3 `party_room_join`
-
-用途：
-
-- 加入一个已存在的房间
-
-调用签名：
-
-```ts
-party_room_join(input: {
-  roomId?: string
-  roomCode?: string
-  password?: string
-  displayName?: string
-}): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `roomId` | `string` | 否 | 房间 id |
-| `roomCode` | `string` | 否 | 房间号 |
-| `password` | `string` | 否 | 房间密码 |
-| `displayName` | `string` | 否 | 当前成员在房间中的显示昵称 |
-
-返回：
-
-- 加入后的完整 `RoomSnapshot`
-
-常见错误：
-
-- `room not found`
-- `invalid room password`
-- `room is full`
-
-示例：
-
-```ts
-const room = await remoteQueueParty.party_room_join({
-  roomCode: 'AB12CD',
-  password: '123456',
-  displayName: '小红',
-})
-```
-
-
-## 6.4 `party_room_leave`
-
-用途：
-
-- 当前成员主动退出房间
-
-调用签名：
-
-```ts
-party_room_leave(): Promise<void>
-```
-
-返回：
-
-- 无返回值
-
-说明：
-
-- 若退出者是房主且房间还有其他人，服务端会自动转移房主
-- 当前客户端随后会收到 `room = null` 的回推
-
-
-## 6.5 `party_room_dismiss`
-
-用途：
-
-- 房主解散房间
-
-调用签名：
-
-```ts
-party_room_dismiss(): Promise<void>
-```
-
-返回：
-
-- 无返回值
-
-说明：
-
-- 只有房主能调用
-- 解散后所有成员会收到 `room = null`
-
-
-## 6.6 `party_room_get_current`
-
-用途：
-
-- 获取当前客户端所在房间的完整快照
-
-调用签名：
-
-```ts
-party_room_get_current(): Promise<RoomSnapshot | null>
-```
-
-返回：
-
-- 在房间中：返回 `RoomSnapshot`
-- 不在房间中：返回 `null`
-
-
-## 6.7 `party_room_update`
-
-用途：
-
-- 修改房间设置
-
-调用签名：
-
-```ts
-party_room_update(input: {
-  name?: string
-  password?: string | null
-  controlMode?: 'host' | 'all'
-  maxMembers?: number
-}): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `name` | `string` | 否 | 房间名称 |
-| `password` | `string \| null` | 否 | 新密码；传 `null` 表示取消密码 |
-| `controlMode` | `'host' \| 'all'` | 否 | 控制模式 |
-| `maxMembers` | `number` | 否 | 最大成员数 |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-说明：
-
-- 只有房主能调用
-
-
-## 6.8 `party_room_transfer_owner`
-
-用途：
-
-- 房主转移给指定成员
-
-调用签名：
-
-```ts
-party_room_transfer_owner(targetClientId: string): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `targetClientId` | `string` | 是 | 新房主的 `clientId` |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-说明：
-
-- 只有房主能调用
-
-
-## 6.9 `party_member_update`
-
-用途：
-
-- 更新当前成员的房间状态
-
-调用签名：
-
-```ts
-party_member_update(input: {
-  displayName?: string
-  isReady?: boolean
-  isLoading?: boolean
-}): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `displayName` | `string` | 否 | 显示昵称 |
-| `isReady` | `boolean` | 否 | 是否准备完成 |
-| `isLoading` | `boolean` | 否 | 是否加载中 |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-示例：
-
-```ts
-await remoteQueueParty.party_member_update({
-  isLoading: true,
-})
-```
-
-
-## 6.10 `party_member_remove`
-
-用途：
-
-- 房主移除指定成员
-
-调用签名：
-
-```ts
-party_member_remove(targetClientId: string): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `targetClientId` | `string` | 是 | 被移除成员的 `clientId` |
-
-返回：
-
-- 房间剩余成员视角下的最新 `RoomSnapshot`
-
-说明：
-
-- 被移除成员会收到 `room = null`
-- 只有房主能调用
-
-
-## 6.11 `party_playback_update`
-
-用途：
-
-- 同步当前播放状态
-- 可用于切歌、播放、暂停、拖动进度、更新速率等
-
-调用签名：
-
-```ts
-party_playback_update(input: {
-  currentMusic?: LX.Music.MusicInfo | null
-  currentIndex?: number
-  playing?: boolean
-  progress?: number
-  progressAt?: number
-  duration?: number | null
-  rate?: number
-  queue?: QueueItemInput[]
-}): Promise<RoomSnapshot>
-```
-
-请求参数说明：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `currentMusic` | `MusicInfo \| null` | 否 | 当前播放歌曲 |
-| `currentIndex` | `number` | 否 | 当前歌曲在队列中的索引 |
-| `playing` | `boolean` | 否 | 是否播放中 |
-| `progress` | `number` | 否 | 当前进度，单位毫秒 |
-| `progressAt` | `number` | 否 | 上述进度对应的时间戳，单位毫秒 |
-| `duration` | `number \| null` | 否 | 歌曲总时长，单位毫秒 |
-| `rate` | `number` | 否 | 播放速率 |
-| `queue` | `QueueItemInput[]` | 否 | 直接覆盖当前队列 |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-说明：
-
-- 若房间是 `host` 模式，只有房主可调用
-- 若房间是 `all` 模式，所有成员可调用
-- 推荐每次发播放状态时同时带上 `progress` 与 `progressAt`
-
-示例：切歌并开始播放
-
-```ts
-await remoteQueueParty.party_playback_update({
-  currentMusic: musicInfo,
-  currentIndex: 0,
-  playing: true,
-  progress: 0,
-  progressAt: Date.now(),
-  duration: 235000,
-  rate: 1,
-})
-```
-
-示例：暂停
-
-```ts
-await remoteQueueParty.party_playback_update({
-  playing: false,
-  progress: currentProgressMs,
-  progressAt: Date.now(),
-})
-```
-
-
-## 6.12 `party_queue_set`
-
-用途：
-
-- 整体替换播放队列
-
-调用签名：
-
-```ts
-party_queue_set(queue: QueueItemInput[]): Promise<RoomSnapshot>
-```
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-
-## 6.13 `party_queue_append`
-
-用途：
-
-- 追加歌曲到队列末尾
-
-调用签名：
-
-```ts
-party_queue_append(queue: QueueItemInput[]): Promise<RoomSnapshot>
-```
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-
-## 6.14 `party_queue_remove`
-
-用途：
-
-- 删除队列中的若干项
-
-调用签名：
-
-```ts
-party_queue_remove(ids: string[]): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `ids` | `string[]` | 是 | 要删除的队列项 id 列表 |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-
-## 6.15 `party_queue_move`
-
-用途：
-
-- 调整某个队列项的位置
-
-调用签名：
-
-```ts
-party_queue_move(input: {
-  id: string
-  position: number
-}): Promise<RoomSnapshot>
-```
-
-请求参数：
-
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `id` | `string` | 是 | 队列项 id |
-| `position` | `number` | 是 | 目标位置，0 开始 |
-
-返回：
-
-- 更新后的 `RoomSnapshot`
-
-
-## 6.16 `party_ping`
-
-用途：
-
-- 心跳保活
-- 可选地附带成员状态更新
-
-调用签名：
-
-```ts
-party_ping(input?: {
-  displayName?: string
-  isReady?: boolean
-  isLoading?: boolean
-}): Promise<RoomSnapshot | null>
-```
-
-返回：
-
-- 当前还在房间中：返回 `RoomSnapshot`
-- 当前不在房间中：返回 `null`
-
-建议：
-
-- 每 15 到 30 秒发一次
-- 切歌加载期间可以顺便带上 `isLoading` / `isReady`
-
-
-## 7. 服务端回调 App 的接口
-
-这些接口由 App 实现，服务端会主动调用。
-
-## 7.1 `onPartySyncAction`
-
-用途：
-
-- 服务端主动广播房间状态变化
-
-调用签名：
-
-```ts
-onPartySyncAction(action: {
-  action: 'party_room_state'
-  data: {
-    reason: SyncReason
-    room: RoomSnapshot | null
-  }
-}): Promise<void>
-```
-
-其中 `reason` 取值：
-
-```ts
-'initial_sync'
-| 'room_created'
-| 'room_joined'
-| 'room_left'
-| 'room_dismissed'
-| 'room_updated'
-| 'owner_transferred'
-| 'member_updated'
-| 'member_removed'
-| 'member_online'
-| 'member_offline'
-| 'playback_updated'
-| 'queue_updated'
-| 'heartbeat'
-```
-
-说明：
-
-- `room !== null`：表示房间仍存在
-- `room === null`：表示当前客户端已不在房间中或房间已解散
-
-推荐处理方式：
-
-```ts
-async function onPartySyncAction(action) {
-  partyStore.setRoom(action.data.room)
-}
-```
-
-
-## 7.2 `party_sync_set_room_state`
-
-用途：
-
-- 服务端在模块同步阶段推送当前房间状态
-
-调用签名：
-
-```ts
-party_sync_set_room_state(room: RoomSnapshot | null): Promise<void>
-```
-
-说明：
-
-- 通常用于首次连接或重连后恢复当前房间状态
-
-
-## 7.3 `party_sync_finished`
-
-用途：
-
-- 服务端通知当前 `party` 模块同步阶段完成
-
-调用签名：
-
-```ts
-party_sync_finished(): Promise<void>
-```
-
-
-## 8. 典型调用流程
-
-## 8.1 创建房间
-
-```ts
-const room = await remoteQueueParty.party_room_create({
-  name: '今晚一起听',
-  controlMode: 'host',
-  maxMembers: 8,
-  password: '123456',
-  displayName: '小明',
-})
-```
-
-之后：
-
-- App 保存 `room`
-- 开启 `party_ping()` 心跳
-- 播放器操作时调用 `party_playback_update()`
-
-
-## 8.2 加入房间
-
-```ts
-const roomInfo = await remoteQueueParty.party_room_resolve({ roomCode: 'AB12CD' })
-if (!roomInfo) throw new Error('房间不存在')
-
-const room = await remoteQueueParty.party_room_join({
-  roomCode: 'AB12CD',
-  password: '123456',
-  displayName: '小红',
-})
-```
-
-
-## 8.3 切歌
-
-```ts
-await remoteQueueParty.party_playback_update({
-  currentMusic: musicInfo,
-  currentIndex: 0,
-  playing: true,
-  progress: 0,
-  progressAt: Date.now(),
-  duration: 235000,
-  rate: 1,
-})
-```
-
-
-## 8.4 暂停 / 恢复
-
-```ts
-await remoteQueueParty.party_playback_update({
-  playing: false,
-  progress: currentProgressMs,
-  progressAt: Date.now(),
-})
-
-await remoteQueueParty.party_playback_update({
-  playing: true,
-  progress: currentProgressMs,
-  progressAt: Date.now(),
-})
-```
-
-
-## 8.5 拖动进度
-
-```ts
-await remoteQueueParty.party_playback_update({
-  progress: seekProgressMs,
-  progressAt: Date.now(),
-})
-```
-
-
-## 8.6 队列操作
-
-```ts
-await remoteQueueParty.party_queue_set([
-  { musicInfo: musicA },
-  { musicInfo: musicB },
-])
-
-await remoteQueueParty.party_queue_append([
-  { musicInfo: musicC },
-])
-
-await remoteQueueParty.party_queue_move({
-  id: queueItemId,
-  position: 0,
-})
-
-await remoteQueueParty.party_queue_remove([queueItemId])
-```
-
-
-## 8.7 成员状态同步
-
-```ts
-await remoteQueueParty.party_member_update({
-  isLoading: true,
-})
-
-await remoteQueueParty.party_member_update({
-  isLoading: false,
-  isReady: true,
-})
-```
-
-
-## 9. 推荐的 App 端状态处理方式
-
-建议 App 内部维护一个 `partyStore`：
-
-```ts
-const partyStore = {
-  room: null as LX.Party.RoomSnapshot | null,
-
-  setRoom(room: LX.Party.RoomSnapshot | null) {
-    this.room = room
-    renderPartyUI(room)
-  },
-}
-```
-
-推荐约定：
-
-- `party_sync_set_room_state(room)`：直接覆盖本地 `room`
-- `onPartySyncAction(action)`：同样直接覆盖本地 `room`
-- 不要自己做复杂增量合并
-- 播放器控制按钮的权限判断依据：
-  - `room.settings.controlMode === 'all'`
-  - 或者 `room.members.find(m => m.clientId === selfClientId)?.isHost === true`
-
-
-## 10. 错误处理建议
-
-服务端当前主要通过抛错返回失败，App 端建议统一捕获并做用户提示。
-
-常见错误字符串：
-
-- `room not found`
-- `invalid room password`
-- `room is full`
-- `member is not in any room`
-- `only host can do this operation`
-- `target member not found`
-- `host can not remove itself`
-- `currentIndex out of range`
-- `queue item not found`
-- `maxMembers can not be smaller than current member count`
-- `roomCode must be 4-12 chars of A-Z or 0-9`
-- `roomCode already exists`
-
-
-## 11. 当前实现的注意事项
-
-- 当前房间状态保存在服务端内存中，没有落盘
-- 当房间全部成员离线超过一段时间后，房间会自动释放
-- 当前推荐心跳频率为 15 到 30 秒
-- 进度单位统一建议使用毫秒
-- `currentIndex` 建议与 `queue` 保持一致
-- 如果切歌时只更新了 `currentMusic`，建议同时更新 `currentIndex / progress / progressAt / duration`
-
-
-## 12. 相关源码位置
-
-- 类型定义：
-  - [src/types/party.d.ts](/D:/projects/lx-music-sync-server/src/types/party.d.ts)
-  - [src/types/party_sync.d.ts](/D:/projects/lx-music-sync-server/src/types/party_sync.d.ts)
-  - [src/types/sync_common.d.ts](/D:/projects/lx-music-sync-server/src/types/sync_common.d.ts)
-
-- 服务端实现：
-  - [src/modules/party/manage.ts](/D:/projects/lx-music-sync-server/src/modules/party/manage.ts)
-  - [src/modules/party/event.ts](/D:/projects/lx-music-sync-server/src/modules/party/event.ts)
-  - [src/modules/party/sync/handler.ts](/D:/projects/lx-music-sync-server/src/modules/party/sync/handler.ts)
-  - [src/modules/party/sync/sync.ts](/D:/projects/lx-music-sync-server/src/modules/party/sync/sync.ts)
-
+所以升级时先部署服务端，再更新客户端。

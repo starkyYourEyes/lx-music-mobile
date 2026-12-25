@@ -13,7 +13,7 @@ import { navigations, popTo, popToRoot } from '@/navigation'
 import { useI18n } from '@/lang'
 import { size, space } from '@/components/ui/tokens'
 import { CrossFade } from '@/components/ui/CrossFade'
-import { playNext, playPrev } from '@/core/player/player'
+import { playNext, playPrev, seek } from '@/core/player/player'
 import { resolveSwipeAction } from '@/core/player/resolveSwipeAction'
 import Pic from './components/Pic'
 import Title from './components/Title'
@@ -90,7 +90,7 @@ export function MiniPlayer({ componentId }: { componentId?: string }) {
         else if (drag == 'swipe') offset.setValue(nativeEvent.pageX - startX)
       },
       onPanResponderRelease: ({ nativeEvent: { pageX, pageY } }, { vx }) => {
-        if (drag == 'seek') global.app_event.setProgress(position(pageX) * playerState.progress.maxPlayTime)
+        if (drag == 'seek') seek(position(pageX) * playerState.progress.maxPlayTime)
         else if (drag == 'swipe') {
           const action = resolveSwipeAction({ dx: pageX - startX, dy: pageY - startY, vx, width: frame.current.width })
           if (action == 'next') void playNext()

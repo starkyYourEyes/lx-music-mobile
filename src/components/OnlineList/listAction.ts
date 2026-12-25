@@ -1,6 +1,7 @@
 import { LIST_IDS } from '@/config/constant'
 import { addListMusics } from '@/core/list'
-import { playList, playNext } from '@/core/player/player'
+import { partyPlayer } from '@/core/player/party'
+import { playList, skipCurrentMusic } from '@/core/player/player'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import settingState from '@/store/setting/state'
 import { getListMusicSync } from '@/utils/listManage'
@@ -11,6 +12,8 @@ import musicSdk from '@/utils/musicSdk'
 import { toOldMusicInfo } from '@/utils'
 
 export const playOnlineTrack = async(musicInfo: LX.Music.MusicInfoOnline) => {
+  // 放不了就不用加到试听列表
+  if (partyPlayer.handleSelect()) return false
   await addListMusics(LIST_IDS.DEFAULT, [musicInfo], settingState.setting['list.addMusicLocationType'])
   const index = getListMusicSync(LIST_IDS.DEFAULT).findIndex(m => m.id == musicInfo.id)
   if (index < 0) return false
@@ -50,7 +53,7 @@ export const handleDislikeMusic = async(musicInfo: LX.Music.MusicInfoOnline) => 
   await addDislikeInfo([{ name: musicInfo.name, singer: musicInfo.singer }])
   toast(global.i18n.t('lists_dislike_music_add_tip'))
   if (hasDislike(playerState.playMusicInfo.musicInfo)) {
-    void playNext(true)
+    void skipCurrentMusic('disliked')
   }
 }
 

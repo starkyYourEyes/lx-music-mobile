@@ -5,10 +5,11 @@ import privateFmState from '@/store/privateFm/state'
 import partyState from '@/store/party/state'
 import { state as dislikeState } from '@/store/dislikeList'
 import { filterMusicList } from './utils'
-import { canControlPartyPlayback, playPartyQueueItem } from '@/core/party'
+import { canControlParty } from '@/core/party'
 import { getList } from './playInfo'
+import { partyPlayer } from './party'
 import { buildQueueSections, type QueueRow } from './queue'
-import { peekRandomNextMusicInfo, playQueuedMusicInfo, play, resetRandomNextMusicInfo } from './player'
+import { peekRandomNextMusicInfo, play, playQueuedMusicInfo, resetRandomNextMusicInfo } from './player'
 import { removeTempPlayList } from './tempPlayList'
 import { PRIVATE_FM_TEMP_LIST_ID } from '@/store/privateFm/action'
 
@@ -34,7 +35,7 @@ export const getPlaybackQueue = () => {
     mode: settingState.setting['player.togglePlayMethod'],
     randomNext: peekRandomNextMusicInfo(),
     privateFm: privateFmState.isPrivateFmActive && listState.tempListMeta.id == PRIVATE_FM_TEMP_LIST_ID,
-    room: partyState.room,
+    party: partyPlayer.getUpcoming(),
   })
 }
 
@@ -47,13 +48,15 @@ export const removePlaybackQueueItem = (row: QueueRow) => {
 export const playPlaybackQueueItem = async(row: QueueRow) => {
   const fresh = getPlaybackQueue().flatMap(section => section.data).find(item => item.key == row.key)
   if (!fresh) throw new Error(global.i18n.t('phase1_queue_changed'))
-  if (partyState.room && !canControlPartyPlayback()) throw new Error(global.i18n.t('phase1_queue_no_control'))
-  if (fresh.kind == 'party' && fresh.partyId && fresh.roomId) {
-    await playPartyQueueItem(fresh.roomId, fresh.partyId)
-    return
-  }
   if (fresh.kind == 'current') {
     play()
+    return
+  }
+  // 断线期间各放各的
+  const isInRoom = !!partyPlayer.getUpcoming() && partyState.isConnected
+  if (isInRoom && !canControlParty()) throw new Error(global.i18n.t('phase1_queue_no_control'))
+  if (fresh.partyIndex != null && isInRoom) {
+    partyPlayer.playQueueItem(fresh.partyIndex)
     return
   }
   if (fresh.kind == 'later') removePlaybackQueueItem(fresh)

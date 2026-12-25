@@ -7,14 +7,16 @@ import TrackArtwork from '@/components/TrackArtwork'
 import { useI18n } from '@/lang'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
-import { usePartyRoom } from '@/store/party/hook'
+import { useParty } from '@/store/party/hook'
 import { useIsPlay, usePlayInfo } from '@/store/player/hook'
 import { toast } from '@/utils/tools'
 import { clearTempPlayeList } from '@/core/player/tempPlayList'
+import { partyPlayer } from '@/core/player/party'
 import { getPlaybackQueue, playPlaybackQueueItem, removePlaybackQueueItem } from '@/core/player/queueActions'
 import { getTargetMusicInfo, type QueueRow } from '@/core/player/queue'
 import { event as dislikeEvent } from '@/store/dislikeList/event'
 import { errorText } from '@/utils/errorText'
+import { getMemberName } from '../party/PartySheet'
 import { buildQueueView, queueItemLayout, queueRowHeight, type QueueViewItem } from './queueView'
 import { usePlaybackListName } from './usePlaybackListName'
 
@@ -54,11 +56,14 @@ export default memo(({ visible, onClose }: { visible: boolean, onClose: () => vo
   const theme = useTheme()
   const mode = useSettingValue('player.togglePlayMethod')
   const { playerListId } = usePlayInfo()
-  const room = usePartyRoom()
+  const { room } = useParty()
   const [sections, setSections] = useState(getPlaybackQueue)
   const next = sections.find(section => section.kind == 'pending')?.data[0]
   const listName = usePlaybackListName(next?.entry.listId ?? playerListId)
-  const origin = room?.playback.queue.length ? room.name || t('queue_shared') : listName ?? t('list_name_temp')
+  const listOwner = next?.kind == 'party' && room?.members.find(({ clientId }) => clientId == room.playback.leaderClientId)
+  const origin = listOwner ? getMemberName(listOwner) : listName ?? t('list_name_temp')
+  // 下一首是别人列表里的，但是那个人已经离开房间了
+  const isOriginUnknown = next?.kind == 'party' && !listOwner
   const { visibleKeys, viewabilityConfig, onViewableItemsChanged } = useVisibleRows()
   const [played, setPlayed] = useState(false)
   const items = useMemo(() => buildQueueView(sections, played), [sections, played])
@@ -71,7 +76,7 @@ export default memo(({ visible, onClose }: { visible: boolean, onClose: () => vo
     if (!visible) return
     const update = () => { setSections(getPlaybackQueue()) }
     update()
-    const events = ['playMusicInfoChanged', 'playInfoChanged', 'playPlayedListChanged', 'playTempPlayListChanged', 'playQueueUpdated', 'partyRoomUpdated', 'configUpdated'] as const
+    const events = ['playMusicInfoChanged', 'playInfoChanged', 'playPlayedListChanged', 'playTempPlayListChanged', 'playQueueUpdated', 'partyUpdated', 'configUpdated'] as const
     for (const event of events) global.state_event.on(event, update)
     global.app_event.on('myListMusicUpdate', update)
     dislikeEvent.on('dislike_changed', update)
@@ -88,11 +93,16 @@ export default memo(({ visible, onClose }: { visible: boolean, onClose: () => vo
     try { await playPlaybackQueueItem(item) } catch (err: any) { toast(errorText(err)) } finally { acting.current = false }
   }, [])
   const hasCurrent = sections.some(section => section.kind == 'current' && section.data.length)
-  const titles = { current: t('queue_now_playing'), later: t('phase1_queue_later'), pending: t('queue_next_from', { name: origin }) }
+  const titles = {
+    current: t('queue_now_playing'),
+    party: t('queue_shared'),
+    later: t('phase1_queue_later'),
+    pending: isOriginUnknown ? t('phase1_queue_pending') : t('queue_next_from', { name: origin }),
+  }
 
   // In random mode only the next song is decided, so there is no number to show.
-  const random = mode == 'random' && !room?.playback.queue.length
-  const remaining = random ? 0 : sections.reduce((count, section) => section.kind == 'later' || section.kind == 'pending' ? count + section.data.length : count, 0)
+  const random = mode == 'random' && partyPlayer.getUpcoming()?.isListOwner != false && !sections.some(section => section.kind == 'party')
+  const remaining = random ? 0 : sections.reduce((count, section) => ['party', 'later', 'pending'].includes(section.kind) ? count + section.data.length : count, 0)
   const note = played ? '' : random ? t('phase1_queue_random') : remaining ? t('queue_remaining', { num: remaining }) : ''
 
   if (!visible) return null

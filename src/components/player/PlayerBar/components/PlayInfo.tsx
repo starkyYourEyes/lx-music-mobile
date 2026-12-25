@@ -4,6 +4,7 @@ import { useProgress } from '@/store/player/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
+import { seek } from '@/core/player/player'
 import { seekEdge } from '../miniDrag'
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
@@ -24,7 +25,7 @@ export default function ProgressLine({ componentId, preview }: { componentId?: s
     accessibilityValue={{ min: 0, max: 100, now: Math.round(position * 100) }}
     accessibilityActions={enabled ? [{ name: 'increment' }, { name: 'decrement' }] : []}
     onAccessibilityAction={({ nativeEvent }) => {
-      if (enabled) global.app_event.setProgress(clamp(progress + (nativeEvent.actionName == 'increment' ? 0.05 : -0.05)) * maxPlayTime)
+      if (enabled) seek(clamp(progress + (nativeEvent.actionName == 'increment' ? 0.05 : -0.05)) * maxPlayTime)
     }}>
     <View style={[styles.line, preview != null && styles.dragging, { backgroundColor: theme['c-divider'] }]}>
       <View style={{ width: `${position * 100}%`, height: '100%', backgroundColor: theme['c-accent'] }} />

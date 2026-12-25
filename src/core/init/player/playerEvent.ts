@@ -4,6 +4,8 @@ import { archiveIfComplete } from '@/core/music/audioArchive'
 import { getLoadedPlaceholderKey, getLoadedPlaybackSessionId } from '@/plugins/player/playList'
 import { setMusicInfo } from '@/core/player/playInfo'
 import { playbackCoordinator } from '@/core/music/playbackSession'
+import { createGettingUrlId } from '@/core/player/helpers'
+import { partyPlayer } from '@/core/player/party'
 import { playNext, setMusicUrl } from '@/core/player/player'
 import { setStatusText } from '@/core/player/playStatus'
 import { getPosition, isEmpty, setStop } from '@/plugins/player'
@@ -35,6 +37,7 @@ export default () => {
       // 如果加载超时，则尝试刷新URL
       if (prevTimeoutId == playerState.musicInfo.id) {
         prevTimeoutId = null
+        partyPlayer.onFailed()
         if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
       } else {
         prevTimeoutId = playerState.musicInfo.id
@@ -120,8 +123,10 @@ export default () => {
       void setMusicUrl(playerState.playMusicInfo.musicInfo, { isRefresh: true, purpose: 'recovery', failedCacheKey: key })
       return
     }
-    if (playerState.playMusicInfo.musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
-      const musicInfo = playerState.playMusicInfo.musicInfo
+    const { musicInfo } = playerState.playMusicInfo
+    // 正在重新获取地址，等它回来。一起听时房间有变化就会试着接着放，坏掉的地址会再报一次错
+    if (musicInfo && createGettingUrlId(musicInfo) == global.lx.gettingUrlId) return
+    if (musicInfo && retryNum < 2) { // 若音频URL无效则尝试刷新2次URL
       const signal = playbackCoordinator.begin('play')
       void getPosition().catch(() => 0).then(position => {
         if (signal.aborted || playerState.playMusicInfo.musicInfo !== musicInfo) return
@@ -133,14 +138,14 @@ export default () => {
       return
     }
     if (!isEmpty()) void setStop()
+    partyPlayer.onFailed()
+    setStatusText(global.i18n.t(partyPlayer.isWaitingForOthers() ? 'party_notice_song_failed' : 'player__error'))
 
-    if (!settingState.setting['player.autoSkipOnError']) { setStatusText(global.i18n.t('player__error')); return }
-    if (isActive()) {
-      setStatusText(global.i18n.t('player__error'))
-      addDelayNextTimeout()
-    } else {
+    if (!settingState.setting['player.autoSkipOnError']) return
+    if (isActive()) addDelayNextTimeout()
+    else {
       console.warn('error skip to next')
-      if (settingState.setting['player.autoSkipOnError']) void playNext(true, true)
+      void playNext(true, true)
     }
   }
 
@@ -171,6 +176,7 @@ export default () => {
   global.app_event.on('playerWaiting', handleWating)
   global.app_event.on('playerEmptied', handleEmpied)
   global.app_event.on('playerError', handleError)
+  global.app_event.on('pause', clearLoadingTimeout)
   global.app_event.on('musicToggled', archiveLoadedMusic)
   global.app_event.on('playerEnded', archiveLoadedMusic)
   global.app_event.on('musicToggled', handleSetPlayInfo)

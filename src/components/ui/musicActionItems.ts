@@ -20,6 +20,8 @@ interface MusicActionContext {
   listEditable: boolean
   /** Whether the song is one of the liked songs. Left out where that is not the question. */
   favorite?: boolean
+  /** Whether the song can go into the shared queue. Left out when not listening together. */
+  canAddToParty?: boolean
 }
 
 /** `extra` holds the actions of the page. They stand in front of the last group, which hides or removes the song. */
@@ -32,6 +34,7 @@ export function buildMusicActionItems(ctx: MusicActionContext, availability: { i
   const online = !ctx.isLocal && !availability.isWebDAV
   add('play', 'play', 'play')
   add('playLater', 'play-next', 'play_later')
+  if (ctx.canAddToParty != null) add('addToParty', 'headphones', 'party_queue_add_song', { disabled: !ctx.canAddToParty })
   const canFavorite = ctx.favorite != null
   if (canFavorite) add('favorite', ctx.favorite ? 'love-fill' : 'love', ctx.favorite ? 'ui_unfavorite_song' : 'ui_favorite_song', { group: true })
   add('add', 'add_folder', 'add_to', { group: !canFavorite })

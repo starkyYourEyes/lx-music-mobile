@@ -37,6 +37,11 @@ export default {
 
     global.state_event.playStateChanged(isPlay)
   },
+  setPlayRate(rate: number) {
+    state.playRate = rate
+
+    global.state_event.playRateChanged(rate)
+  },
   setStatusText(statusText: string) {
     state.statusText = statusText
     global.state_event.playStateTextChanged(statusText)
@@ -60,7 +65,7 @@ export default {
     state.progress.nowPlayTimeStr = formatPlayTime2(currentTime)
     state.progress.maxPlayTime = totalTime
     state.progress.maxPlayTimeStr = formatPlayTime2(totalTime)
-    state.progress.progress = totalTime ? state.progress.nowPlayTime / currentTime : 0
+    state.progress.progress = totalTime ? currentTime / totalTime : 0
 
     global.state_event.playProgressChanged({ ...state.progress })
   },

@@ -1,7 +1,9 @@
 import { LIST_IDS } from '@/config/constant'
+import { partyPlayer } from '@/core/player/party'
 import { listWebDAVMusics } from '@/core/webdav'
 import listAction from '@/store/list/action'
 import listState from '@/store/list/state'
+import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { fixNewMusicInfoQuality } from '@/utils'
 import { saveListPrevSelectId } from '@/utils/data'
@@ -187,6 +189,8 @@ export const setUserList = (lists: LX.List.UserListInfo[]) => {
  * @param list
  */
 export const setTempList = async(id: string, list: LX.Music.MusicInfo[]) => {
+  // 一起听时没有控制权，换不了歌。正在放的临时列表也要留着，不然房间接下来会放新列表里的歌
+  if (id != listState.tempListMeta.id && playerState.playInfo.playerListId == LIST_IDS.TEMP && partyPlayer.isLocked()) return
   await overwriteListMusics(LIST_IDS.TEMP, list)
   listAction.setTempListMeta({ id })
 }

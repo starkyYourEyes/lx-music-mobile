@@ -80,6 +80,8 @@ test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback in
   global.i18n = { t: key => key }
   t.after(() => { global.i18n = i18n })
   const feedback = []
+  const shared = []
+  let canAddToParty
   let sheet
   let plays = 0
   const Song = load(directory + 'SongSection.tsx', {
@@ -101,6 +103,7 @@ test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback in
       },
     }),
     '@/core/dislikeList': { hasDislike: () => false }, '@/core/player/tempPlayList': {}, '@/navigation': {},
+    '@/core/party': { canAddToPartyQueue: () => canAddToParty, addToPartyQueue: async songs => { shared.push(...songs) } },
     '@/store/player/hook': { useIsPlay: () => true, usePlayerMusicInfo: () => song },
     '@/utils/tools': {}, '../../Mylist/MusicList/listAction': {},
   }).default
@@ -134,6 +137,10 @@ test('shelf songs play on tap and expose favorite, unfavorite and QQ feedback in
   assert.deepEqual(favorites.get('love'), [])
   await openMenu(row())
   assert.ok(!labels().includes('home_qq_skip'))
+  canAddToParty = true
+  await openMenu(row())
+  select('party_queue_add_song')
+  assert.deepEqual(shared, [song])
 })
 
 test('only the private radar card offers independent play, pause and resume', () => {

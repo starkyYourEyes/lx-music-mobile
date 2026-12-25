@@ -165,6 +165,7 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 
 const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerResourceInput, time: number) => {
   const current = () => typeof resource == 'string' || !resource.signal?.aborted
+  const shouldPlay = () => typeof resource == 'string' || (resource.shouldPlay?.() ?? true)
   if (!current()) return
   const tracks = buildTracks(musicInfo, resource)
   const track = tracks[0]
@@ -195,7 +196,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
           // if (startupAutoPlay) store.dispatch(playerAction.playMusic())
         } else {
           if (!current()) return
-          await TrackPlayer.play()
+          if (shouldPlay()) await TrackPlayer.play()
         }
       }
     } else {
@@ -203,7 +204,7 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, resource: PlayerRe
       if (!isTempTrack(track.id as string)) {
         await TrackPlayer.seekTo(time)
         if (!current()) return
-        await TrackPlayer.play()
+        if (shouldPlay()) await TrackPlayer.play()
       }
     }
 

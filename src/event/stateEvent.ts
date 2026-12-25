@@ -4,6 +4,7 @@ import type { InitState as ListState } from '@/store/list/state'
 import type { InitState as PlayerState } from '@/store/player/state'
 import type { InitState as VersionState } from '@/store/version/state'
 import type { InitState as PrivateFmState } from '@/store/privateFm/state'
+import type { InitState as PartyState } from '@/store/party/state'
 import { type I18n } from '@/lang'
 
 
@@ -23,6 +24,10 @@ export class StateEvent extends Event {
 
   configUpdated(keys: Array<keyof LX.AppSetting>, setting: Partial<LX.AppSetting>) {
     this.emit('configUpdated', keys, setting)
+  }
+
+  playRateChanged(rate: number) {
+    this.emit('playRateChanged', rate)
   }
 
   languageChanged(locale: I18n['locale']) {
@@ -128,8 +133,8 @@ export class StateEvent extends Event {
     this.emit('syncStatusUpdated', status)
   }
 
-  partyRoomUpdated(room: LX.Party.RoomSnapshot | null) {
-    this.emit('partyRoomUpdated', room)
+  partyUpdated(party: PartyState) {
+    this.emit('partyUpdated', party)
   }
 
   versionInfoUpdated(info: VersionState['versionInfo']) {

@@ -8,6 +8,7 @@ test('search result actions preserve the chosen track and the multi-selection', 
   global.requestAnimationFrame = callback => callback()
   let startSelections = 0
   const dispatched = []
+  let canAddToParty
   const musicInfo = { id: 'a', name: 'Song', singer: 'Singer', meta: {} }
   const selectInfo = { musicInfo, selectedList: [], index: 0, single: false }
   const menu = load('src/components/OnlineList/ListMenu.tsx', {
@@ -21,6 +22,7 @@ test('search result actions preserve the chosen track and the multi-selection', 
     '@/lang': { useI18n: () => key => key },
     '@/components/common/Menu': {}, '@/components/TrackArtwork': { knownCover: song => song === musicInfo ? 'cover' : undefined },
     '@/core/dislikeList': { hasDislike: song => song === musicInfo },
+    '@/core/party': { canAddToPartyQueue: () => canAddToParty },
     '@/core/favorite': { isFavorite: async song => song === musicInfo, setFavorite: (...args) => { dispatched.push(args) } },
     '@/components/ui/ActionSheet': {
       ...load('src/components/ui/musicActionItems.ts'),
@@ -32,7 +34,7 @@ test('search result actions preserve the chosen track and the multi-selection', 
   const record = id => info => { dispatched.push([id, info]) }
   menu({
     onPlay: record('play'), onPlayLater: record('later'), onAdd: record('add'), onCopyName: record('share'),
-    onMusicSourceDetail: record('detail'), onDislikeMusic: record('dislike'),
+    onMusicSourceDetail: record('detail'), onDislikeMusic: record('dislike'), onAddToParty: record('party'),
   }, ref)
   try {
     ref.current.show(selectInfo, undefined, () => { startSelections++ })
@@ -55,6 +57,18 @@ test('search result actions preserve the chosen track and the multi-selection', 
   assert.deepEqual(sheet.items.map(item => item.id), ['playLater', 'add'], 'the other actions are for one song')
   for (const id of ['add', 'playLater']) sheet.onSelect(id)
   assert.deepEqual(dispatched.slice(-2), [['add', batch], ['later', batch]])
+
+  // Listening together: songs can also go into the shared queue, one or several at a time.
+  canAddToParty = true
+  ref.current.show(batch)
+  await opened()
+  assert.deepEqual(sheet.items.map(item => item.id), ['playLater', 'addToParty', 'add'])
+  sheet.onSelect('addToParty')
+  assert.deepEqual(dispatched.pop(), ['party', batch])
+  canAddToParty = false
+  ref.current.show(selectInfo)
+  await opened()
+  assert.equal(sheet.items.find(item => item.id == 'addToParty').disabled, true, 'only the host decides what plays')
 })
 
 test('long-pressing the only search result lets the selection bar clear it in one press', t => {

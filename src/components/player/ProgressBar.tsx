@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, PanResponder } from 'react-native'
+import { seek } from '@/core/player/player'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { scaleSizeW, scaleSizeH } from '@/utils/pixelRatio'
@@ -88,7 +89,7 @@ const Progress = ({ progress, duration, buffered }: {
     durationRef.current = duration
   }, [duration])
   const onSetProgress = useCallback((progress: number) => {
-    global.app_event.setProgress(progress * durationRef.current)
+    seek(progress * durationRef.current)
   }, [])
 
   return (

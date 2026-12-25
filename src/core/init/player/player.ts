@@ -31,7 +31,7 @@ const initPlayer = async() => {
   }
   const setPauseStatus = () => {
     setIsPlay(false)
-    if (global.lx.isPlayedStop) void pause()
+    if (global.lx.isPlayedStop) void pause(false)
   }
 
   const handleEnded = () => {

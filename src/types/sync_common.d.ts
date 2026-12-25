@@ -32,64 +32,7 @@ declare namespace LX {
     }>
     type ServerSyncHandlerDislikeActions<Socket> = WarpSyncHandlerActions<Socket, ServerSyncDislikeActions>
 
-    type ServerSyncPartyActions = WarpPromiseRecord<{
-      party_room_resolve: (input: {
-        roomId?: string
-        roomCode?: string
-      }) => LX.Party.RoomSummary | null
-      party_room_create: (input: {
-        name?: string
-        roomCode?: string
-        password?: string
-        controlMode?: LX.Party.RoomControlMode
-        maxMembers?: number
-        displayName?: string
-      }) => LX.Party.RoomSnapshot
-      party_room_join: (input: {
-        roomId?: string
-        roomCode?: string
-        password?: string
-        displayName?: string
-      }) => LX.Party.RoomSnapshot
-      party_room_leave: () => void
-      party_room_dismiss: () => void
-      party_room_get_current: () => LX.Party.RoomSnapshot | null
-      party_room_update: (input: {
-        name?: string
-        password?: string | null
-        controlMode?: LX.Party.RoomControlMode
-        maxMembers?: number
-      }) => LX.Party.RoomSnapshot
-      party_room_transfer_owner: (targetClientId: string) => LX.Party.RoomSnapshot
-      party_member_update: (input: {
-        displayName?: string
-        isReady?: boolean
-        isLoading?: boolean
-      }) => LX.Party.RoomSnapshot
-      party_member_remove: (targetClientId: string) => LX.Party.RoomSnapshot
-      party_playback_update: (input: {
-        currentMusic?: LX.Music.MusicInfo | null
-        currentIndex?: number
-        playing?: boolean
-        progress?: number
-        progressAt?: number
-        duration?: number | null
-        rate?: number
-        queue?: LX.Party.QueueItemInput[]
-      }) => LX.Party.RoomSnapshot
-      party_queue_set: (queue: LX.Party.QueueItemInput[]) => LX.Party.RoomSnapshot
-      party_queue_append: (queue: LX.Party.QueueItemInput[]) => LX.Party.RoomSnapshot
-      party_queue_remove: (ids: string[]) => LX.Party.RoomSnapshot
-      party_queue_move: (input: {
-        id: string
-        position: number
-      }) => LX.Party.RoomSnapshot
-      party_ping: (input?: {
-        displayName?: string
-        isReady?: boolean
-        isLoading?: boolean
-      }) => LX.Party.RoomSnapshot | null
-    }>
+    type ServerSyncPartyActions = LX.Party.ServerActions
     type ServerSyncHandlerPartyActions<Socket> = WarpSyncHandlerActions<Socket, ServerSyncPartyActions>
 
     type ClientSyncActions = WarpPromiseRecord<{

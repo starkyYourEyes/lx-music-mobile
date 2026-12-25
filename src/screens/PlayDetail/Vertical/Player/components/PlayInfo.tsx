@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import Slider from '@react-native-community/slider'
 import Text from '@/components/ui/Text'
 import { font, size, space } from '@/components/ui/tokens'
+import { seek } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { useProgress, useStatusText } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -19,7 +20,7 @@ export default function PlayInfo({ visible }: { visible: boolean }) {
       disabled={!maxPlayTime} value={preview ?? nowPlayTime} onSlidingStart={setPreview} onValueChange={setPreview}
       onSlidingComplete={time => {
         setPreview(null)
-        global.app_event.setProgress(time)
+        seek(time)
       }}
       minimumTrackTintColor={theme['c-text']} maximumTrackTintColor={theme['c-text-sub']} thumbTintColor={theme['c-text']} />
     <View style={styles.times}>

@@ -52,14 +52,6 @@ test('file names offer their parts as title and artist', () => {
   assert.deepEqual(splitFileName('.mp3'), [''])
 })
 
-test('the queue of a room marks the song that plays, also for servers that do not tell its place', () => {
-  const { currentQueueIndex } = loadFunctions('src/components/party/PartySheet.tsx')
-  const queue = [{ musicInfo: { id: '1', source: 'kw' } }, { musicInfo: { id: '1', source: 'wy' } }]
-  assert.equal(currentQueueIndex({ currentIndex: 0, currentMusic: queue[1].musicInfo, queue }), 0)
-  assert.equal(currentQueueIndex({ currentIndex: -1, currentMusic: { id: '1', source: 'wy' }, queue }), 1)
-  assert.equal(currentQueueIndex({ currentIndex: -1, currentMusic: null, queue }), -1)
-})
-
 test('only playlists can be replaced as a whole when two devices sync for the first time', () => {
   const { syncModeAnswer } = loadFunctions('src/navigation/components/SyncModeModal.tsx')
   assert.deepEqual(syncModeAnswer('list', 'overwrite_local_remote', true), { type: 'list', mode: 'overwrite_local_remote_full' })

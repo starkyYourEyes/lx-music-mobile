@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const load = require('../../helpers/load-ts-module.cjs')
-const { fixture: playback, settle } = require('../../helpers/preload-playback.cjs')
+const { fixture: playback, listenForErrors, settle } = require('../../helpers/preload-playback.cjs')
 
 const song = { source: 'tx', id: 'tx_123', name: 'song', singer: 'artist', meta: { songId: '123', _qualitys: { '320k': {} } } }
 const musicUrl = { actions: ['musicUrl'], qualitys: ['320k', '128k'] }
@@ -69,21 +69,6 @@ function sources(clock = { now: Date.now, setTimeout, clearTimeout }) {
     resolve: options => resolveOrderedSource({ musicInfo: song, clock, ...options }) }
 }
 
-function listenForErrors(f, native = {}, placeholder = null) {
-  load('src/core/init/player/playerEvent.ts', {
-    '@/core/music/audioArchive': {},
-    '@/core/music/playbackSession': { playbackCoordinator: f.coordinator },
-    '@/core/player/player': f.player, '@/store/player/state': f.state, '@/store/setting/state': { setting: f.settings },
-    '@/store/listeningTime/action': { getCurrentListeningSessionId: () => 'fixture-session' },
-    '@/plugins/player/playList': { getLoadedPlaceholderKey: () => placeholder, getLoadedPlaybackSessionId: () => 'fixture-session' },
-    '@/core/player/playInfo': { setMusicInfo: value => Object.assign(f.state.musicInfo, value) },
-    '@/core/player/playStatus': { setStatusText: value => f.calls.push(value) },
-    '@/plugins/player': { getPosition: async() => 30, isEmpty: () => false, ...native },
-    '@/utils/tools': { isActive: () => true }, 'react-native-background-timer': { setTimeout, clearTimeout },
-    '@/core/player/progress': { setNowPlayTime: value => { f.state.progress.nowPlayTime = value } }, '@/store/recentPlay/action': {},
-  }).default()
-}
-
 test('unrecoverable media error skips to next', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   for (const enabled of [false, true]) {
@@ -147,6 +132,52 @@ test('mid-song error retries the full chain without wiping other cached qualitie
   assert.deepEqual(await s.resolve({ quality: '128k' }), low)
   assert.ok(s.requests.every(([id]) => id != 'main'))
   f.dispose()
+})
+
+test('another error while the new address is on its way does not cancel that request', async() => {
+  const f = playback()
+  let release
+  f.resolver(async(info, signal, purpose) => purpose == 'recovery'
+    ? new Promise(resolve => { release = () => { resolve({ url: 'https://test/fresh' }) } })
+    : { url: 'https://test/' + info.id })
+  await f.player.playMusicInfo(f.songs[0])
+  await settle()
+  f.state.isPlay = false
+  listenForErrors(f)
+  // Listening together may ask the player to go on meanwhile, which only fails again.
+  for (let i = 0; i < 3; i++) {
+    global.app_event.playerError()
+    await settle()
+  }
+  release()
+  await settle()
+  assert.equal(f.resources.at(-1)[1].url, 'https://test/fresh')
+  f.dispose()
+})
+
+test('stopping while the song is loading ends the wait for it, nothing starts by itself later', async t => {
+  for (const stopBySystem of [false, true]) {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const f = playback()
+    global.app_event.on('pause', () => { f.state.isPlay = false })
+    listenForErrors(f)
+    await f.player.playMusicInfo(f.songs[0])
+    await settle()
+    for (let i = 0; i < 2; i++) {
+      f.player.play()
+      f.state.isPlay = true
+      global.app_event.playerLoadstart()
+      if (stopBySystem) f.player.handleInterrupted(false)
+      else await f.player.pause()
+      assert.equal(f.resources.at(-1)[1].shouldPlay(), false)
+      global.app_event.pause()
+      t.mock.timers.tick(60_000)
+      await settle()
+      assert.deepEqual([f.resources.length, f.state.playMusicInfo.musicInfo.id], [1, 'A'])
+    }
+    f.dispose()
+    t.mock.timers.reset()
+  }
 })
 
 test('recovery keeps the platform override ahead of fallbacks', async() => {

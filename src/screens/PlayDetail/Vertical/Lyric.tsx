@@ -4,6 +4,7 @@ import { font, IconButton, Marquee, radius, size, space } from '@/components/ui'
 import Text from '@/components/ui/Text'
 import { toggleRoma, toggleTranslation } from '@/core/lyric'
 import { updateSetting } from '@/core/common'
+import { seek } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { type Line, useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { useFontSize } from '@/store/common/hook'
@@ -133,7 +134,7 @@ function LyricsList({ lines, fontSize, active }: { lines: Line[], fontSize: numb
       <View style={[styles.seek, { backgroundColor: theme['c-surface-1'] }]}>
         <Text size={font.caption}>{formatPlayTime2(target.time / 1000)}</Text>
         <IconButton icon="play" accessibilityLabel={t('player_seek_line', { time: formatPlayTime2(target.time / 1000) })} onPress={() => {
-          global.app_event.setProgress(target.time / 1000)
+          seek(target.time / 1000)
           follow()
         }} />
       </View>

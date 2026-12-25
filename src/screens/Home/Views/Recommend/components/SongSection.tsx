@@ -3,6 +3,7 @@ import { ActionSheet, buildMusicActionItems, TrackRow } from '@/components/ui'
 import MusicAddModal, { type MusicAddModalType } from '@/components/MusicAddModal'
 import { hasDislike } from '@/core/dislikeList'
 import { isFavorite, setFavorite } from '@/core/favorite'
+import { addToPartyQueue, canAddToPartyQueue } from '@/core/party'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import { useI18n } from '@/lang'
 import { navigations } from '@/navigation'
@@ -28,7 +29,7 @@ export default function SongItem({ item, componentId, onPlay, onFeedback }: Prop
   const showActions = async() => {
     const favorite = await isFavorite(item)
     const items = buildMusicActionItems({
-      inMyList: false, listEditable: false, isLocal: item.source == 'local', canComment: active, canDislike: !hasDislike(item), favorite,
+      inMyList: false, listEditable: false, isLocal: item.source == 'local', canComment: active, canDislike: !hasDislike(item), favorite, canAddToParty: canAddToPartyQueue(),
     }, { isWebDAV: item.source == 'webdav' })
     if (onFeedback) items.push({ id: 'qqSkip', icon: 'ban', label: t('home_qq_skip') })
     await ActionSheet.show({
@@ -38,6 +39,7 @@ export default function SongItem({ item, componentId, onPlay, onFeedback }: Prop
         switch (id) {
           case 'play': onPlay(); break
           case 'playLater': addTempPlayList([{ listId: '', musicInfo: item }]); break
+          case 'addToParty': void addToPartyQueue([item]); break
           case 'favorite': void setFavorite(item, !favorite); break
           case 'add': add.current?.show({ musicInfo: item, listId: '', isMove: false }); break
           case 'copyName': handleShare(item); break

@@ -8,7 +8,7 @@ test('sequential prefetch and advance share one request and never play during pr
   assert.equal(f.resources.length, 0)
   await f.player.playNext(true); await settle()
   assert.equal(f.resources[0][0].id, 'B')
-  assert.equal(f.resources[0][1].sessionId, 'fixture-session')
+  assert.equal(f.resources[0][1].sessionId, f.getCurrentListeningSessionId())
   assert.deepEqual(f.calls.filter(it => it.startsWith('resolve:')), ['resolve:B'])
   f.dispose()
 })
@@ -149,13 +149,9 @@ test('queue, source and quality changes invalidate reservations and stop unregis
   assert.equal(global.state_event.eventNames().length, 0)
 })
 
-test('party and private FM previews obey their own queue, failed entries are not consumed during preview', async() => {
+test('private FM previews obey their own queue, failed entries are not consumed during preview', async() => {
   const f = fixture()
-  f.party.room = { roomId: 'room', playback: { currentIndex: 0, queue: f.songs.slice(0, 3).map(musicInfo => ({ id: musicInfo.id, musicInfo })) } }
-  assert.equal((await f.player.getNextPlayMusicInfo(new Set(['kw:B']))).musicInfo.id, 'C')
-  assert.equal(await f.player.getNextPlayMusicInfo(new Set(['kw:B', 'kw:C'])), null)
-  assert.equal(f.party.room.playback.queue.length, 3)
-  f.party.room = null; f.privateFm.isPrivateFmActive = true; f.state.playInfo.playerListId = 'temp'; f.lists.tempListMeta.id = 'fm'
+  f.privateFm.isPrivateFmActive = true; f.state.playInfo.playerListId = 'temp'; f.lists.tempListMeta.id = 'fm'
   assert.equal((await f.player.getNextPlayMusicInfo(new Set(['kw:B']))).musicInfo.id, 'C')
   f.dispose()
 })

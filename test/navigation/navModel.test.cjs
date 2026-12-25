@@ -73,9 +73,8 @@ test('mini progress stays on the bottom edge and only offers seeking when enable
     '@/store/common/hook': { useComponentIds: () => ({ home: 'home' }) },
     '@/store/player/hook': { useProgress: () => progress },
     '@/store/setting/hook': { useSettingValue: () => allowSeek },
-    '@/store/theme/hook': { useTheme: () => ({}) },
+    '@/store/theme/hook': { useTheme: () => ({}) }, '@/core/player/player': { seek: time => seeks.push(time) },
   }).default
-  global.app_event = { setProgress: time => seeks.push(time) }
   for (const [allowed, duration] of [[true, 30], [false, 30], [true, 0]]) {
     allowSeek = allowed
     progress.maxPlayTime = duration
@@ -165,6 +164,7 @@ function miniPlayerFixture() {
   const settings = { ...defaults }
   const calls = []
   const opened = []
+  const times = []
   const layout = { horizontal: false }
   const progress = { maxPlayTime: 200 }
   let responder
@@ -185,7 +185,7 @@ function miniPlayerFixture() {
     '@/navigation': { navigations: { pushPlayDetailScreen: from => { opened.push(from) } } },
     '@/lang': { useI18n: () => key => key },
     '@/components/ui/tokens': load('src/components/ui/tokens.ts'),
-    '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next') },
+    '@/core/player/player': { playPrev: () => calls.push('prev'), playNext: () => calls.push('next'), seek: time => times.push(time) },
     '@/core/player/resolveSwipeAction': load('src/core/player/resolveSwipeAction.ts'),
     './components/Pic': 'Cover', './components/Title': 'Title',
     './components/PlayInfo': 'Progress', './components/ControlBtn': 'Controls',
@@ -197,7 +197,7 @@ function miniPlayerFixture() {
     card.current = { measure: done => { done(0, 0, 300, 58, 10, 642) } }
     return tree
   }
-  return { render, settings, layout, calls, opened, getResponder: () => responder }
+  return { render, settings, layout, calls, times, opened, getResponder: () => responder }
 }
 
 test('mini player counts the movement before PanResponder takes over a press', () => {
@@ -220,9 +220,7 @@ test('mini player counts the movement before PanResponder takes over a press', (
 })
 
 test('dragging along the bottom edge of the mini player moves the progress to the finger', () => {
-  const { render, settings, calls, getResponder } = miniPlayerFixture()
-  const times = []
-  global.app_event = { setProgress: time => { times.push(time) } }
+  const { render, settings, calls, times, getResponder } = miniPlayerFixture()
   render()
   const responder = getResponder()
   const touch = (pageX, pageY = 695) => ({ nativeEvent: { pageX, pageY } })

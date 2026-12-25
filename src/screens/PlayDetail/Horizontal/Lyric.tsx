@@ -1,6 +1,7 @@
 import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
 import { View, FlatList, type FlatListProps, type NativeSyntheticEvent, type NativeScrollEvent, type LayoutChangeEvent } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
+import { seek } from '@/core/player/player'
 import { type Line, useLrcPlay, useLrcSet } from '@/plugins/lyric'
 import { createStyle } from '@/utils/tools'
 // import { useComponentIds } from '@/store/common/hook'
@@ -254,7 +255,7 @@ export default () => {
 
   const handlePlayLine = useCallback((time: number) => {
     playLineRef.current?.setVisible(false)
-    global.app_event.setProgress(time)
+    seek(time)
   }, [])
 
   const renderItem: FlatListType['renderItem'] = ({ item, index }) => {

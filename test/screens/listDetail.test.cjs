@@ -221,6 +221,9 @@ test('detail song menu switches local sources and saves a song or takes it out o
   const changed = []
   const favorites = []
   const toasts = []
+  const shared = []
+  let canAddToParty
+  let cleared = 0
   const i18n = global.i18n
   global.i18n = { t: key => key }
   t.after(() => { global.i18n = i18n })
@@ -243,11 +246,12 @@ test('detail song menu switches local sources and saves a song or takes it out o
       '@/config/constant': constants, '@/store/setting/state': { setting: {} }, '@/utils/tools': { toast: text => { toasts.push(text) } },
     }),
     '@/config/constant': constants, '@/core/dislikeList': { hasDislike: () => false },
+    '@/core/party': { canAddToPartyQueue: () => canAddToParty, addToPartyQueue: async songs => { shared.push(songs) } },
     '@/navigation': {}, '@/components/MusicAddModal': 'Add', '@/components/MusicMultiAddModal': 'Multi',
     '@/components/MetadataEditModal': 'Metadata', '../Home/Views/Mylist/MusicList/listAction': {},
     '../Home/Views/Mylist/MusicList/MusicPositionModal': 'Position', '../Home/Views/Mylist/MusicList/MusicToggleModal': 'Switch',
   }).default
-  const tree = TrackActions({}, ref)
+  const tree = TrackActions({ clearSelection: () => { cleared++ } }, ref)
   tree.props.children.find(node => node.type == 'Switch').ref.current = { show: info => changed.push(info) }
   const open = async listId => {
     ref.current.show({ listId, musicInfo: local, index: 0, selectedList: [] }, false, true)
@@ -282,6 +286,16 @@ test('detail song menu switches local sources and saves a song or takes it out o
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(sheet.header, { title: 'list_selected' })
   assert.deepEqual(sheet.items.map(item => item.id), ['playLater', 'add', 'move', 'changePosition', 'remove'])
+
+  // Listening together: one song leaves a selection alone, a selection goes in as a whole.
+  canAddToParty = true
+  await open('personal')
+  sheet.onSelect('addToParty')
+  assert.deepEqual([shared.pop(), cleared], [[local], 0])
+  ref.current.show({ listId: 'personal', musicInfo: local, index: 0, selectedList: [local, { ...local, id: '/2.mp3' }] }, false, true)
+  await new Promise(resolve => setImmediate(resolve))
+  sheet.onSelect('addToParty')
+  assert.deepEqual([shared.pop().length, cleared], [2, 1])
 })
 
 test('playlist profiles prefer the detail author and only copy the current account’s songs', async() => {

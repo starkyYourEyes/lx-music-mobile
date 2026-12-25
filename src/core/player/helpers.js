@@ -10,10 +10,6 @@ const createPlayerMusicIdentity = musicInfo => {
 
 const createGettingUrlId = musicInfo => createPlayerMusicIdentity(musicInfo)
 
-const shouldClearGettingUrlId = (requestMusicInfo, currentMusicInfo) => {
-  return createPlayerMusicIdentity(requestMusicInfo) == createPlayerMusicIdentity(currentMusicInfo)
-}
-
 const shouldUseProjectSourceOnly = musicInfo => {
   const targetMusicInfo = getTargetMusicInfo(musicInfo)
   return targetMusicInfo?.source == 'wy'
@@ -77,7 +73,6 @@ module.exports = {
   getTargetMusicInfo,
   createPlayerMusicIdentity,
   createGettingUrlId,
-  shouldClearGettingUrlId,
   shouldUseProjectSourceOnly,
   resolveProjectSourceResource,
   runWithLoadingState,

@@ -7,7 +7,8 @@ const entry = id => ({ musicInfo: song(id), listId: 'original', isTempPlay: fals
 test('queue actions use the playable list, retain entry semantics, reject stale clicks and respect party control', async() => {
   global.i18n = { t: key => key }
   const state = { playInfo: { playerListId: 'original', playerPlayIndex: 1 }, playMusicInfo: entry('b'), playedList: [], tempPlayList: [] }
-  const party = { room: null }
+  const party = { isConnected: true }
+  let upcoming = null
   const dislike = { dislikeInfo: { names: new Set(), musicNames: new Set(['c']), singerNames: new Set() } }
   const calls = []
   let control = true
@@ -17,9 +18,10 @@ test('queue actions use the playable list, retain entry semantics, reject stale 
   const actions = load('src/core/player/queueActions.ts', {
     '@/store/player/state': state, '@/store/list/state': { tempListMeta: {} }, '@/store/setting/state': { setting: { 'player.togglePlayMethod': 'list' } },
     '@/store/privateFm/state': {}, '@/store/party/state': party, '@/store/dislikeList': { state: dislike }, './utils': filter,
-    '@/core/party': { canControlPartyPlayback: () => control, playPartyQueueItem: async(...args) => calls.push(args) },
+    '@/core/party': { canControlParty: () => control },
+    './party': { partyPlayer: { getUpcoming: () => upcoming, playQueueItem: index => { calls.push(['shared', index]) } } },
     './playInfo': { getList: () => ['a', 'b', 'c', 'd'].map(song) }, './queue': require('../../../src/core/player/queue'),
-    './player': { peekRandomNextMusicInfo: () => null, resetRandomNextMusicInfo: () => {}, play: () => {}, playQueuedMusicInfo: async value => calls.push(value) },
+    './player': { peekRandomNextMusicInfo: () => null, resetRandomNextMusicInfo: () => {}, play: () => { calls.push('resume') }, playQueuedMusicInfo: async value => calls.push(value) },
     './tempPlayList': { removeTempPlayList: index => state.tempPlayList.splice(index, 1) }, '@/store/privateFm/action': { PRIVATE_FM_TEMP_LIST_ID: 'fm' },
   })
   assert.deepEqual(actions.getPlaybackQueue().find(section => section.kind == 'pending').data.map(row => row.entry.musicInfo.id), ['d'])
@@ -32,12 +34,19 @@ test('queue actions use the playable list, retain entry semantics, reject stale 
   assert.equal(state.tempPlayList.length, 1)
   assert.equal(state.tempPlayList[0].musicInfo.id, 'inserted')
   await assert.rejects(actions.playPlaybackQueueItem(row), /queue_changed/)
-  party.room = { roomId: 'room', playback: { currentIndex: 1, queue: [{ id: 'first-b', musicInfo: song('b') }, { id: 'second-b', musicInfo: song('b') }, { id: 'third-b', musicInfo: song('b') }] } }
-  const pending = actions.getPlaybackQueue().find(section => section.kind == 'pending').data
-  assert.equal(pending.length, 1)
+
+  upcoming = { queue: [{ id: 'second-b', index: 1, musicInfo: song('b') }, { id: 'third-b', index: 2, musicInfo: song('b') }], nextMusic: song('d'), isListOwner: false }
+  const data = kind => actions.getPlaybackQueue().find(section => section.kind == kind).data
+  const last = async row => { await actions.playPlaybackQueueItem(row); return calls.at(-1) }
+  const [, third] = data('party')
   control = false
-  await assert.rejects(actions.playPlaybackQueueItem(pending[0]), /no_control/)
+  for (const row of [third, data('pending')[0], data('later')[0]]) await assert.rejects(actions.playPlaybackQueueItem(row), /no_control/)
+  assert.equal(await last(data('current')[0]), 'resume', 'sitting in again needs no control')
   control = true
-  await actions.playPlaybackQueueItem(pending[0])
-  assert.deepEqual(calls.at(-1), ['room', 'third-b'])
+  assert.deepEqual(await last(third), ['shared', 2])
+  assert.deepEqual(await last(data('pending')[0]), ['shared', -1])
+  // While disconnected this device plays on its own, also without control of the room.
+  party.isConnected = control = false
+  assert.equal((await last(third)).musicInfo.id, 'b')
+  assert.equal((await last(data('pending')[0])).musicInfo.id, 'd')
 })

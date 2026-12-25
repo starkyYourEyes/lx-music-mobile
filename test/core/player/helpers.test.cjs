@@ -5,7 +5,6 @@ const {
   createGettingUrlId,
   resolveProjectSourceResource,
   runWithLoadingState,
-  shouldClearGettingUrlId,
   shouldUseProjectSourceOnly,
 } = require('../../../src/core/player/helpers.js')
 
@@ -24,23 +23,6 @@ test('getting url id ignores late source toggle metadata', () => {
   }
 
   assert.equal(createGettingUrlId(musicInfo), beforeToggle)
-})
-
-test('getting url cleanup uses music identity instead of object reference', () => {
-  assert.equal(
-    shouldClearGettingUrlId(
-      { id: 'wy_1', source: 'wy', meta: {} },
-      { id: 'wy_1', source: 'wy', meta: {} },
-    ),
-    true,
-  )
-  assert.equal(
-    shouldClearGettingUrlId(
-      { id: 'wy_1', source: 'wy', meta: {} },
-      { id: 'wy_2', source: 'wy', meta: {} },
-    ),
-    false,
-  )
 })
 
 test('netease playback is forced through project sources', () => {

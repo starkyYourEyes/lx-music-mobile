@@ -13,29 +13,25 @@ const entryKey = entry => {
   return entryIds.get(entry)
 }
 
-const buildQueueSections = ({ current, temp, history, playlist, candidates, listId, playerIndex, mode, randomNext, privateFm, room }) => {
+const buildQueueSections = ({ current, temp, history, playlist, candidates, listId, playerIndex, mode, randomNext, privateFm, party }) => {
   const identity = createPlayerMusicIdentity(current.musicInfo)
   const row = (kind, entry, key) => ({ kind, entry, key: `${kind}:${key}` })
   const sections = []
   const add = (kind, data) => { if (data.length) sections.push({ kind, data }) }
   add('current', current.musicInfo ? [row('current', current, identity)] : [])
-  if (room?.playback.queue.length) {
-    const queue = room.playback.queue
-    const found = createPlayerMusicIdentity(queue[room.playback.currentIndex]?.musicInfo) == identity ? room.playback.currentIndex : queue.findIndex(item => createPlayerMusicIdentity(item.musicInfo) == identity)
-    const index = found < 0 ? room.playback.currentIndex : found
-    add('pending', queue.slice(index + 1).map(item => ({
-      ...row('party', { musicInfo: item.musicInfo, listId: null, isTempPlay: true }, `${room.roomId}:${item.id}`),
-      partyId: item.id,
-      roomId: room.roomId,
-    })))
-    return sections
+  if (party) {
+    const partyRow = (musicInfo, key, partyIndex) => ({ ...row('party', { musicInfo, listId: null, isTempPlay: true }, key), partyIndex })
+    add('party', party.queue.map(({ id, index, musicInfo }) => partyRow(musicInfo, id, index)))
+    if (party.nextMusic) add('pending', [partyRow(party.nextMusic, 'next', -1)])
   }
   add('later', temp.map(entry => row('later', entry, entryKey(entry))))
   const anchor = current.isTempPlay ? createPlayerMusicIdentity(playlist[playerIndex]) : identity
   const historyIndex = history.findIndex(item => createPlayerMusicIdentity(item.musicInfo) == anchor)
   const future = history.slice(historyIndex + 1).filter(entry => entry.listId != listId || playlist.some(music => createPlayerMusicIdentity(music) == createPlayerMusicIdentity(entry.musicInfo)))
   let pending = []
-  if (!privateFm && randomNext) {
+  if (party && !party.isListOwner) {
+    // 队列放完以后接着放别人的播放列表，不是本机的
+  } else if (!privateFm && randomNext) {
     pending = [row('random', randomNext, `${listId}:${createPlayerMusicIdentity(randomNext.musicInfo)}`)]
   } else if (!privateFm && future.length) {
     pending = future.map(entry => row('history', entry, entryKey(entry)))

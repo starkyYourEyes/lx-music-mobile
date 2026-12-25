@@ -33,7 +33,7 @@ export const restoreFullBackup = async(backup: unknown) => {
   const current = await getData<LX.AppSetting>('@setting_v1') ?? settingState.setting
   const rows = prepareFullRestore(backup, current, migrateThemeSetting)
   // Validation completes before altering playback or persistent state.
-  await pause()
+  await pause(false)
   playbackCoordinator.invalidate()
   await invalidateSourceRuntimes()
   const { mobile } = backup as { mobile?: { listeningTimeSync?: unknown } }

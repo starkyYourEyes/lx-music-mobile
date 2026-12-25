@@ -6,6 +6,7 @@ import Text from '@/components/ui/Text'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useI18n } from '@/lang'
 import { usePlaybackListName } from '@/components/player/usePlaybackListName'
+import { useParty } from '@/store/party/hook'
 import { usePlayMusicInfo } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import MoreBtn from '../Player/components/MoreBtn'
@@ -14,7 +15,8 @@ export default function Header({ componentId }: { componentId: string }) {
   const t = useI18n()
   const theme = useTheme()
   const { listId, isTempPlay } = usePlayMusicInfo()
-  const name = usePlaybackListName(listId) ?? (isTempPlay ? t('phase1_queue_later') : '')
+  const { room } = useParty()
+  const name = usePlaybackListName(listId) ?? (isTempPlay ? t(room ? 'player_listen_together' : 'phase1_queue_later') : '')
 
   return <View style={styles.header} nativeID={NAV_SHEAR_NATIVE_IDS.playDetail_header}>
     <IconButton icon="chevron-down" accessibilityLabel={t('player_collapse')} onPress={() => { void pop(componentId) }} />

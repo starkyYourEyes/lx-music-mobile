@@ -1,8 +1,10 @@
 import state from './state'
 
 export default {
-  setRoom(room: LX.Party.RoomSnapshot | null) {
+  setParty({ room, selfClientId, isConnected }: LX.Party.StatePayload) {
     state.room = room
-    global.state_event.partyRoomUpdated(room)
+    state.selfClientId = selfClientId
+    state.isConnected = isConnected
+    global.state_event.partyUpdated({ ...state })
   },
 }

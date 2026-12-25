@@ -9,7 +9,7 @@ import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { onScreenStateChange } from '@/utils/nativeModules/utils'
 import { AppState } from 'react-native'
-import { addCurrentListeningTime } from '@/store/listeningTime/action'
+import { addCurrentListeningTime, getCurrentListeningSessionId } from '@/store/listeningTime/action'
 import { createListeningTimeTracker } from './listeningTime'
 
 const delaySavePlayInfo = throttleBackgroundTimer(() => {
@@ -34,14 +34,15 @@ export default () => {
       listeningTimeTracker.reset(position)
       return
     }
-    const seconds = listeningTimeTracker.update(position, settingState.setting['player.playbackRate'])
+    const seconds = listeningTimeTracker.update(position, playerState.playRate)
     if (seconds) addCurrentListeningTime(seconds)
   }
 
   const getCurrentTime = () => {
-    let id = playerState.musicInfo.id
+    const sessionId = getCurrentListeningSessionId()
     void getPosition().then(position => {
-      if (!position || id != playerState.musicInfo.id) return
+      // 重新放同一首歌时，上一次的进度也不能算
+      if (!position || sessionId != getCurrentListeningSessionId()) return
       setNowPlayTime(position)
       addListeningTimeByPosition(position)
       if (!playerState.isPlay) return
@@ -78,7 +79,7 @@ export default () => {
     clearUpdateTimeout()
     updateTimeout = BackgroundTimer.setInterval(() => {
       getCurrentTime()
-    }, 1000 / settingState.setting['player.playbackRate'])
+    }, 1000 / playerState.playRate)
     getCurrentTime()
   }
 
@@ -163,8 +164,8 @@ export default () => {
   //   }
   // })
 
-  const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
-    if (keys.includes('player.playbackRate')) startUpdateTimeout()
+  const handlePlayRateChanged = () => {
+    if (playerState.isPlay) startUpdateTimeout()
   }
 
   const handleScreenStateChanged: Parameters<typeof onScreenStateChange>[0] = (state) => {
@@ -193,7 +194,7 @@ export default () => {
   // global.app_event.on('playerWaiting', handleWating)
   // global.app_event.on('playerEmptied', handleEmpied)
   global.app_event.on('musicToggled', handleSetPlayInfo)
-  global.state_event.on('configUpdated', handleConfigUpdated)
+  global.state_event.on('playRateChanged', handlePlayRateChanged)
 
   onScreenStateChange(handleScreenStateChanged)
 }

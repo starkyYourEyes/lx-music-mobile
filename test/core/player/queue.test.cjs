@@ -5,7 +5,7 @@ const { createRecentPlayList, normalizeRecentPlayList } = require('../../../src/
 
 const song = (id, source = 'kg') => ({ id, source, name: id, singer: 'Artist', meta: {} })
 const entry = (id, isTempPlay = false) => ({ musicInfo: song(id), listId: 'list', isTempPlay })
-const queue = overrides => buildQueueSections({ current: entry('b'), temp: [], history: [], playlist: ['a', 'b', 'c'].map(id => song(id)), listId: 'list', playerIndex: 1, mode: 'list', randomNext: null, privateFm: false, room: null, ...overrides })
+const queue = overrides => buildQueueSections({ current: entry('b'), temp: [], history: [], playlist: ['a', 'b', 'c'].map(id => song(id)), listId: 'list', playerIndex: 1, mode: 'list', randomNext: null, privateFm: false, party: null, ...overrides })
 const pendingIds = sections => sections.find(item => item.kind == 'pending')?.data.map(row => row.entry.musicInfo.id) ?? []
 
 test('queue uses list order, wraps a loop and keeps FM sequential', () => {
@@ -39,13 +39,20 @@ test('temporary playback resumes the underlying list and row keys survive insert
   assert.equal(updated.find(section => section.kind == 'later').data[1].key, key)
 })
 
-test('party queue supersedes local order and carries room-specific identity', () => {
-  const room = { roomId: 'room-a', playback: { currentIndex: 1, queue: ['a', 'b', 'c'].map(id => ({ id, musicInfo: song(id) })) } }
-  const first = queue({ room, temp: [entry('later', true)] })
-  assert.deepEqual(first.map(section => section.kind), ['current', 'pending'])
-  assert.deepEqual(pendingIds(first), ['c'])
-  const second = queue({ room: { ...room, roomId: 'room-b' } })
-  assert.notEqual(first[1].data[0].key, second[1].data[0].key)
+test('the queue of a room plays before the songs of this device', () => {
+  const shared = [{ id: 'q1', index: 2, musicInfo: song('a') }, { id: 'q2', index: 3, musicInfo: song('a') }]
+  const kinds = sections => sections.map(section => section.kind)
+  const temp = [entry('later', true)]
+  const own = queue({ party: { queue: shared, nextMusic: null, isListOwner: true }, temp })
+  assert.deepEqual(kinds(own), ['current', 'party', 'later', 'pending'])
+  assert.deepEqual(own[1].data.map(row => [row.partyIndex, row.key]), [[2, 'party:q1'], [3, 'party:q2']], 'the same song twice stays two entries')
+  assert.deepEqual(pendingIds(own), ['c'], 'then the playlist of this device goes on')
+
+  // Somebody else picked the song: their next one follows, not one from the playlist here.
+  const others = queue({ party: { queue: shared, nextMusic: song('d'), isListOwner: false }, temp, randomNext: entry('a'), mode: 'random' })
+  assert.deepEqual(kinds(others), ['current', 'party', 'pending', 'later'])
+  assert.deepEqual(others[2].data.map(row => [row.entry.musicInfo.id, row.partyIndex]), [['d', -1]])
+  assert.deepEqual(kinds(queue({ party: { queue: [], nextMusic: null, isListOwner: false } })), ['current'], 'their next song is not known yet')
 })
 
 test('recent history retains 520 records across reload and distinguishes platform identities', () => {

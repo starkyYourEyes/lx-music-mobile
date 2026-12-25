@@ -16,10 +16,10 @@ export default () => {
     lrc: false,
     lockLrc: false,
   }
-  const setButtons = () => {
+  const setButtons = (force = false) => {
     // setPlayerAction(buttons)
     if (!playerState.playMusicInfo.musicInfo) return
-    void updateMetaData(playerState.musicInfo, playerState.isPlay, playerState.lastLyric)
+    void updateMetaData(playerState.musicInfo, playerState.isPlay, playerState.lastLyric, force)
   }
   // const updateCollectStatus = async() => {
   //   // let status = !!playMusicInfo.musicInfo && await checkListExistMusic(LIST_ID_LOVE, playerState.playMusicInfo.musicInfo.id)
@@ -28,18 +28,17 @@ export default () => {
   //   return true
   // }
 
-  const handlePlay = () => {
-    // if (buttons.empty) buttons.empty = false
-    if (buttons.play) return
-    buttons.play = true
-    setButtons()
+  // 拖动进度或缓冲之后，通知栏和锁屏上的进度、按钮可能已经不对，缓冲结束时重新报一次
+  let isStale = false
+  const handleWaiting = () => { isStale = true }
+  const update = (isPlay: boolean) => {
+    if (buttons.play == isPlay && !isStale) return
+    buttons.play = isPlay
+    setButtons(isStale)
+    isStale = false
   }
-  const handlePause = () => {
-    // if (buttons.empty) buttons.empty = false
-    if (!buttons.play) return
-    buttons.play = false
-    setButtons()
-  }
+  const handlePlay = () => { update(true) }
+  const handlePause = () => { update(false) }
   // const handleStop = () => {
   //   // if (playerState.playMusicInfo.musicInfo != null) return
   //   // if (buttons.collect) buttons.collect = false
@@ -67,6 +66,8 @@ export default () => {
   global.app_event.on('play', handlePlay)
   global.app_event.on('pause', handlePause)
   global.app_event.on('stop', handlePause)
+  global.app_event.on('playerWaiting', handleWaiting)
+  global.app_event.on('playerLoadstart', handleWaiting)
   // global.app_event.on('musicToggled', handleSetPlayInfo)
   // window.app_event.on(eventTaskbarNames.setTaskbarThumbnailClip, handleSetTaskbarThumbnailClip)
   // window.app_event.on('myListMusicUpdate', throttleListChange)

@@ -12,7 +12,7 @@ test('player status has a small gap from each timestamp', () => {
     '@react-native-community/slider': 'Slider', '@/components/ui/Text': 'Text', '@/components/ui/tokens': tokens,
     '@/lang': { useI18n: () => key => key }, '@/store/theme/hook': { useTheme: () => ({}) },
     '@/store/player/hook': { useProgress: () => ({ nowPlayTime: 0, maxPlayTime: 120, maxPlayTimeStr: '2:00' }), useStatusText: () => 'Playback error' },
-    '@/utils': { formatPlayTime2: () => '0:00' },
+    '@/utils': { formatPlayTime2: () => '0:00' }, '@/core/player/player': {},
   }).default
   const [, times] = PlayInfo({ visible: true }).props.children
   assert.deepEqual(times.props.children.map(text => text.props.children), ['0:00', 'Playback error', '2:00'])

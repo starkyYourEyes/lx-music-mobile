@@ -196,7 +196,7 @@ test('liked page song menu removes one song directly and asks before removing a 
     '@/lang': { useI18n: () => key => key },
     '@/utils/tools': { toast() {}, confirmDialog: async options => { confirms.push(options); return answer } },
     '@/utils/fs': { existsFile: async() => false }, '@/utils/hooks/useUnmounted': { useUnmounted: () => ({ current: false }) },
-    '@/core/favorite': { isFavorite: async() => true },
+    '@/core/favorite': { isFavorite: async() => true }, '@/core/party': { canAddToPartyQueue: () => undefined },
     '@/config/constant': { LIST_IDS: { LOVE: 'love', WEBDAV: 'webdav' } }, '@/core/dislikeList': { hasDislike: () => false },
     '@/navigation': {}, '@/components/MusicAddModal': 'Add', '@/components/MusicMultiAddModal': 'Multi',
     '@/components/MetadataEditModal': 'Metadata', '@/components/TrackArtwork': { knownCover: () => undefined }, '../Home/Views/Mylist/MusicList/listAction': {},

@@ -8,11 +8,7 @@ import static androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
 import static androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS;
 
 import android.annotation.SuppressLint;
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiManager.WifiLock;
 import android.os.Bundle;
@@ -53,14 +49,6 @@ public class MusicManager {
     // private AudioFocusRequest focus = null;
     // private boolean hasAudioFocus = false;
     // private boolean wasDucking = false;
-
-    private final BroadcastReceiver noisyReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            service.emit(MusicEvents.BUTTON_PAUSE, null);
-        }
-    };
-    private boolean receivingNoisyEvents = false;
 
     private boolean stopWithApp = false;
     // private boolean alwaysPauseOnInterruption = false;
@@ -141,6 +129,8 @@ public class MusicManager {
         ExoPlayer player = new ExoPlayer.Builder(service, renderersFactory)
                 .setLoadControl(control)
                 .setWakeMode(WAKE_MODE_NONE)
+                // Unplugged headphones arrive as an interruption, JS must not take them for the pause button
+                .setHandleAudioBecomingNoisy(true)
                 .build();
 
 
@@ -185,11 +175,6 @@ public class MusicManager {
         if(!playback.isRemote()) {
             // requestFocus();
 
-            if(!receivingNoisyEvents) {
-                receivingNoisyEvents = true;
-                service.registerReceiver(noisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
-            }
-
             if(!wakeLock.isHeld()) wakeLock.acquire();
 
             if(wifiLock != null && !Utils.isLocal(track.uri)) {
@@ -204,12 +189,6 @@ public class MusicManager {
     public void onPause() {
         Log.d(Utils.LOG, "onPause");
 
-        // Unregisters the noisy receiver
-        if(receivingNoisyEvents) {
-            service.unregisterReceiver(noisyReceiver);
-            receivingNoisyEvents = false;
-        }
-
         // Release the wake and the wifi locks
         if(wakeLock.isHeld()) wakeLock.release();
         if(wifiLock != null && wifiLock.isHeld()) wifiLock.release();
@@ -220,12 +199,6 @@ public class MusicManager {
 
     public void onStop() {
         Log.d(Utils.LOG, "onStop");
-
-        // Unregisters the noisy receiver
-        if(receivingNoisyEvents) {
-            service.unregisterReceiver(noisyReceiver);
-            receivingNoisyEvents = false;
-        }
 
         // Release the wake and the wifi locks
         if(wakeLock.isHeld()) wakeLock.release();
@@ -422,12 +395,6 @@ public class MusicManager {
 
         // Disable audio focus
         // abandonFocus();
-
-        // Stop receiving audio becoming noisy events
-        if(receivingNoisyEvents) {
-            service.unregisterReceiver(noisyReceiver);
-            receivingNoisyEvents = false;
-        }
 
         // Release the playback resources
         if(playback != null) playback.destroy();

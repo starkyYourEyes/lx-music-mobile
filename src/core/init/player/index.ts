@@ -7,8 +7,11 @@ import initWatchList from './watchList'
 import initPlayProgress from './playProgress'
 import initPreloadNextMusic from './preloadNextMusic'
 import initLyric from './lyric'
+import initParty from './party'
+import playerActions from '@/store/player/action'
 
 export default async(setting: LX.AppSetting) => {
+  playerActions.setPlayRate(setting['player.playbackRate'])
   await initPlayer()
   await initLyric(setting)
   await initPlayInfo(setting)
@@ -18,4 +21,5 @@ export default async(setting: LX.AppSetting) => {
   initWatchList()
   initPlayProgress()
   initPreloadNextMusic()
+  initParty()
 }

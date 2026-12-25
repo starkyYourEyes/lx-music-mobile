@@ -18,6 +18,7 @@ export interface InitState {
 
   isPlay: boolean
   volume: number
+  /** 正在用的倍速。一起听时是房间的，不一定是设置里的 */
   playRate: number
   statusText: string
 

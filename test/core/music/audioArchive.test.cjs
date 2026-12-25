@@ -241,7 +241,7 @@ test('track changes and playback end archive the loaded resource', async() => {
   const archived = []
   load('src/core/init/player/playerEvent.ts', {
     '@/core/music/audioArchive': { archiveIfComplete: async value => archived.push(value) },
-    '@/plugins/player/playList': queue, '@/core/music/playbackSession': {}, '@/core/player/player': {},
+    '@/plugins/player/playList': queue, '@/core/music/playbackSession': {}, '@/core/player/helpers': require('../../../src/core/player/helpers'), '@/core/player/player': {}, '@/core/player/party': {},
     '@/store/player/state': { playMusicInfo: { musicInfo: { ...song, id: 'next' } } },
     '@/store/setting/state': { setting: {} }, '@/store/listeningTime/action': {},
     '@/core/player/playInfo': {}, '@/core/player/playStatus': {}, '@/plugins/player': {}, '@/utils/tools': {},

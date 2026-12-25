@@ -1,4 +1,4 @@
-import { playNext } from '@/core/player/player'
+import { skipCurrentMusic } from '@/core/player/player'
 import { updatePlayIndex } from '@/core/player/playInfo'
 import { throttleBackgroundTimer } from '@/utils/tools'
 import playerState from '@/store/player/state'
@@ -21,7 +21,7 @@ export default () => {
       // } else
       if (!playerState.playMusicInfo.isTempPlay) {
         // console.log('current music removed')
-        void playNext(true)
+        void skipCurrentMusic('removed')
       }
     }
   })
